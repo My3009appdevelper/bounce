@@ -1,0 +1,174 @@
+{
+  "campaign": [
+    "cherry",
+    "lemon",
+    "green-apple",
+    "banana",
+    "mango",
+    "pineapple"
+  ],
+  "images": [
+    {
+      "id": "cherry",
+      "title": "Cereza",
+      "englishTitle": "Cherry",
+      "file": "cereza-24.png",
+      "sides": 3,
+      "palette": [
+        {
+          "id": "red",
+          "label": "Rojo cereza",
+          "englishLabel": "Cherry red",
+          "hex": "E43D50"
+        },
+        {
+          "id": "wine",
+          "label": "Vino",
+          "englishLabel": "Burgundy",
+          "hex": "59192E"
+        },
+        {
+          "id": "stem",
+          "label": "Verde del tallo",
+          "englishLabel": "Stem green",
+          "hex": "508A3C"
+        }
+      ]
+    },
+    {
+      "id": "lemon",
+      "title": "Limón",
+      "englishTitle": "Lemon",
+      "file": "limon-36.png",
+      "sides": 3,
+      "palette": [
+        {
+          "id": "yellow",
+          "label": "Amarillo limón",
+          "englishLabel": "Lemon yellow",
+          "hex": "F2CC43"
+        },
+        {
+          "id": "shadow",
+          "label": "Sombra oliva",
+          "englishLabel": "Olive shadow",
+          "hex": "4E461F"
+        },
+        {
+          "id": "leaf",
+          "label": "Verde hoja",
+          "englishLabel": "Leaf green",
+          "hex": "54863D"
+        }
+      ]
+    },
+    {
+      "id": "green-apple",
+      "title": "Manzana verde",
+      "englishTitle": "Green apple",
+      "file": "manzana-verde-48.png",
+      "sides": 3,
+      "palette": [
+        {
+          "id": "green",
+          "label": "Verde manzana",
+          "englishLabel": "Apple green",
+          "hex": "76AF3C"
+        },
+        {
+          "id": "shadow",
+          "label": "Verde oscuro",
+          "englishLabel": "Dark green",
+          "hex": "294831"
+        },
+        {
+          "id": "light",
+          "label": "Verde claro",
+          "englishLabel": "Light green",
+          "hex": "BCD760"
+        }
+      ]
+    },
+    {
+      "id": "banana",
+      "title": "Plátano",
+      "englishTitle": "Banana",
+      "file": "platano-60.png",
+      "sides": 3,
+      "palette": [
+        {
+          "id": "gold",
+          "label": "Dorado",
+          "englishLabel": "Gold",
+          "hex": "EAB536"
+        },
+        {
+          "id": "brown",
+          "label": "Café",
+          "englishLabel": "Brown",
+          "hex": "514020"
+        },
+        {
+          "id": "light",
+          "label": "Amarillo claro",
+          "englishLabel": "Light yellow",
+          "hex": "FFE378"
+        }
+      ]
+    },
+    {
+      "id": "mango",
+      "title": "Mango",
+      "englishTitle": "Mango",
+      "file": "mango-entero-pelado-72.png",
+      "sides": 3,
+      "palette": [
+        {
+          "id": "yellow",
+          "label": "Amarillo mango",
+          "englishLabel": "Mango yellow",
+          "hex": "FFD35E"
+        },
+        {
+          "id": "orange",
+          "label": "Naranja",
+          "englishLabel": "Orange",
+          "hex": "E99424"
+        },
+        {
+          "id": "brown",
+          "label": "Café",
+          "englishLabel": "Brown",
+          "hex": "75411E"
+        }
+      ]
+    },
+    {
+      "id": "pineapple",
+      "title": "Piña",
+      "englishTitle": "Pineapple",
+      "file": "pina-84.png",
+      "sides": 3,
+      "palette": [
+        {
+          "id": "gold",
+          "label": "Dorado",
+          "englishLabel": "Gold",
+          "hex": "EDB440"
+        },
+        {
+          "id": "brown",
+          "label": "Café",
+          "englishLabel": "Brown",
+          "hex": "493821"
+        },
+        {
+          "id": "green",
+          "label": "Verde piña",
+          "englishLabel": "Pineapple green",
+          "hex": "628A42"
+        }
+      ]
+    }
+  ]
+}

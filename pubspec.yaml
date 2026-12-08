@@ -1,0 +1,31 @@
+name: bounce_ball
+description: Juego incremental 2D de rebotes.
+publish_to: none
+version: 1.0.0+1
+
+environment:
+  sdk: ^3.11.5
+
+dependencies:
+  flutter:
+    sdk: flutter
+  flutter_localizations:
+    sdk: flutter
+  flame: ^1.38.2
+  path_provider: ^2.1.5
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^6.0.0
+
+flutter:
+  uses-material-design: true
+  assets:
+    - assets/images/bancal-rectangular-individual.png
+    - assets/images/fachada-madera-cesped-25-75.png
+    - assets/images/cartel-parcela-sin-boton.webp
+    - assets/images/cesped-fruteria.webp
+    - assets/images/placa-madera-mediana.png
+    - assets/images/placa-madera-cuadrada.png
+
