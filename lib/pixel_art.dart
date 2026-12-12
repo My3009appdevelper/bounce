@@ -64,9 +64,33 @@ class PixelArt {
     this.englishTitle,
     List<String> rows, {
     this.sides = 3,
+    this.asset,
     List<Pigment> palette = Pigment.legacy,
   }) : rows = List.unmodifiable(rows),
        _palette = List.unmodifiable(palette);
+
+  factory PixelArt.fromAsset(
+    String id,
+    String title,
+    String englishTitle, {
+    required String asset,
+    required int size,
+    required int color,
+    int sides = 3,
+  }) {
+    if (size <= 0) throw ArgumentError.value(size);
+    return PixelArt(
+      id,
+      title,
+      englishTitle,
+      List.filled(size, List.filled(size, 'A').join()),
+      sides: sides,
+      asset: asset,
+      palette: [Pigment('pixels', 'Píxeles', 'Pixels', color, 'A')],
+    );
+  }
+
+  final String? asset;
 
   Map<Pigment, List<({int x, int y})>> _indexPixels() {
     final symbols = {for (final pigment in _palette) pigment.symbol: pigment};
@@ -101,9 +125,12 @@ class PixelArt {
   );
   late final Map<Pigment, List<({int x, int y})>> pixelsByColor =
       _indexPixels();
-  late final Map<Pigment, int> requirements = Map.unmodifiable({
-    for (final entry in pixelsByColor.entries) entry.key: entry.value.length,
-  });
+  late final Map<Pigment, int> requirements = asset != null
+      ? Map.unmodifiable({mainPigment: canvasCells})
+      : Map.unmodifiable({
+          for (final entry in pixelsByColor.entries)
+            entry.key: entry.value.length,
+        });
   late final int pixelCount = requirements.values.fold(
     0,
     (sum, count) => sum + count,
@@ -113,6 +140,9 @@ class PixelArt {
 
   /// Counts a pigment in the part of the canvas revealed in row order.
   int pigmentInPrefix(Pigment pigment, int cells) {
+    if (asset != null) {
+      return pigment == mainPigment ? cells.clamp(0, canvasCells).toInt() : 0;
+    }
     final pixels = pixelsByColor[pigment];
     if (pixels == null) return 0;
     var start = 0;
@@ -128,45 +158,6 @@ class PixelArt {
     }
     return start;
   }
-
-  PixelArt _fitCanvas(int targetWidth, int targetHeight) {
-    final pixels = pixelsByColor.values.expand((pixels) => pixels);
-    final left = pixels.map((p) => p.x).reduce((a, b) => a < b ? a : b);
-    final right = pixels.map((p) => p.x).reduce((a, b) => a > b ? a : b);
-    final top = pixels.map((p) => p.y).reduce((a, b) => a < b ? a : b);
-    final bottom = pixels.map((p) => p.y).reduce((a, b) => a > b ? a : b);
-    final sourceWidth = right - left + 1;
-    final sourceHeight = bottom - top + 1;
-    final widthScale = targetWidth / sourceWidth;
-    final heightScale = targetHeight / sourceHeight;
-    final scale = widthScale < heightScale ? widthScale : heightScale;
-    final drawWidth = (sourceWidth * scale).round();
-    final drawHeight = (sourceHeight * scale).round();
-    final paddingLeft = (targetWidth - drawWidth) ~/ 2;
-    final paddingTop = (targetHeight - drawHeight) ~/ 2;
-    return PixelArt(
-      id,
-      title,
-      englishTitle,
-      [
-        for (var y = 0; y < targetHeight; y++)
-          List.generate(targetWidth, (x) {
-            final dx = x - paddingLeft;
-            final dy = y - paddingTop;
-            if (dx < 0 || dx >= drawWidth || dy < 0 || dy >= drawHeight) {
-              return '.';
-            }
-            final sourceY =
-                top + ((dy + .5) * sourceHeight / drawHeight).floor();
-            final sourceX =
-                left + ((dx + .5) * sourceWidth / drawWidth).floor();
-            return rows[sourceY][sourceX];
-          }).join(),
-      ],
-      sides: sides,
-      palette: _palette,
-    );
-  }
 }
 
 const arenaPalette = [
@@ -181,11 +172,7 @@ final campaignArtwork = List<PixelArt>.unmodifiable(
   _campaignOrder.map(artworkById),
 );
 final _importedArtworkById = {for (final art in _importedArtwork) art.id: art};
-final _lemonCanvas = _importedArtworkById['lemon']!._fitCanvas(36, 26);
+PixelArt artworkById(String id) =>
+    _importedArtworkById[id] ?? (throw StateError('Unknown artwork: $id'));
 
-PixelArt artworkById(String id) => id == 'lemon'
-    ? _lemonCanvas
-    : _importedArtworkById[id] ?? (throw StateError('Unknown artwork: $id'));
-
-PixelArt artworkBeforeFullCanvas(PixelArt art) =>
-    identical(art, _lemonCanvas) ? _importedArtworkById['lemon']! : art;
+PixelArt artworkBeforeFullCanvas(PixelArt art) => art;

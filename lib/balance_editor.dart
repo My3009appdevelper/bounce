@@ -140,13 +140,21 @@ class _BalanceEditorState extends State<BalanceEditor> {
       'At ×20, a 1-coin bounce gives a sale price of 20 coins per fruit.',
       'Con ×20, un rebote de 1 moneda da un precio de 20 monedas por fruta.',
     ),
+    BalanceField.fruitSaleMilestoneStep => _text(
+      'Added at each milestone. With +5, ×20 becomes ×25, then ×30.',
+      'Se suma en cada hito. Con +5, ×20 pasa a ×25 y luego a ×30.',
+    ),
+    BalanceField.whitePriceMultiplier => _text(
+      'With ×10 and a starting price of 200, the next prices are 2,000 and 20,000.',
+      'Con ×10 y un precio inicial de 200, los siguientes cuestan 2,000 y 20,000.',
+    ),
     BalanceField.customerWholesaleMin => _text(
       'Trucks consider stock and two minutes of estimated harvest.',
       'Los camiones consideran el inventario y dos minutos de cosecha estimada.',
     ),
     BalanceField.customerWholesaleUnlockStock => _text(
-      'Once this stock is reached, trucks stay unlocked for that fruit.',
-      'Al llegar a estas existencias, el mayoreo queda desbloqueado para esa fruta.',
+      'Trucks prefer fruit with this much stock. They can place smaller orders when supply is low.',
+      'Los camiones prefieren frutas con estas existencias. Si hay poca oferta, pueden pedir menos.',
     ),
     _ => null,
   };

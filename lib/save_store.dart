@@ -6,7 +6,7 @@ import 'progress.dart';
 class SaveStore {
   SaveStore(this.directory);
 
-  static const _version = 23;
+  static const _version = 26;
   final Directory directory;
   int _revision = 0;
   Future<void> _tail = Future.value();

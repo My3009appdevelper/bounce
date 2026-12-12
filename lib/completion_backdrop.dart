@@ -1,5 +1,6 @@
 import 'dart:math' as math;
 
+import 'package:flutter/foundation.dart' show listEquals;
 import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
 
@@ -17,30 +18,44 @@ class CompletionBackdrop extends StatefulWidget {
 class _CompletionBackdropState extends State<CompletionBackdrop>
     with SingleTickerProviderStateMixin {
   final _elapsed = ValueNotifier(0.0);
+  double _elapsedBeforePause = 0;
   late final Ticker _ticker = createTicker((time) {
-    _elapsed.value = time.inMicroseconds / Duration.microsecondsPerSecond;
+    _elapsed.value =
+        _elapsedBeforePause +
+        time.inMicroseconds / Duration.microsecondsPerSecond;
   });
-  late final List<_CelebrationBall> _balls = _makeBalls();
+  late List<_CelebrationBall> _balls = _makeBalls();
 
   List<_CelebrationBall> _makeBalls() {
     final random = math.Random(67);
-    return [
-      for (final pigment in widget.pigments)
-        _CelebrationBall(
-          Offset(random.nextDouble(), random.nextDouble()),
-          Offset.fromDirection(
-            random.nextDouble() * 2 * math.pi,
-            38 + random.nextDouble() * 52,
-          ),
-          pigment == null ? Colors.white : Color(pigment.argb),
+    return widget.pigments.map((pigment) {
+      final color = pigment?.argb ?? Colors.white.toARGB32();
+      return _CelebrationBall(
+        Offset(random.nextDouble(), random.nextDouble()),
+        Offset.fromDirection(
+          random.nextDouble() * 2 * math.pi,
+          38 + random.nextDouble() * 52,
         ),
-    ];
+        Color(color),
+      );
+    }).toList();
   }
 
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
+    _syncTicker();
+  }
+
+  @override
+  void didUpdateWidget(CompletionBackdrop oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (!listEquals(oldWidget.pigments, widget.pigments)) _balls = _makeBalls();
+  }
+
+  void _syncTicker() {
     if (MediaQuery.disableAnimationsOf(context)) {
+      _elapsedBeforePause = _elapsed.value;
       _ticker.stop();
     } else if (!_ticker.isActive) {
       _ticker.start();
@@ -83,6 +98,7 @@ class _BouncingBalls extends CustomPainter {
   final List<_CelebrationBall> balls;
   final ValueNotifier<double> elapsed;
   final ColorScheme colors;
+  final _paint = Paint();
 
   // Reflect the unbounded path at each screen edge, even after a long frame.
   double _reflect(double position, double length) {
@@ -96,7 +112,7 @@ class _BouncingBalls extends CustomPainter {
     const radius = 5.5;
     final width = size.width - radius * 2;
     final height = size.height - radius * 2;
-    final paint = Paint();
+    final paint = _paint;
     canvas.drawRect(
       Offset.zero & size,
       paint..color = colors.surface.withValues(alpha: .87),

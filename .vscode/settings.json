@@ -1,0 +1,7 @@
+{
+  "dart.flutterRunAdditionalArgs": [
+    "--dart-define-from-file=env/development.json"
+  ],
+  "dart.debugSdkLibraries": false,
+  "dart.debugExternalPackageLibraries": false
+}

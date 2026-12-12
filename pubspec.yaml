@@ -13,6 +13,8 @@ dependencies:
     sdk: flutter
   flame: ^1.38.2
   path_provider: ^2.1.5
+  supabase_flutter: ^2.18.5
+  uuid: ^4.7.0
 
 dev_dependencies:
   flutter_test:
@@ -22,9 +24,17 @@ dev_dependencies:
 flutter:
   uses-material-design: true
   assets:
+    - assets/images/fruits/
+    - assets/images/vehicles/
+    - assets/images/pets/hamster/white/
+    - assets/images/marcos/
     - assets/images/bancal-rectangular-individual.png
     - assets/images/fachada-madera-cesped-25-75.png
     - assets/images/cartel-parcela-sin-boton.webp
+    - assets/images/aro-bola-especial.webp
+    - assets/images/cliente-frutero.png
+    - assets/images/camion-frutero.png
+    - assets/images/barco-frutero.png
     - assets/images/cesped-fruteria.webp
     - assets/images/placa-madera-mediana.png
     - assets/images/placa-madera-cuadrada.png

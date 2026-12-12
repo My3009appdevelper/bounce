@@ -1,6 +1,6 @@
 import 'dart:math' as math;
 
-/// One independent bed in the shared 3 × 2 layout.
+/// One independent bed in a floor's grid.
 class BedPlot {
   const BedPlot(this.row, this.column);
 

@@ -1,4 +1,8 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <!-- Internet access for Supabase and online services -->
+    <uses-permission android:name="android.permission.INTERNET" />
+
     <application
         android:label="BounceBall"
         android:name="${applicationName}"

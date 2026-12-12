@@ -1,16 +1,19 @@
+import 'construction_picture.dart';
 import 'dart:math' as math;
 
+import 'package:flutter/foundation.dart' show listEquals;
 import 'package:flutter/material.dart';
 
 import 'completion_backdrop.dart';
 import 'pixel_art.dart';
 import 'progress.dart';
 
-Color _fruitPlaqueColor(PixelArt art) =>
-    art.id == 'cherry' ? const Color(0xffffa6b3) : Color(art.mainPigment.argb);
+import 'fruit_palette.dart';
+
+Color _fruitPlaqueColor(PixelArt art) => FactoryPalette.fruit(art).foreground;
 
 const _plaqueTextShadows = [
-  Shadow(color: Color(0xff35170b), blurRadius: 3, offset: Offset(0, 1)),
+  Shadow(color: FactoryPalette.woodShadow, blurRadius: 3, offset: Offset(0, 1)),
 ];
 
 class FruitStandHeader extends StatelessWidget {
@@ -19,6 +22,7 @@ class FruitStandHeader extends StatelessWidget {
     required this.paintedCells,
     required this.price,
     required this.stock,
+    required this.canBuy,
     required this.onOpen,
     super.key,
   });
@@ -27,6 +31,7 @@ class FruitStandHeader extends StatelessWidget {
   final int paintedCells;
   final String price;
   final int stock;
+  final bool canBuy;
   final VoidCallback onOpen;
 
   @override
@@ -40,9 +45,22 @@ class FruitStandHeader extends StatelessWidget {
           type: MaterialType.transparency,
           child: InkWell(
             onTap: onOpen,
-            child: PixelPicture(
-              art,
-              (pigment) => art.pigmentInPrefix(pigment, paintedCells),
+            child: Stack(
+              fit: StackFit.expand,
+              clipBehavior: Clip.none,
+              children: [
+                ColorFiltered(
+                  colorFilter: constructionShadow,
+                  child: PixelPicture(
+                    art,
+                    (pigment) => art.requirements[pigment]!,
+                  ),
+                ),
+                PixelPicture(
+                  art,
+                  (pigment) => art.pigmentInPrefix(pigment, paintedCells),
+                ),
+              ],
             ),
           ),
         ),
@@ -58,7 +76,15 @@ class FruitStandHeader extends StatelessWidget {
             key: ValueKey('open-stand-sign-${art.id}'),
             onTap: onOpen,
             child: ExcludeSemantics(
-              child: _FramePlaque(price, color: _fruitPlaqueColor(art)),
+              child: AnimatedOpacity(
+                duration: const Duration(milliseconds: 150),
+                opacity: canBuy ? 1.0 : .50,
+                child: _FramePlaque(
+                  price,
+                  colors: FactoryPalette.fruit(art),
+                  fontSize: 24,
+                ),
+              ),
             ),
           ),
         ),
@@ -82,8 +108,8 @@ class FruitStandFrame extends StatelessWidget {
 
   static const _sprite = 'assets/images/cartel-parcela-sin-boton.webp';
   static const _aspectRatio = 1312 / 1199;
-  static const _badgeWidth = .22;
-  static const _badgeHeight = .15;
+  static const _badgeWidth = .30;
+  static const _badgeHeight = .18;
 
   static Size badgeSizeFor(Size bounds) {
     final width = math.min(bounds.width, bounds.height * _aspectRatio);
@@ -124,7 +150,7 @@ class FruitStandFrame extends StatelessWidget {
               ),
               if (badge case final counter?)
                 Positioned.fromRect(
-                  rect: region(.57, .57, _badgeWidth, _badgeHeight),
+                  rect: region(.53, .55, _badgeWidth, _badgeHeight),
                   child: counter,
                 ),
               Positioned.fromRect(
@@ -166,9 +192,16 @@ class PlotCountBadge extends StatelessWidget {
           child: FittedBox(
             fit: BoxFit.scaleDown,
             child: Text(
-              formatWholeNumber(value),
+              formatCompactQuantity(value),
               key: textKey,
-              style: Theme.of(context).textTheme.labelSmall,
+              maxLines: 1,
+              softWrap: false,
+              style: Theme.of(context).textTheme.labelLarge?.copyWith(
+                fontSize: 16,
+                fontWeight: FontWeight.w800,
+                fontFeatures: const [FontFeature.tabularFigures()],
+                height: 1,
+              ),
             ),
           ),
         ),
@@ -178,24 +211,36 @@ class PlotCountBadge extends StatelessWidget {
 }
 
 class _FramePlaque extends StatelessWidget {
-  const _FramePlaque(this.text, {required this.color});
+  const _FramePlaque(this.text, {required this.colors, this.fontSize = 16});
+
   final String text;
-  final Color color;
+  final FruitColors colors;
+  final double fontSize;
 
   @override
-  Widget build(BuildContext context) => FittedBox(
-    fit: BoxFit.scaleDown,
-    child: Text(
-      text,
-      style: Theme.of(context).textTheme.titleMedium?.copyWith(
-        color: color,
-        fontWeight: FontWeight.w800,
-        shadows: _plaqueTextShadows,
-        fontFeatures: const [FontFeature.tabularFigures()],
-        height: 1,
+  Widget build(BuildContext context) {
+    return Center(
+      child: FittedBox(
+        fit: BoxFit.scaleDown,
+        child: DecoratedBox(
+          decoration: colors.badge,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
+            child: Text(
+              text,
+              style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                color: colors.foreground,
+                fontSize: fontSize,
+                fontWeight: FontWeight.w800,
+                fontFeatures: const [FontFeature.tabularFigures()],
+                height: 1,
+              ),
+            ),
+          ),
+        ),
       ),
-    ),
-  );
+    );
+  }
 }
 
 class WoodPlaque extends StatelessWidget {
@@ -229,6 +274,58 @@ class WoodPlaque extends StatelessWidget {
       ),
     ),
   );
+}
+
+class PurchaseAppearance extends StatelessWidget {
+  const PurchaseAppearance({
+    required this.enabled,
+    required this.child,
+    super.key,
+  });
+
+  final bool enabled;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => enabled
+      ? DecoratedBox(
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(6),
+            boxShadow: [
+              BoxShadow(
+                color: FactoryPalette.purchaseGlow.withValues(alpha: .15),
+                blurRadius: 10,
+                spreadRadius: 0,
+              ),
+            ],
+          ),
+          child: child,
+        )
+      : ColorFiltered(
+          colorFilter: const ColorFilter.matrix(<double>[
+            .2126,
+            .7152,
+            .0722,
+            0,
+            0,
+            .2126,
+            .7152,
+            .0722,
+            0,
+            0,
+            .2126,
+            .7152,
+            .0722,
+            0,
+            0,
+            0,
+            0,
+            0,
+            1,
+            0,
+          ]),
+          child: Opacity(opacity: .65, child: child),
+        );
 }
 
 abstract final class ArtworkDialog {
@@ -283,7 +380,10 @@ abstract final class ArtworkDialog {
                           (pigment) => art.requirements[pigment]!,
                         ),
                       ),
-                      plaque: _FramePlaque(name, color: fruitColor),
+                      plaque: _FramePlaque(
+                        name,
+                        colors: FactoryPalette.fruit(art),
+                      ),
                     ),
                     const SizedBox(height: 12),
                     Row(
@@ -397,7 +497,7 @@ abstract final class ArtworkDialog {
             dimension: size,
             child: FruitStandFrame(
               fruit: picture,
-              plaque: _FramePlaque(name, color: _fruitPlaqueColor(art)),
+              plaque: _FramePlaque(name, colors: FactoryPalette.fruit(art)),
             ),
           ),
         );
@@ -474,14 +574,52 @@ class PixelPicture extends StatelessWidget {
   final Color? silhouette;
 
   @override
-  Widget build(BuildContext context) => CustomPaint(
-    painter: _PixelPainter(art, [
-      for (final entry in art.requirements.entries)
-        silhouette == null
-            ? math.min(pigmentCount(entry.key), entry.value)
-            : entry.value,
-    ], silhouette),
-  );
+  Widget build(BuildContext context) {
+    final asset = art.asset;
+    if (asset != null) {
+      final cells = silhouette != null
+          ? art.canvasCells
+          : pigmentCount(art.mainPigment).clamp(0, art.canvasCells).toInt();
+      if (cells == 0) return const SizedBox.expand();
+      Widget image = Image.asset(
+        asset,
+        width: art.width.toDouble(),
+        height: art.rows.length.toDouble(),
+        fit: BoxFit.fill,
+        filterQuality: FilterQuality.none,
+        color: silhouette,
+        colorBlendMode: BlendMode.srcIn,
+        excludeFromSemantics: true,
+      );
+      if (cells < art.canvasCells) {
+        image = ClipPath(
+          clipper: ConstructionClipper(art.width, art.rows.length, cells),
+          clipBehavior: Clip.hardEdge,
+          child: image,
+        );
+      }
+      return RepaintBoundary(
+        child: FittedBox(
+          fit: BoxFit.contain,
+          child: SizedBox(
+            width: art.width.toDouble(),
+            height: art.rows.length.toDouble(),
+            child: image,
+          ),
+        ),
+      );
+    }
+    return RepaintBoundary(
+      child: CustomPaint(
+        painter: _PixelPainter(art, [
+          for (final entry in art.requirements.entries)
+            silhouette == null
+                ? math.min(pigmentCount(entry.key), entry.value)
+                : entry.value,
+        ], silhouette),
+      ),
+    );
+  }
 }
 
 class _PixelPainter extends CustomPainter {
@@ -525,8 +663,5 @@ class _PixelPainter extends CustomPainter {
   bool shouldRepaint(_PixelPainter oldDelegate) =>
       oldDelegate.art != art ||
       oldDelegate.silhouette != silhouette ||
-      List.generate(
-        amounts.length,
-        (i) => i,
-      ).any((i) => amounts[i] != oldDelegate.amounts[i]);
+      !listEquals(amounts, oldDelegate.amounts);
 }

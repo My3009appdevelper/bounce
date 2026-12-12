@@ -3,9 +3,13 @@ import 'dart:math' as math;
 import 'dart:ui' as ui;
 
 import 'package:flame/game.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
-
+import 'package:flutter/scheduler.dart';
 import 'arena_simulation.dart';
+import 'home_simulation.dart';
+import 'boost_balance.dart';
+import 'boost_manager.dart';
 import 'bancal_layout.dart';
 import 'customer_market.dart';
 import 'bounce_theme.dart';
@@ -23,16 +27,65 @@ class FactoryGame extends FlameGame {
   }
 
   static const _productionWindow = 10.0;
+  static const _economyRefreshInterval = .20;
 
   final ArenaSimulation _simulation;
+  late final home = HomeSimulation(progress);
   late final _market = CustomerMarket(
     progress,
     harvestsPerMinute: _simulation.harvestsPerMinute,
   );
+  final boosts = BoostManager();
+  double _boostRefresh = 0;
+  bool _rushEligible = false;
+  double _nextRushCheck = 0;
+  void claimBoost(BoostKind kind) {
+    if (boosts.offer != kind) return;
+    progress.creditBoostReward(boosts.claim(kind));
+    _applyBoosts();
+    onEconomyChanged();
+  }
+
+  void prepareFirstArrival(FloorDefinition floor, MarketOrderKind kind) {
+    _market.prepareFirstArrival(floor, kind);
+    _arrivalClock.value++;
+  }
+
+  void dismissBoost() {
+    boosts.dismiss();
+    onEconomyChanged();
+  }
+
+  void claimExpress(CustomerOrder order) {
+    if (_market.claimExpress(order)) {
+      customerRevision++;
+      _arrivalClock.value++;
+      onEconomyChanged();
+    }
+  }
+
+  void _applyBoosts() {
+    progress.incomeMultiplier = boosts.goldMultiplier;
+    progress.productiveSpeedMultiplier = boosts.speedMultiplier;
+    _market.rushActive = boosts.rushActive;
+  }
+
   int customerRevision = 0;
   bool holdCustomers = false;
   List<CustomerOrder> get displayedCustomers =>
       _market.ordersAt(displayedFloor);
+  final _arrivalClock = ValueNotifier<int>(0);
+
+  ValueListenable<int> get arrivalClock => _arrivalClock;
+  double arrivalProgress(MarketOrderKind kind) =>
+      _market.arrivalProgressAt(displayedFloor, kind);
+
+  void disposeArrivalClock() {
+    pauseEngine();
+    _arrivalClock.dispose();
+    home.dispose();
+  }
+
   final VoidCallback onEconomyChanged;
   static final _defaultTheme = bounceTheme(Brightness.dark);
   ThemeData visualTheme = _defaultTheme;
@@ -65,6 +118,9 @@ class FactoryGame extends FlameGame {
   final _income = Queue<({double time, int coins})>();
   var _windowCoins = 0;
   var _time = 0.0;
+  var _nextEconomyRefresh = 0.0;
+  var _nextArrivalRefresh = 0.0;
+  var _economyDirty = false;
 
   int get wholeCoinsPerSecond =>
       _windowCoins ~/ (10 * _time.clamp(1, _productionWindow));
@@ -89,12 +145,6 @@ class FactoryGame extends FlameGame {
   Color _ballColor(MovingBall ball) =>
       ball.colored == null ? Colors.white : Color(ball.colored!.pigment.argb);
 
-  void _recordBounceIncome(StandArena arena, int _, MovingBall ball) {
-    final reward = progress.bounceReward(arena.stand, weight: ball.weight);
-    _income.add((time: _time, coins: reward));
-    _windowCoins += reward;
-  }
-
   void applyBalance(GameBalance balance) {
     _simulation.applyBalance(balance);
     onEconomyChanged();
@@ -109,8 +159,19 @@ class FactoryGame extends FlameGame {
   @override
   void update(double dt) {
     super.update(dt);
+
+    // Flame can execute update(0) during widget layout.
+    // Do not advance the simulation during Flutter's build phase.
+    if (dt <= 0 ||
+        SchedulerBinding.instance.schedulerPhase ==
+            SchedulerPhase.persistentCallbacks) {
+      return;
+    }
+
     final displayedRate = wholeCoinsPerSecond;
     final startingCoins = progress.coins;
+    final startingNormal = progress.normalIncomeCounter;
+    _applyBoosts();
     final wasOnActiveFloor = displayedFloor == progress.activeFloor;
     final startingFloor = progress.activeFloor;
     var completed = false;
@@ -118,17 +179,16 @@ class FactoryGame extends FlameGame {
     _simulation.syncArena();
     // Split slow frames and limit catch-up after a long stall.
     final elapsed = math.min(dt, 0.25);
-    final steps = (elapsed / ArenaSimulation.maxStep).ceil();
+    home.advance(elapsed);
+    final steps =
+        (elapsed * progress.productiveSpeedMultiplier / ArenaSimulation.maxStep)
+            .ceil();
     for (var step = 0; step < steps && !completed; step++) {
       final seconds = elapsed / steps;
       _time += seconds;
-      final result = _simulation.step(seconds, onBounce: _recordBounceIncome);
+      final result = _simulation.step(seconds);
       completed = result.completed;
       if (result.backgroundChanged) backgroundChanged = true;
-      if (result.floorGold > 0) {
-        _income.add((time: _time, coins: result.floorGold));
-        _windowCoins += result.floorGold;
-      }
       if (completed && wasOnActiveFloor) selectedStand = progress.currentStand;
     }
     if (startingFloor != progress.activeFloor && wasOnActiveFloor) {
@@ -139,19 +199,62 @@ class FactoryGame extends FlameGame {
       _windowCoins -= _income.removeFirst().coins;
     }
     final market = _market.advance(completed || holdCustomers ? 0 : elapsed);
-    if (market.gold > 0) {
-      _income.add((time: _time, coins: market.gold));
-      _windowCoins += market.gold;
+    if (_time >= _nextRushCheck) {
+      _nextRushCheck = _time + 5;
+      _rushEligible = _market.rushEligible(displayedFloor);
+    }
+    final oldOffer = boosts.offer;
+    boosts.advance(
+      elapsed,
+      normalGold: progress.normalIncomeCounter - startingNormal,
+      unlocked: progress.fruitStands.any(
+        (s) => progress.isArtworkComplete(s.art),
+      ),
+      rushEligible: _rushEligible,
+    );
+    _applyBoosts();
+    _boostRefresh += elapsed;
+    final boostChanged = oldOffer != boosts.offer || _boostRefresh >= 1;
+    if (_boostRefresh >= 1) _boostRefresh = 0;
+    if (elapsed > 0 &&
+        !completed &&
+        !holdCustomers &&
+        _time >= _nextArrivalRefresh) {
+      _nextArrivalRefresh = _time + _economyRefreshInterval;
+      _arrivalClock.value++;
+    }
+    final earnedThisFrame = progress.coins - startingCoins;
+    if (earnedThisFrame > 0) {
+      _income.add((time: _time, coins: earnedThisFrame));
+      _windowCoins += earnedThisFrame;
     }
     if (market.queueChanged) customerRevision++;
-    if (completed ||
-        backgroundChanged ||
+    // Ball animation keeps its frame rate. Routine money and stock updates
+    // only need to reach the Flutter widgets ten times per second.
+    final immediate =
+        completed ||
         market.changed ||
-        progress.coins != startingCoins ||
-        wholeCoinsPerSecond != displayedRate) {
+        boostChanged ||
+        startingFloor != progress.activeFloor;
+    _economyDirty =
+        _economyDirty ||
+        backgroundChanged ||
+        earnedThisFrame != 0 ||
+        wholeCoinsPerSecond != displayedRate;
+    if (immediate || (_economyDirty && _time >= _nextEconomyRefresh)) {
+      _economyDirty = false;
+      _nextEconomyRefresh = _time + _economyRefreshInterval;
       onEconomyChanged();
     }
   }
+
+  final _bedPaint = Paint()..filterQuality = FilterQuality.none;
+  final _ballPaint = Paint();
+  final _highlightPaint = Paint()..color = Colors.white70;
+  final _rimPaint = Paint()
+    ..style = PaintingStyle.stroke
+    ..strokeWidth = 1;
+  final _selectionPaint = Paint();
 
   @override
   void render(Canvas canvas) {
@@ -172,13 +275,12 @@ class FactoryGame extends FlameGame {
         PlantingBed.right,
         PlantingBed.bottom,
       );
-      final paint = Paint()..filterQuality = FilterQuality.none;
       for (final (index, _) in visible.indexed) {
         canvas.drawImageRect(
           sprite,
           source,
           layout.plotBounds(layout.plotAt(index)),
-          paint,
+          _bedPaint,
         );
       }
     }
@@ -205,7 +307,7 @@ class FactoryGame extends FlameGame {
     if (stand == selectedStand) {
       canvas.drawRect(
         outline,
-        Paint()..color = _colors.primary.withValues(alpha: .10),
+        _selectionPaint..color = _colors.primary.withValues(alpha: .10),
       );
     }
 
@@ -213,38 +315,21 @@ class FactoryGame extends FlameGame {
       final radius = ball.radius * worldScale;
       final position = screen(ball.position);
       final color = _ballColor(ball);
-      canvas.drawCircle(
-        position,
-        radius * 1.7,
-        Paint()
-          ..color = color.withValues(alpha: 0.65)
-          ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 7),
-      );
-      canvas.drawCircle(position, radius, Paint()..color = color);
+      canvas.drawCircle(position, radius, _ballPaint..color = color);
       if (ball.weight > 1) {
         canvas.drawCircle(
           position,
           radius * .82,
-          Paint()
-            ..color = const Color(0xfff9cc6a)
-            ..style = PaintingStyle.stroke
-            ..strokeWidth = 1,
+          _rimPaint..color = const Color(0xfff9cc6a),
         );
       }
       if (ball.colored == null && _colors.brightness == Brightness.light) {
-        canvas.drawCircle(
-          position,
-          radius,
-          Paint()
-            ..color = _colors.outline
-            ..style = PaintingStyle.stroke
-            ..strokeWidth = 1,
-        );
+        canvas.drawCircle(position, radius, _rimPaint..color = _colors.outline);
       }
       canvas.drawCircle(
         position - Offset(radius * 0.25, radius * 0.25),
         radius * 0.28,
-        Paint()..color = Colors.white70,
+        _highlightPaint,
       );
     }
 

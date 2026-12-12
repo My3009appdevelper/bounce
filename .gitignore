@@ -55,3 +55,8 @@ app.*.map.json
 !.env.example
 *.pem
 *.p12
+
+
+# Environment configuration
+env/*.json
+!env/example.json

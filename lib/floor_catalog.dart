@@ -11,6 +11,7 @@ class FloorDefinition {
     required Iterable<PixelArt> products,
     this.columns = 3,
     this.backgroundAsset,
+    this.entranceAspectRatio,
     this.backgroundCells = 0,
     this.economyStartTier,
   }) : products = List.unmodifiable(products) {
@@ -25,6 +26,9 @@ class FloorDefinition {
   final List<PixelArt> products;
   final int columns;
   final String? backgroundAsset;
+
+  /// When present, the entrance is the top strip of the background artwork.
+  final double? entranceAspectRatio;
   final int backgroundCells;
 
   /// Defaults to the next tier after the preceding floor.
@@ -105,33 +109,7 @@ final defaultFloorCatalog = FloorCatalog([
     spanishName: 'Frutería',
     products: campaignArtwork,
     backgroundAsset: 'assets/images/fachada-madera-cesped-25-75.png',
+    entranceAspectRatio: 941 / 418,
     backgroundCells: 2400,
-  ),
-  FloorDefinition(
-    id: 'vegetable-shop',
-    englishName: 'Vegetable shop',
-    spanishName: 'Verdulería',
-    products: [
-      PixelArt(
-        'carrot',
-        'Zanahoria',
-        'Carrot',
-        const [
-          '......M.M.',
-          '......MMM.',
-          '.....MM...',
-          '....NNN...',
-          '...NNNN...',
-          '..NNBN....',
-          '.NNBN.....',
-          '.NNN......',
-          'NNN.......',
-          'N.........',
-        ],
-        palette: const [Pigment.orange, Pigment.mint, Pigment.burgundy],
-      ),
-    ],
-    backgroundAsset: 'assets/images/fachada-madera-cesped-25-75.png',
-    backgroundCells: 3600,
   ),
 ]);

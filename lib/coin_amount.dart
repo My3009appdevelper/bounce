@@ -6,6 +6,7 @@ class CoinAmount extends StatelessWidget {
     this.style,
     this.muted = false,
     this.iconSize = 13,
+    this.color,
     super.key,
   });
 
@@ -13,12 +14,13 @@ class CoinAmount extends StatelessWidget {
   final TextStyle? style;
   final bool muted;
   final double iconSize;
+  final Color? color;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final spanish = Localizations.localeOf(context).languageCode == 'es';
-    final gold = theme.colorScheme.tertiary;
+    final gold = color ?? theme.colorScheme.tertiary;
     return Semantics(
       label: spanish ? '$amount de oro' : '$amount gold',
       excludeSemantics: true,
@@ -34,7 +36,7 @@ class CoinAmount extends StatelessWidget {
           Text(
             amount,
             style: (style ?? theme.textTheme.labelMedium)?.copyWith(
-              color: muted ? theme.colorScheme.onSurfaceVariant : null,
+              color: muted ? theme.colorScheme.onSurfaceVariant : color,
               fontFeatures: const [FontFeature.tabularFigures()],
             ),
           ),

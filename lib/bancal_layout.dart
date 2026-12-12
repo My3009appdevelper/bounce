@@ -27,6 +27,21 @@ class BancalLayout {
 
   static const _columnGap = 8.0;
   static const _rowGap = 5.0;
+  static double _maxCaptionHeight(int columns) => columns == 1 ? 86 : 58;
+
+  /// Gives every row room at the available width inside the scroll view.
+  static double scrollHeight(double width, int columns, int plotCount) {
+    if (plotCount == 0) return 0;
+    final visibleColumns = math.min(columns, plotCount);
+    final rows = (plotCount + visibleColumns - 1) ~/ visibleColumns;
+    final bedWidth =
+        (width - (visibleColumns - 1) * _columnGap) / visibleColumns;
+    final bedHeight =
+        math.max(0.0, bedWidth) * PlantingBed.height / PlantingBed.width;
+    return rows * (bedHeight + _maxCaptionHeight(visibleColumns)) +
+        (rows - 1) * _rowGap;
+  }
+
   final Size viewport;
   final int plotCount;
   final int columnCount;
@@ -36,7 +51,7 @@ class BancalLayout {
   late final double captionHeight = rowCount == 0
       ? 0
       : math.min(
-          columnCount == 1 ? 86.0 : 58.0,
+          _maxCaptionHeight(columnCount),
           viewport.height * .38 / rowCount,
         );
   late final double scale = rowCount == 0

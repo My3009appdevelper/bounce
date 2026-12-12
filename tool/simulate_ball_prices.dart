@@ -1,7 +1,7 @@
 import 'dart:io';
 import 'dart:math';
 
-import 'package:bounce_ball/arena_simulation.dart';
+import 'package:bounce_ball/features/community/arena_simulation.dart';
 import 'package:bounce_ball/game_balance.dart';
 import 'package:bounce_ball/progress.dart';
 

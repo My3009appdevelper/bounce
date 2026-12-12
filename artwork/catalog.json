@@ -1,39 +1,39 @@
 {
   "campaign": [
+    "blueberry",
     "cherry",
     "lemon",
     "green-apple",
-    "banana",
+    "pomegranate",
+    "dragon-fruit",
     "mango",
-    "pineapple"
+    "melon",
+    "grapes",
+    "banana",
+    "pomelo",
+    "pineapple",
+    "papaya",
+    "watermelon",
+    "jackfruit"
   ],
   "images": [
     {
-      "id": "cherry",
-      "title": "Cereza",
-      "englishTitle": "Cherry",
-      "file": "cereza-24.png",
+      "id": "blueberry",
+      "title": "Arándano",
+      "englishTitle": "Blueberry",
+      "file": "arandano-12.png",
       "sides": 3,
-      "palette": [
-        {
-          "id": "red",
-          "label": "Rojo cereza",
-          "englishLabel": "Cherry red",
-          "hex": "E43D50"
-        },
-        {
-          "id": "wine",
-          "label": "Vino",
-          "englishLabel": "Burgundy",
-          "hex": "59192E"
-        },
-        {
-          "id": "stem",
-          "label": "Verde del tallo",
-          "englishLabel": "Stem green",
-          "hex": "508A3C"
-        }
-      ]
+      "size": 12,
+      "color": "5269B9"
+    },
+    {
+      "id": "cherry",
+      "title": "Cerezas",
+      "englishTitle": "Cherries",
+      "file": "cerezas-24.png",
+      "sides": 3,
+      "size": 24,
+      "color": "E43D50"
     },
     {
       "id": "lemon",
@@ -41,26 +41,8 @@
       "englishTitle": "Lemon",
       "file": "limon-36.png",
       "sides": 3,
-      "palette": [
-        {
-          "id": "yellow",
-          "label": "Amarillo limón",
-          "englishLabel": "Lemon yellow",
-          "hex": "F2CC43"
-        },
-        {
-          "id": "shadow",
-          "label": "Sombra oliva",
-          "englishLabel": "Olive shadow",
-          "hex": "4E461F"
-        },
-        {
-          "id": "leaf",
-          "label": "Verde hoja",
-          "englishLabel": "Leaf green",
-          "hex": "54863D"
-        }
-      ]
+      "size": 36,
+      "color": "F2CC43"
     },
     {
       "id": "green-apple",
@@ -68,107 +50,107 @@
       "englishTitle": "Green apple",
       "file": "manzana-verde-48.png",
       "sides": 3,
-      "palette": [
-        {
-          "id": "green",
-          "label": "Verde manzana",
-          "englishLabel": "Apple green",
-          "hex": "76AF3C"
-        },
-        {
-          "id": "shadow",
-          "label": "Verde oscuro",
-          "englishLabel": "Dark green",
-          "hex": "294831"
-        },
-        {
-          "id": "light",
-          "label": "Verde claro",
-          "englishLabel": "Light green",
-          "hex": "BCD760"
-        }
-      ]
+      "size": 48,
+      "color": "76AF3C"
     },
     {
-      "id": "banana",
-      "title": "Plátano",
-      "englishTitle": "Banana",
-      "file": "platano-60.png",
+      "id": "pomegranate",
+      "title": "Granada",
+      "englishTitle": "Pomegranate",
+      "file": "granada-60.png",
       "sides": 3,
-      "palette": [
-        {
-          "id": "gold",
-          "label": "Dorado",
-          "englishLabel": "Gold",
-          "hex": "EAB536"
-        },
-        {
-          "id": "brown",
-          "label": "Café",
-          "englishLabel": "Brown",
-          "hex": "514020"
-        },
-        {
-          "id": "light",
-          "label": "Amarillo claro",
-          "englishLabel": "Light yellow",
-          "hex": "FFE378"
-        }
-      ]
+      "size": 60,
+      "color": "B82D4D"
+    },
+    {
+      "id": "dragon-fruit",
+      "title": "Pitahaya",
+      "englishTitle": "Dragon fruit",
+      "file": "pitahaya-72.png",
+      "sides": 3,
+      "size": 72,
+      "color": "D94C94"
     },
     {
       "id": "mango",
       "title": "Mango",
       "englishTitle": "Mango",
-      "file": "mango-entero-pelado-72.png",
+      "file": "mango-84.png",
       "sides": 3,
-      "palette": [
-        {
-          "id": "yellow",
-          "label": "Amarillo mango",
-          "englishLabel": "Mango yellow",
-          "hex": "FFD35E"
-        },
-        {
-          "id": "orange",
-          "label": "Naranja",
-          "englishLabel": "Orange",
-          "hex": "E99424"
-        },
-        {
-          "id": "brown",
-          "label": "Café",
-          "englishLabel": "Brown",
-          "hex": "75411E"
-        }
-      ]
+      "size": 84,
+      "color": "FFD35E"
+    },
+    {
+      "id": "melon",
+      "title": "Melón",
+      "englishTitle": "Melon",
+      "file": "melon-96.png",
+      "sides": 3,
+      "size": 96,
+      "color": "B18A54"
+    },
+    {
+      "id": "grapes",
+      "title": "Uvas moradas",
+      "englishTitle": "Purple grapes",
+      "file": "uvas-moradas-108.png",
+      "sides": 3,
+      "size": 108,
+      "color": "684187"
+    },
+    {
+      "id": "banana",
+      "title": "Plátanos",
+      "englishTitle": "Bananas",
+      "file": "platano-penca-120.png",
+      "sides": 3,
+      "size": 120,
+      "color": "EAB536"
+    },
+    {
+      "id": "pomelo",
+      "title": "Pomelo",
+      "englishTitle": "Pomelo",
+      "file": "pomelo-132.png",
+      "sides": 3,
+      "size": 132,
+      "color": "E9C45C"
     },
     {
       "id": "pineapple",
       "title": "Piña",
       "englishTitle": "Pineapple",
-      "file": "pina-84.png",
+      "file": "pina-144.png",
       "sides": 3,
-      "palette": [
-        {
-          "id": "gold",
-          "label": "Dorado",
-          "englishLabel": "Gold",
-          "hex": "EDB440"
-        },
-        {
-          "id": "brown",
-          "label": "Café",
-          "englishLabel": "Brown",
-          "hex": "493821"
-        },
-        {
-          "id": "green",
-          "label": "Verde piña",
-          "englishLabel": "Pineapple green",
-          "hex": "628A42"
-        }
-      ]
+      "size": 144,
+      "color": "EDB440"
+    },
+    {
+      "id": "papaya",
+      "title": "Papaya",
+      "englishTitle": "Papaya",
+      "file": "papaya-156.png",
+      "sides": 3,
+      "size": 156,
+      "color": "F18C38"
+    },
+    {
+      "id": "watermelon",
+      "title": "Sandía",
+      "englishTitle": "Watermelon",
+      "file": "sandia-168.png",
+      "sides": 3,
+      "size": 168,
+      "color": "568B43"
+    },
+    {
+      "id": "jackfruit",
+      "title": "Yaca",
+      "englishTitle": "Jackfruit",
+      "file": "yaca-180.png",
+      "sides": 3,
+      "size": 180,
+      "color": "A2A34D"
     }
   ]
 }

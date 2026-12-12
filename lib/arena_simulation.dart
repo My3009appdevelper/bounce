@@ -118,7 +118,10 @@ class ArenaSimulation {
           ball.weight *
           (ball.colored == null ? 1 : stand.pigmentMultiplier);
     }
-    return pixelsPerSecond * 60 / stand.art.canvasCells;
+    return pixelsPerSecond *
+        progress.productiveSpeedMultiplier *
+        60 /
+        stand.art.canvasCells;
   }
 
   void syncArena() {
@@ -156,14 +159,7 @@ class ArenaSimulation {
   bool buy(Upgrade upgrade, {FruitStand? stand}) {
     final target = stand ?? progress.currentStand;
     if (!progress.buy(upgrade, stand: target)) return false;
-    if (upgrade == Upgrade.whiteBall) {
-      final floor = progress.catalog.floorOf(target.art);
-      for (final arena in arenas) {
-        if (progress.catalog.floorOf(arena.stand.art) == floor) {
-          _updateArenaVelocity(arena);
-        }
-      }
-    } else {
+    if (upgrade == Upgrade.ball) {
       _updateArenaVelocity(_byStand[target]!);
     }
     return true;
@@ -176,7 +172,12 @@ class ArenaSimulation {
     var completed = false;
     for (final arena in arenas) {
       for (final ball in arena.balls) {
-        if (_move(arena, ball, seconds, onBounce)) {
+        if (_move(
+          arena,
+          ball,
+          seconds * progress.productiveSpeedMultiplier,
+          onBounce,
+        )) {
           completed = true;
           break;
         }
@@ -214,7 +215,9 @@ class ArenaSimulation {
         final approach = _dot(ball.velocity, wall.outward);
         if (approach <= 0) continue;
         final clearance =
-            _dot(wall.start - ball.position, wall.outward) - ball.radius;
+            (wall.start.x - ball.position.x) * wall.outward.x +
+            (wall.start.y - ball.position.y) * wall.outward.y -
+            ball.radius;
         final time = math.max(0.0, clearance / approach);
         if (time <= travel) {
           hit = index;
@@ -250,7 +253,7 @@ class FloorBuildArena {
   final balls = <MovingBall>[];
 
   bool advance(Progress progress, double seconds) {
-    final whites = progress.floorWhiteBalls(floor);
+    final whites = progress.activeFloorWhiteBalls(floor);
     final specials = progress.specialBalls(floor).toList();
     if (balls.length != whites + specials.length ||
         balls.where((ball) => ball.colored == null).length != whites) {

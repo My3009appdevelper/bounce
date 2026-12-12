@@ -4,6 +4,7 @@ import 'package:flame/game.dart';
 import 'package:flutter/material.dart';
 import 'dart:math' as math;
 import 'package:flutter/scheduler.dart' show SchedulerPhase;
+import 'package:flutter/services.dart' show SystemUiOverlayStyle;
 import 'package:flutter/semantics.dart' show OrdinalSortKey;
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:path_provider/path_provider.dart';
@@ -12,17 +13,43 @@ import 'artwork_panel.dart';
 import 'balance_editor.dart';
 import 'bancal_layout.dart';
 import 'bounce_theme.dart';
-import 'coin_amount.dart';
+import 'fruit_palette.dart';
+import 'core/services/auth_service.dart';
+import 'core/services/supabase_service.dart';
 import 'customer_arrival.dart';
-import 'collection_page.dart';
+import 'boost_banner.dart';
+import 'customer_market.dart' show CustomerOrder;
+import 'factory_chrome.dart';
 import 'factory_game.dart';
+import 'home_simulation.dart';
+import 'factory_home.dart';
+import 'floor_catalog.dart' show FloorDefinition;
 import 'game_balance.dart';
 import 'pixel_art.dart';
 import 'progress.dart';
 import 'save_store.dart';
 import 'upgrade_page.dart';
+import 'features/community/community_screen.dart';
+import 'features/community/community_repository.dart';
 
-void main() => runApp(const BounceBall());
+void main() {
+  WidgetsFlutterBinding.ensureInitialized();
+
+  const url = String.fromEnvironment('SUPABASE_URL');
+  const key = String.fromEnvironment('SUPABASE_PUBLISHABLE_KEY');
+
+  debugPrint('========== BOUNCE FACTORY ==========');
+  debugPrint('[BOOT] Starting application');
+  debugPrint('[ENV] URL configured: ${url.isNotEmpty}');
+  debugPrint('[ENV] Key configured: ${key.isNotEmpty}');
+  debugPrint('[ENV] URL length: ${url.length}');
+  debugPrint('[ENV] Key length: ${key.length}');
+  debugPrint('[ENV] Valid HTTPS: ${url.startsWith('https://')}');
+  debugPrint('[ENV] Publishable key: ${key.startsWith('sb_publishable_')}');
+  debugPrint('====================================');
+
+  runApp(const BounceBall());
+}
 
 class _KeepAliveGame extends StatefulWidget {
   const _KeepAliveGame({required this.child});
@@ -95,12 +122,12 @@ class FactoryScreen extends StatefulWidget {
   State<FactoryScreen> createState() => _FactoryScreenState();
 }
 
-enum _GameTab { play, upgrades, collection }
+enum _GameTab { building, home, community }
 
 class _FactoryScreenState extends State<FactoryScreen>
     with WidgetsBindingObserver, SingleTickerProviderStateMixin {
   late final TabController _tabs;
-  _GameTab _selectedTab = _GameTab.play;
+  _GameTab _selectedTab = _GameTab.building;
   SaveStore? _store;
   FactoryGame? _game;
   Timer? _autosave;
@@ -112,6 +139,8 @@ class _FactoryScreenState extends State<FactoryScreen>
   bool _refreshScheduled = false;
   bool _routeVisible = true;
   bool _drawerOpen = false;
+  bool _communitySignedOut = false;
+  bool _signingOut = false;
   bool _active = true;
   ({PixelArt art, List<Pigment?> balls})? _pendingCompletion;
   int _completedArt = 0;
@@ -176,11 +205,12 @@ class _FactoryScreenState extends State<FactoryScreen>
         _store = store;
         _install(game);
       });
+      unawaited(CommunityRepository.preload());
       if (progress.language case final String language) {
         widget.onLanguage(language);
       }
       widget.onAppearance(progress.appearance);
-      _autosave = Timer.periodic(const Duration(seconds: 5), (_) {
+      _autosave = Timer.periodic(const Duration(seconds: 15), (_) {
         if (_active) unawaited(_save());
       });
     } catch (error, stack) {
@@ -196,6 +226,7 @@ class _FactoryScreenState extends State<FactoryScreen>
   int _unlockedFloors = 0;
 
   void _install(FactoryGame game) {
+    _game?.disposeArrivalClock();
     _game = game;
     _pendingCompletion = null;
     _completionOpen = false;
@@ -241,7 +272,7 @@ class _FactoryScreenState extends State<FactoryScreen>
   bool get _canShowCompletion =>
       _active &&
       _routeVisible &&
-      _selectedTab == _GameTab.play &&
+      _selectedTab == _GameTab.building &&
       !_drawerOpen &&
       !_completionOpen &&
       !_resetting;
@@ -301,6 +332,7 @@ class _FactoryScreenState extends State<FactoryScreen>
 
   Future<void> _reset() async {
     if (_game == null || _resetting) return;
+    if (_game!.progress.communityReservation != null) return;
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (context) => AlertDialog(
@@ -377,7 +409,7 @@ class _FactoryScreenState extends State<FactoryScreen>
   void didChangeAppLifecycleState(AppLifecycleState state) {
     final active = state == AppLifecycleState.resumed;
     if (active == _active) return;
-    _active = active;
+    setState(() => _active = active);
     _syncEngine();
     if (active) {
       _scheduleCompletion();
@@ -391,6 +423,7 @@ class _FactoryScreenState extends State<FactoryScreen>
     WidgetsBinding.instance.removeObserver(this);
     _autosave?.cancel();
     _tabs.dispose();
+    _game?.disposeArrivalClock();
     unawaited(_save());
     super.dispose();
   }
@@ -398,169 +431,199 @@ class _FactoryScreenState extends State<FactoryScreen>
   @override
   Widget build(BuildContext context) {
     final game = _game;
-    return Scaffold(
-      onDrawerChanged: (open) {
-        _drawerOpen = open;
-        _scheduleCompletion();
-      },
-      appBar: AppBar(
-        title: const Text('BounceBall'),
-        bottom: game == null
-            ? null
-            : TabBar(
-                controller: _tabs,
-                tabs: [
-                  Tab(height: 38, text: _text('Play', 'Juego')),
-                  Tab(height: 38, text: _text('Upgrades', 'Mejoras')),
-                  Tab(height: 38, text: _text('Collection', 'Colección')),
-                ],
-              ),
-      ),
-      drawer: Drawer(
-        child: SafeArea(
-          child: ListView(
-            padding: const EdgeInsets.all(8),
-            children: [
-              ListTile(title: Text(_text('Settings', 'Opciones'))),
-              for (final language in ['en', 'es'])
-                ListTile(
-                  leading: Icon(
-                    Localizations.localeOf(context).languageCode == language
-                        ? Icons.check
-                        : Icons.language,
+    return FactoryGrass(
+      child: Scaffold(
+        onDrawerChanged: (open) {
+          setState(() => _drawerOpen = open);
+          _scheduleCompletion();
+        },
+        backgroundColor: Colors.transparent,
+        appBar: AppBar(
+          backgroundColor: Colors.transparent,
+          foregroundColor: factoryPlaqueText,
+          systemOverlayStyle: SystemUiOverlayStyle.light,
+          titleSpacing: 0,
+          title: game == null ? null : _factoryHud(game),
+          bottom: game == null
+              ? null
+              : TabBar(
+                  controller: _tabs,
+                  padding: const EdgeInsets.symmetric(horizontal: 8),
+                  labelPadding: const EdgeInsets.symmetric(horizontal: 4),
+                  labelColor: factoryPlaqueText,
+                  unselectedLabelColor: FactoryPalette.plaqueMuted,
+                  dividerColor: Colors.transparent,
+                  indicator: const UnderlineTabIndicator(
+                    borderSide: BorderSide(color: factoryPlaqueText, width: 2),
+                    insets: EdgeInsets.symmetric(horizontal: 20),
                   ),
-                  title: Text(language == 'es' ? 'Español' : 'English'),
-                  onTap: game == null || _resetting
-                      ? null
-                      : () {
-                          Navigator.pop(context);
-                          game.progress.language = language;
-                          widget.onLanguage(language);
-                          unawaited(_save());
-                        },
+                  tabs: [
+                    FactoryPlaqueTab(_text('Building', 'Edificio')),
+                    FactoryPlaqueTab(_text('Home', 'Hogar')),
+                    FactoryPlaqueTab(_text('Community', 'Comunidad')),
+                  ],
                 ),
-              const Divider(),
-              if (game != null)
-                ListTile(
-                  leading: const Icon(Icons.contrast),
-                  title: Text(_text('Appearance', 'Apariencia')),
-                  trailing: DropdownButton<Appearance>(
-                    value: game.progress.appearance,
-                    onChanged: _resetting
-                        ? null
-                        : (appearance) {
-                            if (appearance == null) return;
-                            game.progress.appearance = appearance;
-                            widget.onAppearance(appearance);
-                            unawaited(_save());
-                          },
-                    items: [
+        ),
+        drawer: Drawer(
+          clipBehavior: Clip.antiAlias,
+          child: FactoryGrass(
+            shaded: true,
+            child: SafeArea(
+              child: ListView(
+                padding: const EdgeInsets.all(12),
+                children: [
+                  _drawerOption(
+                    _text('Profile', 'Perfil'),
+                    Icons.person_outline,
+                    () {
+                      Navigator.pop(context);
+                      _showProfile();
+                    },
+                  ),
+                  _drawerHeading(_text('Appearance', 'Apariencia')),
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
                       for (final appearance in Appearance.values)
-                        DropdownMenuItem(
-                          value: appearance,
-                          child: Text(switch (appearance) {
+                        _drawerSquare(
+                          switch (appearance) {
                             Appearance.system => _text('System', 'Sistema'),
                             Appearance.light => _text('Light', 'Claro'),
                             Appearance.dark => _text('Dark', 'Oscuro'),
-                          }),
+                          },
+                          Icon(
+                            switch (appearance) {
+                              Appearance.system => Icons.settings_brightness,
+                              Appearance.light => Icons.light_mode,
+                              Appearance.dark => Icons.dark_mode,
+                            },
+                            color: factoryPlaqueText,
+                            size: 25,
+                          ),
+                          game?.progress.appearance == appearance,
+                          game == null || _resetting
+                              ? null
+                              : () {
+                                  setState(
+                                    () => game.progress.appearance = appearance,
+                                  );
+                                  widget.onAppearance(appearance);
+                                  unawaited(_save());
+                                },
                         ),
                     ],
                   ),
-                ),
-              ListTile(
-                leading: const Icon(Icons.tune),
-                title: Text(_text('Game settings', 'Ajustes del juego')),
-                onTap: game == null || _resetting
-                    ? null
-                    : () {
-                        Navigator.pop(context);
-                        unawaited(_editBalance(game));
-                      },
-              ),
-              ListTile(
-                leading: const Icon(Icons.collections_outlined),
-                title: Text(_text('Collection', 'Colección')),
-                onTap: game == null || _resetting
-                    ? null
-                    : () {
-                        Navigator.pop(context);
-                        _tabs.animateTo(_GameTab.collection.index);
-                      },
-              ),
-              ListTile(
-                leading: const Icon(Icons.restart_alt),
-                title: Text(_text('Reset progress', 'Reiniciar partida')),
-                onTap: game == null || _resetting
-                    ? null
-                    : () {
-                        Navigator.pop(context);
-                        unawaited(_reset());
-                      },
-              ),
-            ],
-          ),
-        ),
-      ),
-      body: SafeArea(
-        child: game == null
-            ? _tabFrame(context, _loading())
-            : TabBarView(
-                controller: _tabs,
-                children: [
-                  _KeepAliveGame(child: _play(context, game)),
-                  _tabFrame(
-                    context,
-                    UpgradePage(
-                      game.progress,
-                      floor: game.displayedFloor,
-                      onBuyWhite: _resetting
-                          ? null
-                          : () => _buy(Upgrade.whiteBall),
-                      onExpandQueue: _resetting
-                          ? null
-                          : () {
-                              if (game.progress.upgradeQueue(
-                                game.displayedFloor,
-                              )) {
-                                setState(() {});
-                                unawaited(_save());
-                              }
-                            },
-                      onSpeedUpCustomers: _resetting
-                          ? null
-                          : () {
-                              if (game.progress.upgradeArrival(
-                                game.displayedFloor,
-                              )) {
-                                setState(() {});
-                                unawaited(_save());
-                              }
-                            },
-                      onSpeedUpTrucks: _resetting
-                          ? null
-                          : () {
-                              if (game.progress.upgradeTruckArrival(
-                                game.displayedFloor,
-                              )) {
-                                setState(() {});
-                                unawaited(_save());
-                              }
-                            },
-                      onSpeedUpShips: _resetting
-                          ? null
-                          : () {
-                              if (game.progress.upgradeShipArrival(
-                                game.displayedFloor,
-                              )) {
-                                setState(() {});
-                                unawaited(_save());
-                              }
-                            },
-                    ),
+                  _drawerHeading(_text('Language', 'Idioma')),
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      for (final language in ['en', 'es'])
+                        _drawerSquare(
+                          language == 'es' ? 'Español' : 'English',
+                          Text(
+                            language == 'es' ? '🇲🇽' : '🇺🇸',
+                            style: const TextStyle(fontSize: 25),
+                          ),
+                          Localizations.localeOf(context).languageCode ==
+                              language,
+                          game == null || _resetting
+                              ? null
+                              : () {
+                                  game.progress.language = language;
+                                  widget.onLanguage(language);
+                                  unawaited(_save());
+                                },
+                        ),
+                    ],
                   ),
-                  _tabFrame(context, CollectionPage(game.progress)),
+                  const SizedBox(height: 20),
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      _drawerSquare(
+                        _text('Game settings', 'Ajustes'),
+                        const Icon(Icons.tune, color: factoryPlaqueText),
+                        null,
+                        game == null || _resetting
+                            ? null
+                            : () {
+                                Navigator.pop(context);
+                                unawaited(_editBalance(game));
+                              },
+                      ),
+                      _drawerSquare(
+                        _text('Sign out', 'Cerrar sesión'),
+                        const Icon(Icons.logout, color: factoryPlaqueText),
+                        null,
+                        _signingOut || _communitySignedOut
+                            ? null
+                            : () {
+                                Navigator.pop(context);
+                                unawaited(_signOut());
+                              },
+                      ),
+                      _drawerSquare(
+                        _text('Reset progress', 'Reiniciar partida'),
+                        const Icon(Icons.restart_alt, color: factoryPlaqueText),
+                        null,
+                        game == null || _resetting
+                            ? null
+                            : () {
+                                Navigator.pop(context);
+                                unawaited(_reset());
+                              },
+                      ),
+                    ],
+                  ),
                 ],
               ),
+            ),
+          ),
+        ),
+        body: SafeArea(
+          child: game == null
+              ? _tabFrame(context, _loading())
+              : LayoutBuilder(
+                  builder: (context, bounds) {
+                    game.home.area = HomeSimulation.corralArea(bounds.biggest);
+                    return TabBarView(
+                      controller: _tabs,
+                      children: [
+                        _KeepAliveGame(child: _play(context, game)),
+                        FactoryHome(
+                          game.progress,
+                          simulation: game.home,
+                          key: ObjectKey(game),
+                          pageAnimation: _tabs.animation,
+                          active: _active && _routeVisible && !_drawerOpen,
+                        ),
+                        _communitySignedOut
+                            ? Center(
+                                child: FilledButton(
+                                  onPressed: _signingOut
+                                      ? null
+                                      : () => setState(
+                                          () => _communitySignedOut = false,
+                                        ),
+                                  child: Text(
+                                    _text(
+                                      'Connect to Community',
+                                      'Conectar a Comunidad',
+                                    ),
+                                  ),
+                                ),
+                              )
+                            : CommunityScreen(
+                                key: ObjectKey(game),
+                                tabs: _tabs,
+                                home: game.home,
+                                persist: () => _store!.save(game.progress),
+                              ),
+                      ],
+                    );
+                  },
+                ),
+        ),
       ),
     );
   }
@@ -598,204 +661,511 @@ class _FactoryScreenState extends State<FactoryScreen>
     );
   }
 
+  Widget _factoryHud(FactoryGame game) {
+    final floor = game.displayedFloor;
+    final number = formatWholeNumber(
+      game.progress.catalog.floors.indexOf(floor) + 1,
+    );
+    return FactoryHud(
+      floorTitle: _text(
+        'Floor $number: ${floor.name(false)}',
+        'Piso $number: ${floor.name(true)}',
+      ),
+      gold: formatCoins(game.progress.coins),
+      incomeRate: formatCompactMoney(game.wholeCoinsPerSecond),
+    );
+  }
+
   Widget _play(BuildContext context, FactoryGame game) {
     final progress = game.progress;
-    final gold = formatCoins(progress.coins);
-    final rate = formatCompactMoney(game.wholeCoinsPerSecond);
     final floor = game.displayedFloor;
-    final orders = game.displayedCustomers;
     final floorIndex = progress.catalog.floors.indexOf(floor);
-    final floorNumber = formatWholeNumber(floorIndex + 1);
-    final floorName = floor.name(_spanish);
-    final plaqueTextColor = floor.id == 'fruit-shop'
-        ? const Color(0xffffe7b3)
-        : Colors.white;
-    const plaqueShadows = [
-      Shadow(color: Color(0xff35170b), blurRadius: 2, offset: Offset(0, 1)),
-    ];
-    final theme = Theme.of(context);
-    final type = theme.textTheme;
-    game.visualTheme = theme;
+    final orders = game.displayedCustomers;
+    game.visualTheme = Theme.of(context);
     return LayoutBuilder(
-      builder: (context, constraints) {
-        final facadeHeight = constraints.maxHeight / 4;
-        final headerWidth = math.min(
-          constraints.maxWidth,
-          facadeHeight * 2.3 + 40,
-        );
-        final headerHeight = math.max(0.0, (headerWidth - 40) / 4);
-        return Stack(
-          fit: StackFit.expand,
-          children: [
-            if (floor.backgroundAsset case final background?) ...[
-              Image.asset(
-                background,
-                fit: BoxFit.cover,
-                alignment: const Alignment(0, -.5),
-                filterQuality: FilterQuality.none,
-                excludeFromSemantics: true,
-              ),
-              Positioned(
-                top: 0,
-                left: 0,
-                right: 0,
-                height: 64,
-                child: DecoratedBox(
-                  decoration: BoxDecoration(
-                    gradient: LinearGradient(
-                      begin: Alignment.topCenter,
-                      end: Alignment.bottomCenter,
-                      colors: [
-                        theme.colorScheme.surface.withValues(alpha: .94),
-                        theme.colorScheme.surface.withValues(alpha: 0),
+      builder: (context, viewport) {
+        final contentWidth = math.min(viewport.maxWidth, 520.0);
+        return Center(
+          child: SizedBox(
+            width: contentWidth,
+            child: Column(
+              children: [
+                if (floor.backgroundAsset != null &&
+                    floor.entranceAspectRatio != null)
+                  _entrance(game, floor, contentWidth, viewport.maxHeight),
+                Expanded(
+                  child: SingleChildScrollView(
+                    key: const PageStorageKey('play-scroll'),
+                    child: Column(
+                      children: [
+                        if (progress.arenaLevel > 1)
+                          Row(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            children: [
+                              IconButton(
+                                tooltip: _text(
+                                  'Previous floor',
+                                  'Piso anterior',
+                                ),
+                                onPressed: floorIndex > 0
+                                    ? () => game.selectFloor(
+                                        progress.catalog.floors[floorIndex - 1],
+                                      )
+                                    : null,
+                                icon: const Icon(Icons.chevron_left),
+                              ),
+                              IconButton(
+                                tooltip: _text('Next floor', 'Piso siguiente'),
+                                onPressed: floorIndex + 1 < progress.arenaLevel
+                                    ? () => game.selectFloor(
+                                        progress.catalog.floors[floorIndex + 1],
+                                      )
+                                    : null,
+                                icon: const Icon(Icons.chevron_right),
+                              ),
+                            ],
+                          ),
+                        Padding(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 12,
+                            vertical: 8,
+                          ),
+                          child: LayoutBuilder(
+                            builder: (context, bounds) => _customerQueue(
+                              game,
+                              orders,
+                              bounds.maxWidth,
+                              customerCapacity: progress.queueCapacity(floor),
+                              floor: floor,
+                            ),
+                          ),
+                        ),
+                        Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: 12),
+                          child: _marketTiles(game, floor, lockedOnly: true),
+                        ),
+                        const SizedBox(height: 8),
+                        SizedBox(
+                          height: BancalLayout.scrollHeight(
+                            contentWidth,
+                            floor.columnCount,
+                            game.displayedArenas.length,
+                          ),
+                          child: _standBeds(game),
+                        ),
+                        if (_saveFailed)
+                          TextButton(
+                            onPressed: () => unawaited(_save()),
+                            child: Text(
+                              _text(
+                                'Save failed · Retry',
+                                'Error al guardar · Reintentar',
+                              ),
+                            ),
+                          ),
+
+                        const SizedBox(height: 8),
                       ],
                     ),
                   ),
                 ),
-              ),
-            ],
-            if (orders.isNotEmpty)
-              Positioned(
-                top: headerHeight,
-                height: constraints.maxHeight / 2 - headerHeight,
-                left: 12,
-                right: 12,
-                child: LayoutBuilder(
-                  builder: (context, space) {
-                    final columns = math.min(5, orders.length);
-                    final slotWidth = math.min(74.0, space.maxWidth / columns);
-                    final queue = SizedBox(
-                      width: slotWidth * columns + .001,
-                      child: Wrap(
-                        alignment: WrapAlignment.center,
-                        runSpacing: 4,
-                        children: [
-                          for (final (index, order) in orders.indexed)
-                            Semantics(
-                              key: ObjectKey(order),
-                              sortKey: OrdinalSortKey(index.toDouble()),
-                              child: SizedBox(
-                                width: slotWidth,
-                                child: CustomerArrival(
-                                  order: order,
-                                  spanish: _spanish,
-                                ),
-                              ),
+              ],
+            ),
+          ),
+        );
+      },
+    );
+  }
+
+  Widget _entrance(
+    FactoryGame game,
+    FloorDefinition floor,
+    double width,
+    double viewportHeight,
+  ) {
+    final ratio = floor.entranceAspectRatio!;
+    final entranceWidth = math.min(width, viewportHeight * .32 * ratio);
+    return SizedBox(
+      key: const ValueKey('fixed-entrance'),
+      width: entranceWidth,
+      height: entranceWidth / ratio,
+      child: Stack(
+        fit: StackFit.expand,
+        children: [
+          Image.asset(
+            floor.backgroundAsset!,
+            fit: BoxFit.fitWidth,
+            alignment: Alignment.topCenter,
+            filterQuality: FilterQuality.none,
+            excludeFromSemantics: true,
+          ),
+          BoostBanner(
+            manager: game.boosts,
+            spanish: _spanish,
+            onClaim: (kind) {
+              game.claimBoost(kind);
+              unawaited(_save());
+            },
+            onDismiss: game.dismissBoost,
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _customerQueue(
+    FactoryGame game,
+    List<CustomerOrder> orders,
+    double width, {
+    required int customerCapacity,
+    required FloorDefinition floor,
+  }) {
+    const columns = 5;
+    final kinds = MarketOrderKind.values
+        .where((k) => game.progress.marketUnlocked(floor, k))
+        .toList()
+        .reversed
+        .toList();
+    final rows = kinds.length;
+    final positions = <int, CustomerOrder>{};
+    for (final (row, kind) in kinds.indexed) {
+      for (final (index, order)
+          in orders.where((o) => o.kind == kind).take(4).indexed) {
+        positions[row * columns + index] = order;
+      }
+    }
+    final slotWidth = math.min(74.0, (width / columns).floorToDouble());
+    const chipSpace = 18.0;
+    final slotHeight = slotWidth + chipSpace;
+    const rowGap = 4.0;
+    final markerSize = math.max(0.0, math.min(slotWidth, slotHeight) - 4);
+    final colors = Theme.of(context).colorScheme;
+
+    Widget place(int slot, Widget child, {Key? key}) => Positioned(
+      key: key,
+      left: (slot % columns) * slotWidth,
+      top: (slot ~/ columns) * (slotHeight + rowGap),
+      width: slotWidth,
+      height: slotHeight,
+      child: Semantics(sortKey: OrdinalSortKey(slot.toDouble()), child: child),
+    );
+
+    return Center(
+      child: SizedBox(
+        key: const ValueKey('customer-queue-space'),
+        width: slotWidth * columns,
+        height: slotHeight * rows + rowGap * (rows - 1),
+        child: Stack(
+          clipBehavior: Clip.none,
+          children: [
+            for (var slot = 0; slot < rows * columns; slot++)
+              if (slot % columns < 4)
+                place(
+                  slot,
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: chipSpace),
+                    child: Center(
+                      child: SizedBox.square(
+                        dimension: markerSize,
+                        child: DecoratedBox(
+                          decoration: BoxDecoration(
+                            color: colors.onSurface.withValues(alpha: .07),
+                            border: Border.all(
+                              color: colors.onSurface.withValues(alpha: .24),
                             ),
-                        ],
+                            borderRadius: BorderRadius.circular(4),
+                          ),
+                        ),
                       ),
-                    );
-                    return Center(
-                      child: orders.length > 25
-                          ? SingleChildScrollView(child: queue)
-                          : FittedBox(fit: BoxFit.scaleDown, child: queue),
+                    ),
+                  ),
+                  key: ValueKey('market-slot-$slot'),
+                ),
+            for (final (row, kind) in kinds.indexed)
+              place(
+                row * columns + 4,
+                Padding(
+                  padding: const EdgeInsets.only(bottom: chipSpace),
+                  child: _marketTiles(game, floor, onlyKind: kind),
+                ),
+              ),
+            for (final entry in positions.entries)
+              place(
+                entry.key,
+                ValueListenableBuilder<int>(
+                  valueListenable: game.arrivalClock,
+                  builder: (context, value, child) {
+                    return CustomerArrival(
+                      order: entry.value,
+                      spanish: _spanish,
+                      onExpress: () {
+                        game.claimExpress(entry.value);
+                        unawaited(_save());
+                      },
                     );
                   },
                 ),
+                key: ObjectKey(entry.value),
               ),
-            Column(
-              children: [
-                SizedBox(
-                  width: headerWidth,
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 16),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _marketTiles(
+    FactoryGame game,
+    FloorDefinition floor, {
+    MarketOrderKind? onlyKind,
+    bool lockedOnly = false,
+  }) => MarketUpgrades(
+    game.progress,
+    floor: floor,
+    arrivalClock: game.arrivalClock,
+    arrivalProgress: game.arrivalProgress,
+    onlyKind: onlyKind,
+    lockedOnly: lockedOnly,
+    onSpeedUpCustomers: _marketUpgrade(floor, game.progress.upgradeArrival),
+    onSpeedUpTrucks: _marketUpgrade(floor, game.progress.upgradeTruckArrival),
+    onSpeedUpShips: _marketUpgrade(floor, game.progress.upgradeShipArrival),
+    onExtra: (kind) =>
+        _marketUpgrade(floor, (f) => game.progress.upgradeExtra(f, kind)),
+  );
+
+  VoidCallback? _marketUpgrade(
+    FloorDefinition floor,
+    bool Function(FloorDefinition) buy,
+  ) => _resetting
+      ? null
+      : () {
+          final game = _game!;
+          final previous = {
+            for (final k in MarketOrderKind.values.skip(3))
+              k: game.progress.marketUnlocked(floor, k),
+          };
+          final hadTrucks = game.progress.truckArrivalUnlocked(floor);
+          final hadShips = game.progress.shipArrivalUnlocked(floor);
+          if (!buy(floor)) return;
+          for (final k in previous.keys) {
+            if (!previous[k]! && game.progress.marketUnlocked(floor, k)) {
+              game.prepareFirstArrival(floor, k);
+            }
+          }
+          if (!hadTrucks && game.progress.truckArrivalUnlocked(floor)) {
+            game.prepareFirstArrival(floor, MarketOrderKind.truck);
+          }
+          if (!hadShips && game.progress.shipArrivalUnlocked(floor)) {
+            game.prepareFirstArrival(floor, MarketOrderKind.ship);
+          }
+          setState(() {});
+          unawaited(_save());
+        };
+
+  Widget _drawerHeading(String label) => Padding(
+    padding: const EdgeInsets.symmetric(vertical: 8),
+    child: Center(
+      child: SizedBox(
+        width: 150,
+        child: WoodPlaque(
+          child: Text(
+            label,
+            style: Theme.of(
+              context,
+            ).textTheme.titleMedium?.copyWith(color: factoryPlaqueText),
+          ),
+        ),
+      ),
+    ),
+  );
+
+  Widget _drawerSquare(
+    String label,
+    Widget icon,
+    bool? selected,
+    VoidCallback? onTap,
+  ) => Padding(
+    padding: const EdgeInsets.all(3),
+    child: Tooltip(
+      message: label,
+      child: Semantics(
+        label: label,
+        button: true,
+        selected: selected,
+        enabled: onTap != null,
+        child: GestureDetector(
+          onTap: onTap,
+          child: Opacity(
+            opacity: onTap == null || selected == false ? .55 : 1,
+            child: SizedBox(
+              width: 48,
+              height: 48,
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(6),
+                  boxShadow: selected == true
+                      ? [
+                          BoxShadow(
+                            color: FactoryPalette.purchaseGlow.withValues(
+                              alpha: .3,
+                            ),
+                            blurRadius: 5,
+                          ),
+                        ]
+                      : [],
+                ),
+                child: WoodPlaque(square: true, child: icon),
+              ),
+            ),
+          ),
+        ),
+      ),
+    ),
+  );
+
+  Future<void> _signOut() async {
+    if (_game?.progress.communityReservation != null) return;
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text(_text('Sign out?', '¿Cerrar sesión?')),
+        content: Text(
+          _text(
+            'Guest accounts cannot be recovered after signing out. Local progress is kept.',
+            'Las cuentas invitadas no se pueden recuperar después de cerrar sesión. Se conserva la partida local.',
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: Text(_text('Cancel', 'Cancelar')),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: Text(_text('Sign out', 'Cerrar sesión')),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+    setState(() {
+      _signingOut = true;
+      _communitySignedOut = true;
+    });
+    try {
+      await AuthService.ensureSession();
+      await SupabaseService.client.auth.signOut();
+    } catch (e, stack) {
+      debugPrint('[AUTH][SIGNOUT] $e');
+      debugPrintStack(stackTrace: stack);
+      if (mounted) {
+        setState(() => _communitySignedOut = false);
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(_text('Sign out failed', 'No se pudo cerrar sesión')),
+          ),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _signingOut = false);
+    }
+  }
+
+  Widget _drawerOption(String label, IconData icon, VoidCallback? onTap) =>
+      Padding(
+        padding: const EdgeInsets.symmetric(vertical: 4),
+        child: Center(
+          child: SizedBox(
+            width: 210,
+            child: Semantics(
+              button: true,
+              enabled: onTap != null,
+              child: GestureDetector(
+                onTap: onTap,
+                child: Opacity(
+                  opacity: onTap == null ? .5 : 1,
+                  child: WoodPlaque(
                     child: Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      mainAxisSize: MainAxisSize.min,
                       children: [
-                        Expanded(
-                          child: WoodPlaque(
-                            child: Text(
-                              _text(
-                                'Floor $floorNumber: $floorName',
-                                'Piso $floorNumber: $floorName',
-                              ),
-                              style: type.titleMedium?.copyWith(
-                                color: plaqueTextColor,
-                                shadows: plaqueShadows,
-                                fontWeight: FontWeight.w800,
-                              ),
-                            ),
-                          ),
-                        ),
-                        const SizedBox(width: 8),
-                        Expanded(
-                          child: WoodPlaque(
-                            child: Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                CoinAmount(
-                                  gold,
-                                  style: type.titleMedium?.copyWith(
-                                    color: plaqueTextColor,
-                                    shadows: plaqueShadows,
-                                    fontWeight: FontWeight.w800,
-                                  ),
-                                  iconSize: 18,
-                                ),
-                                const SizedBox(width: 6),
-                                Text(
-                                  '$rate/s',
-                                  style: type.bodyMedium?.copyWith(
-                                    color: plaqueTextColor,
-                                    shadows: plaqueShadows,
-                                    fontWeight: FontWeight.w600,
-                                    fontFeatures: const [
-                                      FontFeature.tabularFigures(),
-                                    ],
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
+                        Icon(icon, color: factoryPlaqueText, size: 20),
+                        const SizedBox(width: 6),
+                        Text(
+                          label,
+                          style: Theme.of(context).textTheme.titleMedium
+                              ?.copyWith(color: factoryPlaqueText),
                         ),
                       ],
                     ),
                   ),
                 ),
-                if (progress.arenaLevel > 1)
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      IconButton(
-                        tooltip: _text('Previous floor', 'Piso anterior'),
-                        onPressed: floorIndex > 0
-                            ? () => game.selectFloor(
-                                progress.catalog.floors[floorIndex - 1],
-                              )
-                            : null,
-                        icon: const Icon(Icons.chevron_left),
-                      ),
-                      IconButton(
-                        tooltip: _text('Next floor', 'Piso siguiente'),
-                        onPressed: floorIndex + 1 < progress.arenaLevel
-                            ? () => game.selectFloor(
-                                progress.catalog.floors[floorIndex + 1],
-                              )
-                            : null,
-                        icon: const Icon(Icons.chevron_right),
-                      ),
-                    ],
-                  ),
-                const Expanded(child: SizedBox.shrink()),
-                SizedBox(
-                  height: constraints.maxHeight / 2,
-                  child: _standBeds(game),
-                ),
-                if (_saveFailed)
-                  TextButton(
-                    onPressed: () => unawaited(_save()),
-                    child: Text(
-                      _text(
-                        'Save failed · Retry',
-                        'Error al guardar · Reintentar',
-                      ),
-                    ),
-                  ),
-              ],
+              ),
             ),
-          ],
-        );
-      },
+          ),
+        ),
+      );
+
+  void _showProfile() {
+    if (_communitySignedOut) {
+      showDialog<void>(
+        context: context,
+        builder: (context) => AlertDialog(
+          title: Text(_text('Profile', 'Perfil')),
+          content: Text(
+            _text(
+              'You are signed out. Connect from Community.',
+              'Sesión cerrada. Conéctate desde Comunidad.',
+            ),
+          ),
+        ),
+      );
+      return;
+    }
+    final future = AuthService.ensureSession().timeout(
+      const Duration(seconds: 20),
+    );
+    showDialog<void>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: Text(_text('Profile', 'Perfil')),
+        content: FutureBuilder<void>(
+          future: future,
+          builder: (context, snapshot) {
+            if (snapshot.connectionState != ConnectionState.done) {
+              return const Center(
+                heightFactor: 1,
+                child: CircularProgressIndicator(),
+              );
+            }
+            if (snapshot.hasError)
+              return Text(
+                _text(
+                  'Profile unavailable. Check your connection.',
+                  'Perfil no disponible. Revisa tu conexión.',
+                ),
+              );
+            final user = SupabaseService.client.auth.currentUser;
+            return Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  user?.isAnonymous == true
+                      ? _text('Guest player', 'Jugador invitado')
+                      : _text('Player', 'Jugador'),
+                ),
+                const SizedBox(height: 8),
+                SelectableText(user?.id ?? '—'),
+              ],
+            );
+          },
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: Text(_text('Close', 'Cerrar')),
+          ),
+        ],
+      ),
     );
   }
 
@@ -827,6 +1197,10 @@ class _FactoryScreenState extends State<FactoryScreen>
                 game,
                 arena.stand,
                 layout.plotBounds(layout.plotAt(index)),
+              ),
+              _standBallBadge(
+                arena.stand,
+                layout.plotBounds(layout.plotAt(index)),
                 FruitStandFrame.badgeSizeFor(
                   layout.plotHeader(layout.plotAt(index)).size,
                 ),
@@ -844,6 +1218,7 @@ class _FactoryScreenState extends State<FactoryScreen>
       key: ValueKey('fruit-header-${art.id}'),
       art: art,
       price: formatCoins(progress.price(Upgrade.ball, stand: stand)),
+      canBuy: !_resetting && progress.canBuy(Upgrade.ball, stand: stand),
       stock: stand.stock,
       paintedCells: progress.paintedCells(art),
       onOpen: () => ArtworkDialog.showStand(context, progress, stand),
@@ -855,48 +1230,123 @@ class _FactoryScreenState extends State<FactoryScreen>
     _buy(Upgrade.ball);
   }
 
-  Widget _standTarget(
-    FactoryGame game,
-    FruitStand stand,
-    Rect bounds,
-    Size badgeSize,
-  ) {
+  Widget _standTarget(FactoryGame game, FruitStand stand, Rect bounds) {
+    bool canBuy() =>
+        mounted &&
+        identical(_game, game) &&
+        !_resetting &&
+        _active &&
+        !_drawerOpen &&
+        _routeVisible &&
+        _selectedTab == _GameTab.building &&
+        game.progress.canBuy(Upgrade.ball, stand: stand);
     return Positioned.fromRect(
       rect: bounds,
-      child: Semantics(
-        button: true,
+      child: _HoldToBuy(
+        key: ValueKey('buy-ball-${stand.art.id}'),
+        enabled: canBuy(),
+        canBuy: canBuy,
+        buy: () => _buyStandBall(game, stand),
         label: _text(
           '${stand.art.name(false)}, buy ball',
           '${stand.art.name(true)}, comprar bola',
         ),
-        child: Material(
-          color: Colors.transparent,
-          child: InkWell(
-            key: ValueKey('buy-ball-${stand.art.id}'),
-            onTap: _resetting ? null : () => _buyStandBall(game, stand),
-            child: Align(
-              alignment: Alignment.topRight,
-              child: Padding(
-                padding: EdgeInsets.only(
-                  top: bounds.height * .08,
-                  right: bounds.width * .06,
-                ),
-                child: SizedBox.fromSize(
-                  size: badgeSize,
-                  child: PlotCountBadge(
-                    value: stand.fleet.count,
-                    label: _text(
-                      '${stand.fleet.count} balls, equivalent to ${stand.ballCount}',
-                      '${stand.fleet.count} bolas, equivalentes a ${stand.ballCount}',
-                    ),
-                    textKey: ValueKey('stand-ball-count-${stand.art.id}'),
-                  ),
-                ),
-              ),
-            ),
-          ),
-        ),
       ),
     );
   }
+
+  Widget _standBallBadge(FruitStand stand, Rect bounds, Size badgeSize) {
+    final count = stand.ballCount;
+    return Positioned.fromRect(
+      rect: Rect.fromLTWH(
+        bounds.right - bounds.width * .06 - badgeSize.width,
+        bounds.top - badgeSize.height - 2,
+        badgeSize.width,
+        badgeSize.height,
+      ),
+      child: PlotCountBadge(
+        value: count,
+        label: _text('$count equivalent balls', '$count bolas equivalentes'),
+        textKey: ValueKey('stand-ball-count-${stand.art.id}'),
+      ),
+    );
+  }
+}
+
+// A normal tap buys once. A continuous hold starts repeating after two seconds.
+class _HoldToBuy extends StatefulWidget {
+  const _HoldToBuy({
+    required this.enabled,
+    required this.canBuy,
+    required this.buy,
+    required this.label,
+    super.key,
+  });
+  final bool enabled;
+  final bool Function() canBuy;
+  final VoidCallback buy;
+  final String label;
+  @override
+  State<_HoldToBuy> createState() => _HoldToBuyState();
+}
+
+class _HoldToBuyState extends State<_HoldToBuy> {
+  Timer? _timer;
+  bool _repeated = false;
+  void _stop() {
+    _timer?.cancel();
+    _timer = null;
+  }
+
+  void _start() {
+    _stop();
+    _repeated = false;
+    if (!widget.canBuy()) return;
+    _timer = Timer(const Duration(seconds: 2), () {
+      _repeated = true;
+      if (!widget.canBuy()) return;
+      widget.buy();
+      _timer = Timer.periodic(const Duration(milliseconds: 120), (_) {
+        if (!widget.canBuy()) {
+          _stop();
+          return;
+        }
+        widget.buy();
+      });
+    });
+  }
+
+  @override
+  void didUpdateWidget(covariant _HoldToBuy oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (!widget.enabled) _stop();
+  }
+
+  @override
+  void dispose() {
+    _stop();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+    button: true,
+    enabled: widget.enabled,
+    label: widget.label,
+    onTap: widget.enabled ? widget.buy : null,
+    child: GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      excludeFromSemantics: true,
+      onTapDown: (_) => _start(),
+      onTapUp: (_) => _stop(),
+      onTapCancel: _stop,
+      onTap: () {
+        if (!_repeated && widget.canBuy()) widget.buy();
+      },
+      child: ColoredBox(
+        color: widget.enabled ? Colors.transparent : const Color(0x20000000),
+        child: const SizedBox.expand(),
+      ),
+    ),
+  );
 }
