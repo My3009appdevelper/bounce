@@ -1,0 +1,555 @@
+{
+  "schema_version": 1,
+  "assets": [
+    {
+      "id": "sakura_1",
+      "name_es": "Árbol Sakura 1",
+      "name_en": "Sakura tree 1",
+      "kind": "image",
+      "object_kind": "decoration",
+      "asset_path": "assets/images/trees/sakura1.webp",
+      "logical_height": 220
+    },
+    {
+      "id": "sakura_2",
+      "name_es": "Árbol Sakura 2",
+      "name_en": "Sakura tree 2",
+      "kind": "image",
+      "object_kind": "decoration",
+      "asset_path": "assets/images/trees/sakura2.webp",
+      "logical_height": 220
+    },
+    {
+      "id": "sakura_3",
+      "name_es": "Árbol Sakura 3",
+      "name_en": "Sakura tree 3",
+      "kind": "image",
+      "object_kind": "decoration",
+      "asset_path": "assets/images/trees/sakura3.webp",
+      "logical_height": 220
+    },
+    {
+      "id": "sakura_4",
+      "name_es": "Árbol Sakura 4",
+      "name_en": "Sakura tree 4",
+      "kind": "image",
+      "object_kind": "decoration",
+      "asset_path": "assets/images/trees/sakura4.webp",
+      "logical_height": 220
+    },
+    {
+      "id": "sakura_classic",
+      "name_es": "Árbol Sakura clásico",
+      "name_en": "Classic Sakura tree",
+      "kind": "image",
+      "object_kind": "decoration",
+      "asset_path": "assets/images/trees/sakura-512.png",
+      "logical_height": 220
+    },
+    {
+      "id": "apple_tree",
+      "name_es": "Manzano",
+      "name_en": "Apple tree",
+      "kind": "image",
+      "object_kind": "decoration",
+      "asset_path": "assets/images/trees/apple-tree-512.png",
+      "logical_height": 220
+    },
+    {
+      "id": "apple_tree_1",
+      "name_es": "Manzano 1",
+      "name_en": "Apple tree 1",
+      "kind": "image",
+      "object_kind": "decoration",
+      "asset_path": "assets/images/trees/apple-tree1.webp",
+      "logical_height": 220
+    },
+    {
+      "id": "apple_tree_2",
+      "name_es": "Manzano 2",
+      "name_en": "Apple tree 2",
+      "kind": "image",
+      "object_kind": "decoration",
+      "asset_path": "assets/images/trees/apple-tree2.webp",
+      "logical_height": 220
+    },
+    {
+      "id": "apple_tree_3",
+      "name_es": "Manzano 3",
+      "name_en": "Apple tree 3",
+      "kind": "image",
+      "object_kind": "decoration",
+      "asset_path": "assets/images/trees/apple-tree3.webp",
+      "logical_height": 220
+    },
+    {
+      "id": "apple_tree_4",
+      "name_es": "Manzano 4",
+      "name_en": "Apple tree 4",
+      "kind": "image",
+      "object_kind": "decoration",
+      "asset_path": "assets/images/trees/apple-tree4.webp",
+      "logical_height": 220
+    },
+    {
+      "id": "birch_tree",
+      "name_es": "Abedul",
+      "name_en": "Birch tree",
+      "kind": "image",
+      "object_kind": "decoration",
+      "asset_path": "assets/images/trees/birch-tree-512.png",
+      "logical_height": 220
+    },
+    {
+      "id": "birch_tree_1",
+      "name_es": "Abedul 1",
+      "name_en": "Birch tree 1",
+      "kind": "image",
+      "object_kind": "decoration",
+      "asset_path": "assets/images/trees/birch_tree1.webp",
+      "logical_height": 220
+    },
+    {
+      "id": "birch_tree_2",
+      "name_es": "Abedul 2",
+      "name_en": "Birch tree 2",
+      "kind": "image",
+      "object_kind": "decoration",
+      "asset_path": "assets/images/trees/birch_tree2.webp",
+      "logical_height": 220
+    },
+    {
+      "id": "birch_tree_3",
+      "name_es": "Abedul 3",
+      "name_en": "Birch tree 3",
+      "kind": "image",
+      "object_kind": "decoration",
+      "asset_path": "assets/images/trees/birch_tree3.webp",
+      "logical_height": 220
+    },
+    {
+      "id": "birch_tree_4",
+      "name_es": "Abedul 4",
+      "name_en": "Birch tree 4",
+      "kind": "image",
+      "object_kind": "decoration",
+      "asset_path": "assets/images/trees/birch_tree4.webp",
+      "logical_height": 220
+    },
+    {
+      "id": "oak_tree",
+      "name_es": "Roble",
+      "name_en": "Oak tree",
+      "kind": "image",
+      "object_kind": "decoration",
+      "asset_path": "assets/images/trees/oak-tree-512.png",
+      "logical_height": 220
+    },
+    {
+      "id": "oak_tree_1",
+      "name_es": "Roble 1",
+      "name_en": "Oak tree 1",
+      "kind": "image",
+      "object_kind": "decoration",
+      "asset_path": "assets/images/trees/oak_tree1.webp",
+      "logical_height": 220
+    },
+    {
+      "id": "oak_tree_2",
+      "name_es": "Roble 2",
+      "name_en": "Oak tree 2",
+      "kind": "image",
+      "object_kind": "decoration",
+      "asset_path": "assets/images/trees/oak_tree2.webp",
+      "logical_height": 220
+    },
+    {
+      "id": "oak_tree_3",
+      "name_es": "Roble 3",
+      "name_en": "Oak tree 3",
+      "kind": "image",
+      "object_kind": "decoration",
+      "asset_path": "assets/images/trees/oak_tree3.webp",
+      "logical_height": 220
+    },
+    {
+      "id": "oak_tree_4",
+      "name_es": "Roble 4",
+      "name_en": "Oak tree 4",
+      "kind": "image",
+      "object_kind": "decoration",
+      "asset_path": "assets/images/trees/oak_tree4.webp",
+      "logical_height": 220
+    },
+    {
+      "id": "pine_tree",
+      "name_es": "Pino",
+      "name_en": "Pine tree",
+      "kind": "image",
+      "object_kind": "decoration",
+      "asset_path": "assets/images/trees/pine-tree-512.png",
+      "logical_height": 220
+    },
+    {
+      "id": "pine_tree_1",
+      "name_es": "Pino 1",
+      "name_en": "Pine tree 1",
+      "kind": "image",
+      "object_kind": "decoration",
+      "asset_path": "assets/images/trees/pine-tree1.webp",
+      "logical_height": 220
+    },
+    {
+      "id": "pine_tree_2",
+      "name_es": "Pino 2",
+      "name_en": "Pine tree 2",
+      "kind": "image",
+      "object_kind": "decoration",
+      "asset_path": "assets/images/trees/pine-tree2.webp",
+      "logical_height": 220
+    },
+    {
+      "id": "pine_tree_3",
+      "name_es": "Pino 3",
+      "name_en": "Pine tree 3",
+      "kind": "image",
+      "object_kind": "decoration",
+      "asset_path": "assets/images/trees/pine-tree3.webp",
+      "logical_height": 220
+    },
+    {
+      "id": "pine_tree_4",
+      "name_es": "Pino 4",
+      "name_en": "Pine tree 4",
+      "kind": "image",
+      "object_kind": "decoration",
+      "asset_path": "assets/images/trees/pine-tree4.webp",
+      "logical_height": 220
+    },
+    {
+      "id": "weeping_willow",
+      "name_es": "Sauce llorón",
+      "name_en": "Weeping willow",
+      "kind": "image",
+      "object_kind": "decoration",
+      "asset_path": "assets/images/trees/weeping-willow.png",
+      "logical_height": 220
+    },
+    {
+      "id": "weeping_willow_1",
+      "name_es": "Sauce llorón 1",
+      "name_en": "Weeping willow 1",
+      "kind": "image",
+      "object_kind": "decoration",
+      "asset_path": "assets/images/trees/weeping-willow1.webp",
+      "logical_height": 220
+    },
+    {
+      "id": "weeping_willow_2",
+      "name_es": "Sauce llorón 2",
+      "name_en": "Weeping willow 2",
+      "kind": "image",
+      "object_kind": "decoration",
+      "asset_path": "assets/images/trees/weeping-willow2.webp",
+      "logical_height": 220
+    },
+    {
+      "id": "weeping_willow_3",
+      "name_es": "Sauce llorón 3",
+      "name_en": "Weeping willow 3",
+      "kind": "image",
+      "object_kind": "decoration",
+      "asset_path": "assets/images/trees/weeping-willow3.webp",
+      "logical_height": 220
+    },
+    {
+      "id": "weeping_willow_4",
+      "name_es": "Sauce llorón 4",
+      "name_en": "Weeping willow 4",
+      "kind": "image",
+      "object_kind": "decoration",
+      "asset_path": "assets/images/trees/weeping-willow4.webp",
+      "logical_height": 220
+    },
+    {
+      "id": "factory_facade",
+      "name_es": "Fachada de madera",
+      "name_en": "Wooden facade",
+      "kind": "image",
+      "object_kind": "building",
+      "asset_path": "assets/images/backgrounds/fachada-madera-cesped.webp",
+      "logical_height": 190
+    },
+    {
+      "id": "flower_marker",
+      "name_es": "Flor (marcador temporal)",
+      "name_en": "Flower (temporary marker)",
+      "kind": "flower_marker",
+      "object_kind": "decoration",
+      "logical_height": 30
+    },
+    {
+      "id": "stone_marker",
+      "name_es": "Piedra (marcador temporal)",
+      "name_en": "Stone (temporary marker)",
+      "kind": "stone_marker",
+      "object_kind": "decoration",
+      "logical_height": 24
+    },
+    {
+      "id": "rock_small_01",
+      "name_es": "Roca pequeña 1",
+      "name_en": "Small rock 1",
+      "kind": "image",
+      "object_kind": "decoration",
+      "asset_path": "assets/images/rocks/rock_small_01.webp",
+      "logical_height": 24,
+      "blocks_movement": false
+    },
+    {
+      "id": "rock_small_02",
+      "name_es": "Roca pequeña 2",
+      "name_en": "Small rock 2",
+      "kind": "image",
+      "object_kind": "decoration",
+      "asset_path": "assets/images/rocks/rock_small_02.webp",
+      "logical_height": 24,
+      "blocks_movement": false
+    },
+    {
+      "id": "rock_small_03",
+      "name_es": "Roca pequeña 3",
+      "name_en": "Small rock 3",
+      "kind": "image",
+      "object_kind": "decoration",
+      "asset_path": "assets/images/rocks/rock_small_03.webp",
+      "logical_height": 24,
+      "blocks_movement": false
+    },
+    {
+      "id": "rock_medium_01",
+      "name_es": "Roca mediana 1",
+      "name_en": "Medium rock 1",
+      "kind": "image",
+      "object_kind": "decoration",
+      "asset_path": "assets/images/rocks/rock_medium_01.webp",
+      "logical_height": 38,
+      "blocks_movement": false
+    },
+    {
+      "id": "rock_medium_02",
+      "name_es": "Roca mediana 2",
+      "name_en": "Medium rock 2",
+      "kind": "image",
+      "object_kind": "decoration",
+      "asset_path": "assets/images/rocks/rock_medium_02.webp",
+      "logical_height": 38,
+      "blocks_movement": false
+    },
+    {
+      "id": "rock_medium_03",
+      "name_es": "Roca mediana 3",
+      "name_en": "Medium rock 3",
+      "kind": "image",
+      "object_kind": "decoration",
+      "asset_path": "assets/images/rocks/rock_medium_03.webp",
+      "logical_height": 38,
+      "blocks_movement": false
+    },
+    {
+      "id": "lantern_small_01",
+      "name_es": "Farol pequeño 1",
+      "name_en": "Small lantern 1",
+      "kind": "image",
+      "object_kind": "decoration",
+      "asset_path": "assets/images/lanterns/lantern_small_01.webp",
+      "logical_height": 38,
+      "blocks_movement": false
+    },
+    {
+      "id": "lantern_small_02",
+      "name_es": "Farol pequeño 2",
+      "name_en": "Small lantern 2",
+      "kind": "image",
+      "object_kind": "decoration",
+      "asset_path": "assets/images/lanterns/lantern_small_02.webp",
+      "logical_height": 38,
+      "blocks_movement": false
+    },
+    {
+      "id": "lantern_small_03",
+      "name_es": "Farol pequeño 3",
+      "name_en": "Small lantern 3",
+      "kind": "image",
+      "object_kind": "decoration",
+      "asset_path": "assets/images/lanterns/lantern_small_03.webp",
+      "logical_height": 38,
+      "blocks_movement": false
+    },
+    {
+      "id": "lantern_medium_01",
+      "name_es": "Farol mediano 1",
+      "name_en": "Medium lantern 1",
+      "kind": "image",
+      "object_kind": "decoration",
+      "asset_path": "assets/images/lanterns/lantern_medium_01.webp",
+      "logical_height": 56,
+      "blocks_movement": false
+    },
+    {
+      "id": "lantern_medium_02",
+      "name_es": "Farol mediano 2",
+      "name_en": "Medium lantern 2",
+      "kind": "image",
+      "object_kind": "decoration",
+      "asset_path": "assets/images/lanterns/lantern_medium_02.webp",
+      "logical_height": 56,
+      "blocks_movement": false
+    },
+    {
+      "id": "lantern_medium_03",
+      "name_es": "Farol mediano 3",
+      "name_en": "Medium lantern 3",
+      "kind": "image",
+      "object_kind": "decoration",
+      "asset_path": "assets/images/lanterns/lantern_medium_03.webp",
+      "logical_height": 56,
+      "blocks_movement": false
+    }
+  ],
+  "environments": [
+    {
+      "id": "fruit_grass",
+      "name_es": "Frutería",
+      "name_en": "Fruit garden",
+      "ground_asset": "assets/images/backgrounds/cesped-fruteria.webp"
+    },
+    {
+      "id": "sakura_grass",
+      "name_es": "Sakura",
+      "name_en": "Sakura garden",
+      "ground_asset": "assets/images/backgrounds/cesped_sakura.webp"
+    },
+    {
+      "id": "pine_grass",
+      "name_es": "Bosque de pinos",
+      "name_en": "Pine forest",
+      "ground_asset": "assets/images/backgrounds/cesped_pine.webp"
+    },
+    {
+      "id": "willow_grass",
+      "name_es": "Arboleda de sauces",
+      "name_en": "Willow grove",
+      "ground_asset": "assets/images/backgrounds/cesped_weeping.webp"
+    },
+    {
+      "id": "apple_grass",
+      "name_es": "Huerto de manzanos",
+      "name_en": "Apple orchard",
+      "ground_asset": "assets/images/backgrounds/cesped_apple.webp"
+    },
+    {
+      "id": "birch_grass",
+      "name_es": "Bosque de abedules",
+      "name_en": "Birch forest",
+      "ground_asset": "assets/images/backgrounds/cesped_birch.webp"
+    },
+    {
+      "id": "oak_grass",
+      "name_es": "Bosque de robles",
+      "name_en": "Oak forest",
+      "ground_asset": "assets/images/backgrounds/cesped_oak.webp"
+    }
+  ],
+  "object_categories": [
+    {
+      "id": "trees",
+      "name_es": "Árboles",
+      "name_en": "Trees",
+      "asset_ids": [
+        "sakura_1",
+        "sakura_2",
+        "sakura_3",
+        "sakura_4",
+        "sakura_classic",
+        "apple_tree",
+        "apple_tree_1",
+        "apple_tree_2",
+        "apple_tree_3",
+        "apple_tree_4",
+        "birch_tree",
+        "birch_tree_1",
+        "birch_tree_2",
+        "birch_tree_3",
+        "birch_tree_4",
+        "oak_tree",
+        "oak_tree_1",
+        "oak_tree_2",
+        "oak_tree_3",
+        "oak_tree_4",
+        "pine_tree",
+        "pine_tree_1",
+        "pine_tree_2",
+        "pine_tree_3",
+        "pine_tree_4",
+        "weeping_willow",
+        "weeping_willow_1",
+        "weeping_willow_2",
+        "weeping_willow_3",
+        "weeping_willow_4"
+      ]
+    },
+    {
+      "id": "lanterns",
+      "name_es": "Faroles",
+      "name_en": "Lanterns",
+      "asset_ids": [
+        "lantern_small_01",
+        "lantern_small_02",
+        "lantern_small_03",
+        "lantern_medium_01",
+        "lantern_medium_02",
+        "lantern_medium_03"
+      ]
+    },
+    {
+      "id": "rocks",
+      "name_es": "Rocas",
+      "name_en": "Rocks",
+      "asset_ids": [
+        "rock_small_01",
+        "rock_small_02",
+        "rock_small_03",
+        "rock_medium_01",
+        "rock_medium_02",
+        "rock_medium_03"
+      ]
+    }
+  ],
+  "scenarios": [
+    {
+      "id": "sakura_garden",
+      "asset_path": "assets/scenarios/sakura_garden.json"
+    },
+    {
+      "id": "pine_forest",
+      "asset_path": "assets/scenarios/pine_forest.json"
+    },
+    {
+      "id": "willow_grove",
+      "asset_path": "assets/scenarios/willow_grove.json"
+    },
+    {
+      "id": "apple_orchard",
+      "asset_path": "assets/scenarios/apple_orchard.json"
+    },
+    {
+      "id": "birch_forest",
+      "asset_path": "assets/scenarios/birch_forest.json"
+    },
+    {
+      "id": "oak_forest",
+      "asset_path": "assets/scenarios/oak_forest.json"
+    }
+  ]
+}

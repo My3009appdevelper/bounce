@@ -48,6 +48,7 @@ app.*.map.json
 /BounceBall*.zip
 /.bancal-input-*/
 /.bancal-tres-input/
+/.local/
 
 # Local environment and credentials
 .env

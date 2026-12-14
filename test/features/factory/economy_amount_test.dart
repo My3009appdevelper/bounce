@@ -1,0 +1,134 @@
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:flutter_test/flutter_test.dart';
+
+import 'package:bounce_ball/features/factory/game/arena_simulation.dart';
+import 'package:bounce_ball/core/config/development_profile.dart';
+import 'package:bounce_ball/core/formatting/economy_amount.dart';
+import 'package:bounce_ball/features/settings/domain/game_balance.dart';
+import 'package:bounce_ball/features/factory/domain/progress.dart';
+import 'package:bounce_ball/core/storage/save_store.dart';
+
+void main() {
+  test('BigInt money grows, buys and sells above 10^100', () {
+    final balance = GameBalance.fromJson({'reward': '1e100'});
+    final progress = DevelopmentProfile.createLaboratoryProgress()
+      ..applyBalance(balance);
+    final stand = progress.fruitStands.first;
+    final reward = progress.rewardAt(stand);
+
+    expect(reward, greaterThan(BigInt.from(10).pow(100)));
+    expect(progress.sellFruit(stand, 1), greaterThan(BigInt.from(10).pow(100)));
+    expect(
+      progress.creditExpressOrder(stand, 2, multiplier: 2),
+      greaterThan(BigInt.from(10).pow(100)),
+    );
+    expect(progress.coins, greaterThan(BigInt.from(10).pow(100)));
+
+    stand.coloredBalls.addAll(
+      List<ColoredBall>.generate(
+        3000,
+        (_) => ColoredBall(stand.art.mainPigment),
+      ),
+    );
+    final price = progress.price(Upgrade.ball, stand: stand);
+    expect(price, greaterThan(BigInt.from(10).pow(100)));
+
+    progress.coins = price;
+    expect(progress.buy(Upgrade.ball, stand: stand), isTrue);
+    expect(progress.coins, BigInt.zero);
+  });
+
+  test('continuous physics credits huge rewards with many active balls', () {
+    final progress = Progress()
+      ..applyBalance(GameBalance.fromJson({'reward': '1e100'}));
+    final stand = progress.currentStand;
+    stand.coloredBalls.addAll(
+      List<ColoredBall>.generate(64, (_) => ColoredBall(stand.art.mainPigment)),
+    );
+    final simulation = ArenaSimulation(progress);
+
+    for (var frame = 0; frame < 600; frame++) {
+      simulation.step(1 / 60);
+    }
+
+    expect(progress.coins, greaterThan(BigInt.zero));
+    expect(progress.earned, progress.coins);
+    expect(progress.coins.toString().length, greaterThan(100));
+  });
+
+  test(
+    'new local saves round-trip decimal strings without losing precision',
+    () async {
+      final value = BigInt.from(10).pow(120) + BigInt.from(123456789);
+      final progress = Progress()
+        ..coins = value
+        ..earned = value;
+      final directory = await Directory.systemTemp.createTemp('bounce-amount-');
+      try {
+        await SaveStore(directory).save(progress);
+        final jsonFile = File(
+          '${directory.path}${Platform.pathSeparator}bounceball-1.json',
+        );
+        final raw = await jsonFile.readAsString();
+        expect(raw, contains('"coins":"$value"'));
+        expect(raw, isNot(contains('Infinity')));
+
+        final restored = await SaveStore(directory).load();
+        expect(restored.coins, value);
+        expect(restored.earned, value);
+        expect(restored.toJson()['coins'], value.toString());
+      } finally {
+        await directory.delete(recursive: true);
+      }
+    },
+  );
+
+  test(
+    'legacy integer saves remain readable and balances preserve large bases',
+    () {
+      final legacy = Progress().toJson();
+      legacy['coins'] = 9007199254740991;
+      legacy['earned'] = 9007199254740991;
+      final restored = Progress.fromJson(legacy, version: 26);
+      expect(restored.coins, BigInt.from(9007199254740991));
+
+      final custom = GameBalance.fromJson({'colorPrice': '1e100'});
+      final oneHundredDigits = BigInt.from(10).pow(100).toString();
+      expect(
+        custom.money(BalanceField.colorPrice).toDecimalString(),
+        oneHundredDigits,
+      );
+      expect(custom.toJson()['colorPrice'], oneHundredDigits);
+      expect(DecimalRatio.fromNum(1.2).pow(2).toDecimalString(), '1.44');
+    },
+  );
+
+  test(
+    'compact currency keeps existing suffixes and uses scientific notation',
+    () {
+      expect(formatCompactMoney(1000000), '1m');
+      expect(formatCompactMoney(BigInt.from(10).pow(100)), '1e100');
+      expect(formatCoins(BigInt.from(10).pow(101)), '1e100');
+    },
+  );
+
+  test('large balance amounts cannot leak infinity through legacy doubles', () {
+    final balance = GameBalance.fromJson({'reward': '1e1000'});
+
+    expect(() => balance[BalanceField.reward], throwsRangeError);
+  });
+
+  test(
+    'save payload is valid JSON and contains no binary numeric overflow',
+    () {
+      final progress = Progress()
+        ..coins = BigInt.from(10).pow(180)
+        ..earned = BigInt.from(10).pow(180);
+      final decoded =
+          jsonDecode(jsonEncode(progress.toJson())) as Map<String, dynamic>;
+      expect(decoded['coins'], BigInt.from(10).pow(180).toString());
+    },
+  );
+}

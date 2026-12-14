@@ -1,0 +1,467 @@
+{
+  "schema_version": 1,
+  "id": "willow_grove",
+  "name": "Arboleda de Sauces",
+  "world_size": {
+    "width": 720,
+    "height": 1280
+  },
+  "camera": {
+    "min_zoom": 0.5,
+    "initial_zoom": 1.0,
+    "max_zoom": 1.5
+  },
+  "background_color": "#87A85C",
+  "ground_asset": "assets/images/backgrounds/cesped_weeping.webp",
+  "seed": 583922,
+  "variants_enabled": true,
+  "objects": [
+    {
+      "id": "weeping_willow_4_1",
+      "asset_id": "weeping_willow_4",
+      "kind": "decoration",
+      "x": 0.16026896059833207,
+      "y": 0.2712890625,
+      "scale": 0.8,
+      "anchor": {
+        "x": 0.5,
+        "y": 1.0
+      },
+      "depth": "y",
+      "depth_offset": -0.04207445549242422,
+      "collision": {
+        "x": 0.0,
+        "y": 0.21731988602033941,
+        "width": 0.16129082471804512,
+        "height": 0.0383250117481203
+      },
+      "blocks_movement": true,
+      "variants": [
+        "weeping_willow_1",
+        "weeping_willow_2",
+        "weeping_willow_3"
+      ],
+      "position_jitter": 0.01
+    },
+    {
+      "id": "weeping_willow_1",
+      "asset_id": "weeping_willow",
+      "kind": "decoration",
+      "x": 0.6892963927469136,
+      "y": 0.3622043185763889,
+      "scale": 1.0,
+      "anchor": {
+        "x": 0.5,
+        "y": 1.0
+      },
+      "depth": "y",
+      "depth_offset": -0.043890861742424236,
+      "collision": {
+        "x": 0.521178424732908,
+        "y": 0.30220431857638896,
+        "width": 0.20455063439849624,
+        "height": 0.0383250117481203
+      },
+      "blocks_movement": true,
+      "position_jitter": 0.0
+    },
+    {
+      "id": "weeping_willow_1_1",
+      "asset_id": "weeping_willow_1",
+      "kind": "decoration",
+      "x": 0.24287832754629632,
+      "y": 0.99,
+      "scale": 0.8,
+      "anchor": {
+        "x": 0.5,
+        "y": 1.0
+      },
+      "depth": "y",
+      "depth_offset": -0.032388139204545474,
+      "collision": {
+        "x": 0.18810090936516718,
+        "y": 0.9417965078712405,
+        "width": 0.09009104793233082,
+        "height": 0.03
+      },
+      "blocks_movement": true,
+      "variants": [
+        "weeping_willow_2",
+        "weeping_willow_3",
+        "weeping_willow_4"
+      ],
+      "position_jitter": 0.01
+    },
+    {
+      "id": "weeping_willow_2_1",
+      "asset_id": "weeping_willow_2",
+      "kind": "decoration",
+      "x": 0.796584442515432,
+      "y": 0.8299675835503472,
+      "scale": 0.8,
+      "anchor": {
+        "x": 0.5,
+        "y": 1.0
+      },
+      "depth": "y",
+      "depth_offset": -0.031177201704545465,
+      "collision": {
+        "x": 0.7214282157456422,
+        "y": 0.7744779806368133,
+        "width": 0.1288457471804511,
+        "height": 0.03
+      },
+      "blocks_movement": true,
+      "variants": [
+        "weeping_willow_1",
+        "weeping_willow_3",
+        "weeping_willow_4"
+      ],
+      "position_jitter": 0.01
+    },
+    {
+      "id": "rock_medium_03_1",
+      "asset_id": "rock_medium_03",
+      "kind": "decoration",
+      "x": 0.05419921875,
+      "y": 0.38441229926215276,
+      "scale": 1.0,
+      "anchor": {
+        "x": 0.5,
+        "y": 1.0
+      },
+      "depth": "y",
+      "depth_offset": 0.0,
+      "blocks_movement": false,
+      "variants": [
+        "rock_medium_01",
+        "rock_medium_02"
+      ],
+      "position_jitter": 0.0
+    },
+    {
+      "id": "rock_medium_03_1_copy",
+      "asset_id": "rock_medium_03",
+      "kind": "decoration",
+      "x": 0.11419921875,
+      "y": 0.4094122992621528,
+      "scale": 1.0,
+      "anchor": {
+        "x": 0.5,
+        "y": 1.0
+      },
+      "depth": "y",
+      "depth_offset": 0.0,
+      "blocks_movement": false,
+      "variants": [
+        "rock_medium_01",
+        "rock_medium_02"
+      ],
+      "position_jitter": 0.0
+    },
+    {
+      "id": "rock_medium_03_1_copy_copy",
+      "asset_id": "rock_medium_03",
+      "kind": "decoration",
+      "x": 0.13312355324074074,
+      "y": 0.34277208116319446,
+      "scale": 1.0,
+      "anchor": {
+        "x": 0.5,
+        "y": 1.0
+      },
+      "depth": "y",
+      "depth_offset": 0.0,
+      "blocks_movement": false,
+      "variants": [
+        "rock_medium_01",
+        "rock_medium_02"
+      ],
+      "position_jitter": 0.0
+    },
+    {
+      "id": "rock_medium_03_1_copy_copy_copy",
+      "asset_id": "rock_medium_03",
+      "kind": "decoration",
+      "x": 0.2601429880401235,
+      "y": 0.34971177842881945,
+      "scale": 1.0,
+      "anchor": {
+        "x": 0.5,
+        "y": 1.0
+      },
+      "depth": "y",
+      "depth_offset": 0.0,
+      "blocks_movement": false,
+      "variants": [
+        "rock_medium_01",
+        "rock_medium_02"
+      ],
+      "position_jitter": 0.0
+    },
+    {
+      "id": "rock_medium_03_1_copy_copy_copy2",
+      "asset_id": "rock_medium_03",
+      "kind": "decoration",
+      "x": 0.2552107445987654,
+      "y": 0.4114786783854167,
+      "scale": 1.0,
+      "anchor": {
+        "x": 0.5,
+        "y": 1.0
+      },
+      "depth": "y",
+      "depth_offset": 0.0,
+      "blocks_movement": false,
+      "variants": [
+        "rock_medium_01",
+        "rock_medium_02"
+      ],
+      "position_jitter": 0.0
+    },
+    {
+      "id": "rock_small_01_1",
+      "asset_id": "rock_small_01",
+      "kind": "decoration",
+      "x": 0.5,
+      "y": 0.72,
+      "scale": 1.0,
+      "anchor": {
+        "x": 0.5,
+        "y": 1.0
+      },
+      "depth": "y",
+      "depth_offset": 0.00030243844697014355,
+      "blocks_movement": false,
+      "variants": [
+        "rock_small_02",
+        "rock_small_03"
+      ],
+      "position_jitter": 0.0
+    },
+    {
+      "id": "rock_small_01_1_copy",
+      "asset_id": "rock_small_01",
+      "kind": "decoration",
+      "x": 0.4142927758487654,
+      "y": 0.6599344889322917,
+      "scale": 1.0,
+      "anchor": {
+        "x": 0.5,
+        "y": 1.0
+      },
+      "depth": "y",
+      "depth_offset": 0.00030243844697014355,
+      "blocks_movement": false,
+      "variants": [
+        "rock_small_02",
+        "rock_small_03"
+      ],
+      "position_jitter": 0.0
+    },
+    {
+      "id": "rock_small_01_1_copy_copy",
+      "asset_id": "rock_small_01",
+      "kind": "decoration",
+      "x": 0.25027729552469136,
+      "y": 0.671038818359375,
+      "scale": 1.0,
+      "anchor": {
+        "x": 0.5,
+        "y": 1.0
+      },
+      "depth": "y",
+      "depth_offset": 0.00030243844697014355,
+      "blocks_movement": false,
+      "variants": [
+        "rock_small_02",
+        "rock_small_03"
+      ],
+      "position_jitter": 0.0
+    },
+    {
+      "id": "rock_small_01_1_copy_copy_copy",
+      "asset_id": "rock_small_01",
+      "kind": "decoration",
+      "x": 0.5055495273919753,
+      "y": 0.594003634982639,
+      "scale": 1.0,
+      "anchor": {
+        "x": 0.5,
+        "y": 1.0
+      },
+      "depth": "y",
+      "depth_offset": 0.00030243844697014355,
+      "blocks_movement": false,
+      "variants": [
+        "rock_small_02",
+        "rock_small_03"
+      ],
+      "position_jitter": 0.0
+    },
+    {
+      "id": "rock_small_01_1_copy_copy_copy_copy",
+      "asset_id": "rock_small_01",
+      "kind": "decoration",
+      "x": 0.34153404706790125,
+      "y": 0.7071275499131945,
+      "scale": 1.0,
+      "anchor": {
+        "x": 0.5,
+        "y": 1.0
+      },
+      "depth": "y",
+      "depth_offset": 0.00030243844697014355,
+      "blocks_movement": false,
+      "variants": [
+        "rock_small_02",
+        "rock_small_03"
+      ],
+      "position_jitter": 0.0
+    }
+  ],
+  "asset_configurations": {
+    "weeping_willow_1": {
+      "kind": "decoration",
+      "scale": 0.8,
+      "anchor": {
+        "x": 0.5,
+        "y": 1.0
+      },
+      "depth": "y",
+      "depth_offset": -0.032388139204545474,
+      "collision_offset": {
+        "x": -0.054777418181129134,
+        "y": -0.04820349212875952,
+        "width": 0.09009104793233082,
+        "height": 0.03
+      },
+      "blocks_movement": true,
+      "variants": [
+        "weeping_willow_2",
+        "weeping_willow_3",
+        "weeping_willow_4"
+      ],
+      "position_jitter": 0.01
+    },
+    "weeping_willow_2": {
+      "kind": "decoration",
+      "scale": 0.8,
+      "anchor": {
+        "x": 0.5,
+        "y": 1.0
+      },
+      "depth": "y",
+      "depth_offset": -0.031177201704545465,
+      "collision_offset": {
+        "x": -0.07515622676978984,
+        "y": -0.055489602913533886,
+        "width": 0.1288457471804511,
+        "height": 0.03
+      },
+      "blocks_movement": true,
+      "variants": [
+        "weeping_willow_1",
+        "weeping_willow_3",
+        "weeping_willow_4"
+      ],
+      "position_jitter": 0.01
+    },
+    "weeping_willow_3": {
+      "kind": "decoration",
+      "scale": 0.8,
+      "anchor": {
+        "x": 0.5,
+        "y": 1.0
+      },
+      "depth": "y",
+      "depth_offset": -0.04328539299242423,
+      "collision_offset": {
+        "x": -0.06372839497713889,
+        "y": -0.055489602913533886,
+        "width": 0.1054126527255639,
+        "height": 0.03
+      },
+      "blocks_movement": true,
+      "variants": [
+        "weeping_willow_1",
+        "weeping_willow_2",
+        "weeping_willow_4"
+      ],
+      "position_jitter": 0.01
+    },
+    "weeping_willow_4": {
+      "kind": "decoration",
+      "scale": 0.8,
+      "anchor": {
+        "x": 0.5,
+        "y": 1.0
+      },
+      "depth": "y",
+      "depth_offset": -0.04207445549242422,
+      "collision_offset": {
+        "x": -0.16026896059833207,
+        "y": -0.0539691764796606,
+        "width": 0.16129082471804512,
+        "height": 0.0383250117481203
+      },
+      "blocks_movement": true,
+      "variants": [
+        "weeping_willow_1",
+        "weeping_willow_2",
+        "weeping_willow_3"
+      ],
+      "position_jitter": 0.01
+    },
+    "weeping_willow": {
+      "kind": "decoration",
+      "scale": 1.0,
+      "anchor": {
+        "x": 0.5,
+        "y": 1.0
+      },
+      "depth": "y",
+      "depth_offset": -0.043890861742424236,
+      "collision_offset": {
+        "x": -0.16811796801400553,
+        "y": -0.05999999999999994,
+        "width": 0.20455063439849624,
+        "height": 0.0383250117481203
+      },
+      "blocks_movement": true,
+      "position_jitter": 0.0
+    },
+    "rock_medium_03": {
+      "kind": "decoration",
+      "scale": 1.0,
+      "anchor": {
+        "x": 0.5,
+        "y": 1.0
+      },
+      "depth": "y",
+      "depth_offset": 0.0,
+      "blocks_movement": false,
+      "variants": [
+        "rock_medium_01",
+        "rock_medium_02"
+      ],
+      "position_jitter": 0.0
+    },
+    "rock_small_01": {
+      "kind": "decoration",
+      "scale": 1.0,
+      "anchor": {
+        "x": 0.5,
+        "y": 1.0
+      },
+      "depth": "y",
+      "depth_offset": 0.00030243844697014355,
+      "blocks_movement": false,
+      "variants": [
+        "rock_small_02",
+        "rock_small_03"
+      ],
+      "position_jitter": 0.0
+    }
+  }
+}

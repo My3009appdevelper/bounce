@@ -1,0 +1,660 @@
+{
+  "schema_version": 1,
+  "id": "pine_forest",
+  "name": "Bosque de Pinos",
+  "world_size": {
+    "width": 720,
+    "height": 1280
+  },
+  "camera": {
+    "min_zoom": 0.5,
+    "initial_zoom": 1.0,
+    "max_zoom": 1.5
+  },
+  "background_color": "#87A85C",
+  "ground_asset": "assets/images/backgrounds/cesped_pine.webp",
+  "seed": 583921,
+  "variants_enabled": true,
+  "objects": [
+    {
+      "id": "pine_back_right",
+      "asset_id": "pine_tree_2",
+      "kind": "decoration",
+      "x": 0.5955729166666667,
+      "y": 0.19911159939236112,
+      "scale": 0.8,
+      "anchor": {
+        "x": 0.5,
+        "y": 1.0
+      },
+      "depth": "y",
+      "depth_offset": -0.027544981060606044,
+      "collision": {
+        "x": 0.5343143988262032,
+        "y": 0.1498007408658365,
+        "width": 0.12343749999999999,
+        "height": 0.03
+      },
+      "blocks_movement": true,
+      "variants": [
+        "pine_tree",
+        "pine_tree_1",
+        "pine_tree_4",
+        "pine_tree_3"
+      ],
+      "position_jitter": 0.01
+    },
+    {
+      "id": "pine_mid_right",
+      "asset_id": "pine_tree_4",
+      "kind": "decoration",
+      "x": 0.2330126350308642,
+      "y": 0.25324435763888886,
+      "scale": 0.8,
+      "anchor": {
+        "x": 0.5,
+        "y": 1.0
+      },
+      "depth": "y",
+      "depth_offset": -0.029966856060606062,
+      "collision": {
+        "x": 0.18078986020020568,
+        "y": 0.20623028598732018,
+        "width": 0.08648643092105263,
+        "height": 0.03
+      },
+      "blocks_movement": true,
+      "variants": [
+        "pine_tree",
+        "pine_tree_1",
+        "pine_tree_2",
+        "pine_tree_3"
+      ],
+      "position_jitter": 0.01
+    },
+    {
+      "id": "pine_tree_4_1",
+      "asset_id": "pine_tree_4",
+      "kind": "decoration",
+      "x": 0.052222774830658514,
+      "y": 0.3205634223090278,
+      "scale": 0.8,
+      "anchor": {
+        "x": 0.5,
+        "y": 1.0
+      },
+      "depth": "y",
+      "depth_offset": -0.029966856060606062,
+      "collision": {
+        "x": 0.0,
+        "y": 0.2735493506574591,
+        "width": 0.08648643092105263,
+        "height": 0.03
+      },
+      "blocks_movement": true,
+      "variants": [
+        "pine_tree",
+        "pine_tree_1",
+        "pine_tree_2",
+        "pine_tree_3"
+      ],
+      "position_jitter": 0.01
+    },
+    {
+      "id": "pine_tree_1_1",
+      "asset_id": "pine_tree_1",
+      "kind": "decoration",
+      "x": 0.42662519290123463,
+      "y": 0.3080715603298611,
+      "scale": 0.8,
+      "anchor": {
+        "x": 0.5,
+        "y": 1.0
+      },
+      "depth": "y",
+      "depth_offset": -0.03448630765230956,
+      "collision": {
+        "x": 0.3916251929012346,
+        "y": 0.27007156032986107,
+        "width": 0.07,
+        "height": 0.03
+      },
+      "blocks_movement": true,
+      "variants": [
+        "pine_tree",
+        "pine_tree_2",
+        "pine_tree_4",
+        "pine_tree_3"
+      ],
+      "position_jitter": 0.01
+    },
+    {
+      "id": "pine_back_right_copy",
+      "asset_id": "pine_tree_2",
+      "kind": "decoration",
+      "x": 0.8631763599537037,
+      "y": 0.12624037000868055,
+      "scale": 0.8,
+      "anchor": {
+        "x": 0.5,
+        "y": 1.0
+      },
+      "depth": "y",
+      "depth_offset": -0.027544981060606044,
+      "collision": {
+        "x": 0.8019178421132401,
+        "y": 0.07692951148215593,
+        "width": 0.12343749999999999,
+        "height": 0.03
+      },
+      "blocks_movement": true,
+      "variants": [
+        "pine_tree",
+        "pine_tree_1",
+        "pine_tree_4",
+        "pine_tree_3"
+      ],
+      "position_jitter": 0.01
+    },
+    {
+      "id": "pine_back_right_copy_copy",
+      "asset_id": "pine_tree_2",
+      "kind": "decoration",
+      "x": 0.8804410204475308,
+      "y": 0.29419148763020836,
+      "scale": 0.8,
+      "anchor": {
+        "x": 0.5,
+        "y": 1.0
+      },
+      "depth": "y",
+      "depth_offset": -0.027544981060606044,
+      "collision": {
+        "x": 0.8191825026070673,
+        "y": 0.24488062910368374,
+        "width": 0.12343749999999999,
+        "height": 0.03
+      },
+      "blocks_movement": true,
+      "variants": [
+        "pine_tree",
+        "pine_tree_1",
+        "pine_tree_4",
+        "pine_tree_3"
+      ],
+      "position_jitter": 0.01
+    },
+    {
+      "id": "pine_tree_1_1_copy",
+      "asset_id": "pine_tree_1",
+      "kind": "decoration",
+      "x": 0.6523003472222222,
+      "y": 0.3719204372829861,
+      "scale": 0.8,
+      "anchor": {
+        "x": 0.5,
+        "y": 1.0
+      },
+      "depth": "y",
+      "depth_offset": -0.03448630765230956,
+      "collision": {
+        "x": 0.6173003472222223,
+        "y": 0.3339204372829861,
+        "width": 0.07,
+        "height": 0.03
+      },
+      "blocks_movement": true,
+      "variants": [
+        "pine_tree",
+        "pine_tree_2",
+        "pine_tree_4",
+        "pine_tree_3"
+      ],
+      "position_jitter": 0.01
+    },
+    {
+      "id": "pine_tree_4_1_copy",
+      "asset_id": "pine_tree_4",
+      "kind": "decoration",
+      "x": 0.2330126350308642,
+      "y": 0.48782009548611105,
+      "scale": 0.8,
+      "anchor": {
+        "x": 0.5,
+        "y": 1.0
+      },
+      "depth": "y",
+      "depth_offset": -0.029966856060606062,
+      "collision": {
+        "x": 0.18078986020020568,
+        "y": 0.44080602383454237,
+        "width": 0.08648643092105263,
+        "height": 0.03
+      },
+      "blocks_movement": true,
+      "variants": [
+        "pine_tree",
+        "pine_tree_1",
+        "pine_tree_2",
+        "pine_tree_3"
+      ],
+      "position_jitter": 0.01
+    },
+    {
+      "id": "pine_tree_3_1",
+      "asset_id": "pine_tree_3",
+      "kind": "decoration",
+      "x": 0.15778718171296297,
+      "y": 0.9375393337673611,
+      "scale": 0.8,
+      "anchor": {
+        "x": 0.5,
+        "y": 1.0
+      },
+      "depth": "y",
+      "depth_offset": 0.0,
+      "collision": {
+        "x": 0.12278718171296293,
+        "y": 0.8995393337673611,
+        "width": 0.07,
+        "height": 0.03
+      },
+      "blocks_movement": true,
+      "variants": [
+        "pine_tree_4",
+        "pine_tree_2",
+        "pine_tree_1",
+        "pine_tree"
+      ],
+      "position_jitter": 0.01
+    },
+    {
+      "id": "pine_tree_3_1_copy",
+      "asset_id": "pine_tree_3",
+      "kind": "decoration",
+      "x": 0.8755087770061729,
+      "y": 0.8091471354166666,
+      "scale": 0.8,
+      "anchor": {
+        "x": 0.5,
+        "y": 1.0
+      },
+      "depth": "y",
+      "depth_offset": 0.0,
+      "collision": {
+        "x": 0.8405087770061728,
+        "y": 0.7711471354166666,
+        "width": 0.07,
+        "height": 0.03
+      },
+      "blocks_movement": true,
+      "variants": [
+        "pine_tree_4",
+        "pine_tree_2",
+        "pine_tree_1",
+        "pine_tree"
+      ],
+      "position_jitter": 0.01
+    },
+    {
+      "id": "rock_small_01_1",
+      "asset_id": "rock_small_01",
+      "kind": "decoration",
+      "x": 0.11092664930555556,
+      "y": 0.5745713975694444,
+      "scale": 1.0,
+      "anchor": {
+        "x": 0.5,
+        "y": 1.0
+      },
+      "depth": "y",
+      "depth_offset": 0.0,
+      "blocks_movement": false,
+      "variants": [
+        "rock_small_02",
+        "rock_small_03",
+        "rock_medium_03",
+        "rock_medium_02",
+        "rock_medium_01"
+      ],
+      "position_jitter": 0.0
+    },
+    {
+      "id": "rock_small_01_1_copy",
+      "asset_id": "rock_small_01",
+      "kind": "decoration",
+      "x": 0.31193696952160493,
+      "y": 0.5357069227430555,
+      "scale": 1.0,
+      "anchor": {
+        "x": 0.5,
+        "y": 1.0
+      },
+      "depth": "y",
+      "depth_offset": 0.0,
+      "blocks_movement": false,
+      "variants": [
+        "rock_small_02",
+        "rock_small_03",
+        "rock_medium_03",
+        "rock_medium_02",
+        "rock_medium_01"
+      ],
+      "position_jitter": 0.0
+    },
+    {
+      "id": "rock_small_01_1_copy_copy",
+      "asset_id": "rock_small_01",
+      "kind": "decoration",
+      "x": 0.2922067901234568,
+      "y": 0.6141303168402777,
+      "scale": 1.0,
+      "anchor": {
+        "x": 0.5,
+        "y": 1.0
+      },
+      "depth": "y",
+      "depth_offset": 0.0,
+      "blocks_movement": false,
+      "variants": [
+        "rock_small_02",
+        "rock_small_03",
+        "rock_medium_03",
+        "rock_medium_02",
+        "rock_medium_01"
+      ],
+      "position_jitter": 0.0
+    },
+    {
+      "id": "rock_medium_01_1",
+      "asset_id": "rock_medium_01",
+      "kind": "decoration",
+      "x": 0.5672092013888889,
+      "y": 0.8389892578125,
+      "scale": 1.0,
+      "anchor": {
+        "x": 0.5,
+        "y": 1.0
+      },
+      "depth": "y",
+      "depth_offset": 0.0,
+      "blocks_movement": false,
+      "variants": [
+        "rock_medium_03",
+        "rock_medium_02",
+        "rock_small_03",
+        "rock_small_02",
+        "rock_small_01"
+      ],
+      "position_jitter": 0.0
+    },
+    {
+      "id": "rock_medium_01_1_copy",
+      "asset_id": "rock_medium_01",
+      "kind": "decoration",
+      "x": 0.47348572530864197,
+      "y": 0.6023322211371528,
+      "scale": 1.0,
+      "anchor": {
+        "x": 0.5,
+        "y": 1.0
+      },
+      "depth": "y",
+      "depth_offset": 0.0,
+      "blocks_movement": false,
+      "variants": [
+        "rock_medium_03",
+        "rock_medium_02",
+        "rock_small_03",
+        "rock_small_02",
+        "rock_small_01"
+      ],
+      "position_jitter": 0.0
+    },
+    {
+      "id": "rock_medium_01_1_copy_copy",
+      "asset_id": "rock_medium_01",
+      "kind": "decoration",
+      "x": 0.9149715470679013,
+      "y": 0.43785129123263894,
+      "scale": 1.0,
+      "anchor": {
+        "x": 0.5,
+        "y": 1.0
+      },
+      "depth": "y",
+      "depth_offset": 0.0,
+      "blocks_movement": false,
+      "variants": [
+        "rock_medium_03",
+        "rock_medium_02",
+        "rock_small_03",
+        "rock_small_02",
+        "rock_small_01"
+      ],
+      "position_jitter": 0.0
+    },
+    {
+      "id": "rock_small_01_1_copy_copy_copy",
+      "asset_id": "rock_small_01",
+      "kind": "decoration",
+      "x": 0.7139600212191358,
+      "y": 0.9167188856336805,
+      "scale": 1.0,
+      "anchor": {
+        "x": 0.5,
+        "y": 1.0
+      },
+      "depth": "y",
+      "depth_offset": 0.0,
+      "blocks_movement": false,
+      "variants": [
+        "rock_small_02",
+        "rock_small_03",
+        "rock_medium_03",
+        "rock_medium_02",
+        "rock_medium_01"
+      ],
+      "position_jitter": 0.0
+    },
+    {
+      "id": "rock_small_01_1_copy2",
+      "asset_id": "rock_small_01",
+      "kind": "decoration",
+      "x": 0.794117717978395,
+      "y": 0.8216389973958333,
+      "scale": 1.0,
+      "anchor": {
+        "x": 0.5,
+        "y": 1.0
+      },
+      "depth": "y",
+      "depth_offset": 0.0,
+      "blocks_movement": false,
+      "variants": [
+        "rock_small_02",
+        "rock_small_03",
+        "rock_medium_03",
+        "rock_medium_02",
+        "rock_medium_01"
+      ],
+      "position_jitter": 0.0
+    },
+    {
+      "id": "pine_tree_1",
+      "asset_id": "pine_tree",
+      "kind": "decoration",
+      "x": 0.5,
+      "y": 0.72,
+      "scale": 1.0,
+      "anchor": {
+        "x": 0.5,
+        "y": 1.0
+      },
+      "depth": "y",
+      "depth_offset": -0.034810014204545464,
+      "collision": {
+        "x": 0.4242470823403661,
+        "y": 0.6599999999999999,
+        "width": 0.14326509633458648,
+        "height": 0.0383250117481203
+      },
+      "blocks_movement": true,
+      "position_jitter": 0.0
+    }
+  ],
+  "asset_configurations": {
+    "pine_tree_1": {
+      "kind": "decoration",
+      "scale": 0.8,
+      "anchor": {
+        "x": 0.5,
+        "y": 1.0
+      },
+      "depth": "y",
+      "depth_offset": -0.03448630765230956,
+      "collision_offset": {
+        "x": -0.03500000000000003,
+        "y": -0.038000000000000034,
+        "width": 0.07,
+        "height": 0.03
+      },
+      "blocks_movement": true,
+      "variants": [
+        "pine_tree",
+        "pine_tree_2",
+        "pine_tree_4",
+        "pine_tree_3"
+      ],
+      "position_jitter": 0.01
+    },
+    "pine_tree_2": {
+      "kind": "decoration",
+      "scale": 0.8,
+      "anchor": {
+        "x": 0.5,
+        "y": 1.0
+      },
+      "depth": "y",
+      "depth_offset": -0.027544981060606044,
+      "collision_offset": {
+        "x": -0.06125851784046343,
+        "y": -0.049310858526524615,
+        "width": 0.12343749999999999,
+        "height": 0.03
+      },
+      "blocks_movement": true,
+      "variants": [
+        "pine_tree",
+        "pine_tree_1",
+        "pine_tree_4",
+        "pine_tree_3"
+      ],
+      "position_jitter": 0.01
+    },
+    "pine_tree_3": {
+      "kind": "decoration",
+      "scale": 0.8,
+      "anchor": {
+        "x": 0.5,
+        "y": 1.0
+      },
+      "depth": "y",
+      "depth_offset": 0.0,
+      "collision_offset": {
+        "x": -0.03500000000000003,
+        "y": -0.038000000000000034,
+        "width": 0.07,
+        "height": 0.03
+      },
+      "blocks_movement": true,
+      "variants": [
+        "pine_tree_4",
+        "pine_tree_2",
+        "pine_tree_1",
+        "pine_tree"
+      ],
+      "position_jitter": 0.01
+    },
+    "pine_tree_4": {
+      "kind": "decoration",
+      "scale": 0.8,
+      "anchor": {
+        "x": 0.5,
+        "y": 1.0
+      },
+      "depth": "y",
+      "depth_offset": -0.029966856060606062,
+      "collision_offset": {
+        "x": -0.052222774830658514,
+        "y": -0.04701407165156868,
+        "width": 0.08648643092105263,
+        "height": 0.03
+      },
+      "blocks_movement": true,
+      "variants": [
+        "pine_tree",
+        "pine_tree_1",
+        "pine_tree_2",
+        "pine_tree_3"
+      ],
+      "position_jitter": 0.01
+    },
+    "rock_small_01": {
+      "kind": "decoration",
+      "scale": 1.0,
+      "anchor": {
+        "x": 0.5,
+        "y": 1.0
+      },
+      "depth": "y",
+      "depth_offset": 0.0,
+      "blocks_movement": false,
+      "variants": [
+        "rock_small_02",
+        "rock_small_03",
+        "rock_medium_03",
+        "rock_medium_02",
+        "rock_medium_01"
+      ],
+      "position_jitter": 0.0
+    },
+    "rock_medium_01": {
+      "kind": "decoration",
+      "scale": 1.0,
+      "anchor": {
+        "x": 0.5,
+        "y": 1.0
+      },
+      "depth": "y",
+      "depth_offset": 0.0,
+      "blocks_movement": false,
+      "variants": [
+        "rock_medium_03",
+        "rock_medium_02",
+        "rock_small_03",
+        "rock_small_02",
+        "rock_small_01"
+      ],
+      "position_jitter": 0.0
+    },
+    "pine_tree": {
+      "kind": "decoration",
+      "scale": 1.0,
+      "anchor": {
+        "x": 0.5,
+        "y": 1.0
+      },
+      "depth": "y",
+      "depth_offset": -0.034810014204545464,
+      "collision_offset": {
+        "x": -0.07575291765963388,
+        "y": -0.06000000000000005,
+        "width": 0.14326509633458648,
+        "height": 0.0383250117481203
+      },
+      "blocks_movement": true,
+      "position_jitter": 0.0
+    }
+  }
+}

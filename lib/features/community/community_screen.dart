@@ -1,9 +1,10 @@
 import 'dart:async';
 import '../../core/services/server_clock_service.dart';
 import 'package:flutter/material.dart';
-import '../../home_simulation.dart';
 import 'community_inventory.dart';
-import '../../factory_chrome.dart';
+import '../../shared/widgets/factory_chrome.dart';
+import '../../shared/widgets/cards/community_artwork_card.dart';
+import '../../shared/artwork/fruit_palette.dart';
 import 'community_controller.dart';
 import 'community_repository.dart';
 import 'community_room_card.dart';
@@ -13,13 +14,11 @@ import 'models/community_room.dart';
 class CommunityScreen extends StatefulWidget {
   const CommunityScreen({
     super.key,
-    required this.home,
-    required this.persist,
+    required this.inventory,
     required this.tabs,
   });
   final TabController tabs;
-  final HomeSimulation home;
-  final Future<void> Function() persist;
+  final CommunityInventory inventory;
   @override
   State<CommunityScreen> createState() => _CommunityScreenState();
 }
@@ -30,14 +29,14 @@ class _CommunityScreenState extends State<CommunityScreen>
   bool get wantKeepAlive => true;
   bool _loaded = false;
   final _controller = CommunityController();
-  late final _inventory = CommunityInventory(widget.home, widget.persist);
+  CommunityInventory get _inventory => widget.inventory;
   final _clock = ServerClockService();
   Timer? _timer;
   int _ticks = 0;
   final _rooms = <CommunityRoom>[];
-  bool _busy = false, _more = true;
+  final _openingArtworks = <String>{};
+  bool _busy = false;
   Object? _error;
-  Map<String, int>? _myBalls;
   bool get es => Localizations.localeOf(context).languageCode == 'es';
   String t(String en, String sp) => es ? sp : en;
   @override
@@ -81,22 +80,14 @@ class _CommunityScreenState extends State<CommunityScreen>
       } catch (e) {
         debugPrint('[COMMUNITY] Reconcile: $e');
       }
-      final page = await _controller.load(offset: reset ? 0 : _rooms.length);
-      Map<String, int>? counts;
-      try {
-        counts = await _controller.repository.myBallCounts();
-      } catch (e) {
-        debugPrint('[COMMUNITY] Ball counts unavailable: $e');
-      }
+      final page = await _controller.load();
       if (!mounted) return;
       setState(() {
-        if (counts != null) _myBalls = counts;
         if (page.isNotEmpty && page.first.serverTime != null)
           _clock.synchronize(page.first.serverTime!);
         _loaded = true;
-        if (reset) _rooms.clear();
+        _rooms.clear();
         _rooms.addAll(page);
-        _more = page.length == 20;
       });
     } catch (e, stackTrace) {
       debugPrint('[COMMUNITY_UI][ERROR] $e');
@@ -110,18 +101,146 @@ class _CommunityScreenState extends State<CommunityScreen>
     }
   }
 
+  Future<void> _openArtwork(CommunityRoom candidate) async {
+    final artworkId = candidate.artwork.id;
+    if (artworkId.isEmpty || _openingArtworks.contains(artworkId)) return;
+
+    setState(() => _openingArtworks.add(artworkId));
+    try {
+      final assignment = await _controller.repository.joinArtwork(
+        artworkId,
+        fallback: candidate,
+      );
+      if (!mounted) return;
+
+      await Navigator.of(context).push(
+        MaterialPageRoute<void>(
+          builder: (_) => CommunityRoomScreen(
+            roomId: assignment.room.id,
+            inventory: _inventory,
+            repository: _controller.repository,
+            initialRoom: assignment.room,
+            membershipReserved: assignment.reserved,
+          ),
+        ),
+      );
+      if (mounted) await _load(reset: true);
+    } catch (error, stackTrace) {
+      debugPrint('[COMMUNITY_UI][ERROR] Could not enter artwork: $error');
+      debugPrintStack(stackTrace: stackTrace);
+    } finally {
+      if (mounted) setState(() => _openingArtworks.remove(artworkId));
+    }
+  }
+
+  Widget _catalogSection(
+    String title,
+    List<CommunityRoom> rooms, {
+    Set<String> completedArtworkIds = const {},
+  }) {
+    final theme = Theme.of(context);
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Padding(
+          padding: const EdgeInsets.only(top: 8, bottom: 4),
+          child: Text(
+            title,
+            textAlign: TextAlign.center,
+            style: theme.textTheme.titleLarge?.copyWith(
+              color: FactoryPalette.plaqueText,
+              fontWeight: FontWeight.w900,
+              shadows: const [
+                Shadow(
+                  color: FactoryPalette.woodShadow,
+                  blurRadius: 3,
+                  offset: Offset(0, 1),
+                ),
+              ],
+            ),
+          ),
+        ),
+        if (rooms.isNotEmpty)
+          SizedBox(
+            height: CommunityArtworkCard.cardHeight,
+            child: ListView.separated(
+              scrollDirection: Axis.horizontal,
+              padding: const EdgeInsets.symmetric(horizontal: 2),
+              itemCount: rooms.length,
+              separatorBuilder: (_, _) => const SizedBox(width: 8),
+              itemBuilder: (context, index) {
+                final room = rooms[index];
+                final artworkId = room.artwork.id;
+                final isCompleted = completedArtworkIds.contains(artworkId);
+                return CommunityCatalogRoomCard(
+                  key: ValueKey('community-catalog-$artworkId'),
+                  room: room,
+                  progress: isCompleted ? 1 : room.progressAt(_clock.now),
+                  showProgress: !isCompleted,
+                  onTap:
+                      artworkId.isEmpty || _openingArtworks.contains(artworkId)
+                      ? null
+                      : () => _openArtwork(room),
+                );
+              },
+            ),
+          ),
+      ],
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     super.build(context);
+    final newArtworks = <CommunityRoom>[];
+    final inProgress = <CommunityRoom>[];
+    final completed = <CommunityRoom>[];
+    final completedArtworkIds = <String>{};
+    final unlockedArtworkIds =
+        widget.inventory.home.progress.communityUnlockedArtworkIds;
+
+    for (final room in _rooms) {
+      final artworkId = room.artwork.id;
+      final fraction = room.progressAt(_clock.now);
+
+      final isMyConstruction =
+          room.isMember == true ||
+          room.isMember == null &&
+              (widget.inventory.activePets.any(
+                (assignment) => assignment.roomId == room.id,
+              ));
+      final isActivelyBuilding =
+          room.hasRoom &&
+          isMyConstruction &&
+          (room.status == 'active' || room.status == 'waiting') &&
+          fraction < 1;
+      final isCompletedByMe =
+          unlockedArtworkIds.contains(artworkId) ||
+          isMyConstruction && (room.status == 'completed' || fraction >= 1);
+
+      if (isActivelyBuilding) {
+        inProgress.add(room);
+      } else if (isCompletedByMe) {
+        completed.add(room);
+      } else {
+        newArtworks.add(room);
+      }
+    }
+
+    inProgress.sort(
+      (a, b) => b.progressAt(_clock.now).compareTo(a.progressAt(_clock.now)),
+    );
+    for (final room in completed) {
+      completedArtworkIds.add(room.artwork.id);
+    }
+    final myConstructions = [...inProgress, ...completed];
+
     return FactoryGrass(
       child: ListView(
         physics: const AlwaysScrollableScrollPhysics(),
         padding: const EdgeInsets.all(16),
         children: [
-          Text(
-            t('Community constructions', 'Construcciones comunitarias'),
-            style: Theme.of(context).textTheme.headlineSmall,
-          ),
           if (_error != null) ...[
             Text(
               t(
@@ -135,40 +254,17 @@ class _CommunityScreenState extends State<CommunityScreen>
             ),
           ],
           if (_rooms.isEmpty && !_loaded)
-            CommunityRoomCard(
-              room: CommunityRoom.placeholder(),
-              progress: 0,
-              myBalls: null,
-            ),
-          for (final room in _rooms)
-            CommunityRoomCard(
-              room: room,
-              progress: room.progressAt(_clock.now),
-              myBalls: _myBalls == null ? null : (_myBalls![room.id] ?? 0),
-              onTap: () async {
-                await Navigator.of(context).push(
-                  MaterialPageRoute<void>(
-                    builder: (_) => CommunityRoomScreen(
-                      roomId: room.id,
-                      inventory: _inventory,
-                      repository: _controller.repository,
-                      initialRoom: room,
-                      initialMyBalls: _myBalls == null
-                          ? null
-                          : (_myBalls![room.id] ?? 0),
-                    ),
-                  ),
-                );
-                if (mounted) await _load(reset: true);
-              },
+            _catalogSection(t('New', 'Nuevas'), [CommunityRoom.placeholder()]),
+          if (newArtworks.isNotEmpty)
+            _catalogSection(t('New', 'Nuevas'), newArtworks),
+          if (myConstructions.isNotEmpty)
+            _catalogSection(
+              t('My constructions', 'Mis construcciones'),
+              myConstructions,
+              completedArtworkIds: completedArtworkIds,
             ),
           if (_loaded && !_busy && _error == null && _rooms.isEmpty)
             Text(t('No rooms available', 'No hay salas disponibles')),
-          if (!_busy && _more && _rooms.isNotEmpty)
-            TextButton(
-              onPressed: () => _load(),
-              child: Text(t('Load more', 'Cargar más')),
-            ),
         ],
       ),
     );

@@ -24,18 +24,26 @@ dev_dependencies:
 flutter:
   uses-material-design: true
   assets:
+    - assets/scenarios/
+    - assets/scenarios/resources/
+    - assets/images/trees/
+    - assets/images/rocks/
+    - assets/images/lanterns/
     - assets/images/fruits/
     - assets/images/vehicles/
     - assets/images/pets/hamster/white/
+    - assets/images/pets/hamster/cappuccino/
+    - assets/images/pets/rabbit/white/
+    - assets/images/pets/rabbit/gray_lop/
+    - assets/images/pets/ferret/sable/
+    - assets/images/pets/cat/orange_tabby/
+    - assets/images/pets/cat/black/
+    - assets/images/pets/cat/siamese/
+    - assets/images/pets/cat/bengal/
+    - assets/images/pets/cat/oriental_shorthair/
     - assets/images/marcos/
-    - assets/images/bancal-rectangular-individual.png
-    - assets/images/fachada-madera-cesped-25-75.png
-    - assets/images/cartel-parcela-sin-boton.webp
-    - assets/images/aro-bola-especial.webp
-    - assets/images/cliente-frutero.png
-    - assets/images/camion-frutero.png
-    - assets/images/barco-frutero.png
-    - assets/images/cesped-fruteria.webp
-    - assets/images/placa-madera-mediana.png
-    - assets/images/placa-madera-cuadrada.png
+    - assets/images/backgrounds/
+    - assets/images/facade/
+    - assets/images/plots/
+    - assets/images/ui/
 

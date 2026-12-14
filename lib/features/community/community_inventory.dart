@@ -1,18 +1,183 @@
+import 'dart:async';
 import 'dart:math';
-import '../../home_simulation.dart';
-import '../../core/services/auth_service.dart';
-import '../../core/services/supabase_service.dart';
-import 'community_service.dart';
 
-/// A durable reservation is written before any remote mutation. Ambiguous
-/// network failures keep the reservation until the same request is retried.
+import 'package:flutter/foundation.dart';
+
+import '../../core/services/auth_service.dart';
+import '../../core/services/server_clock_service.dart';
+import '../../core/services/supabase_service.dart';
+import '../home/domain/home_simulation.dart';
+import '../pets/catalog/pet_catalog.dart';
+import 'community_service.dart';
+import 'models/community_pet.dart';
+import 'models/community_room.dart';
+
+@immutable
+class CommunityCompletionEvent {
+  const CommunityCompletionEvent({required this.room, required this.petIds});
+
+  final CommunityRoom room;
+  final List<String> petIds;
+}
+
+/// Keeps pet assignments durable while offline and reconciles them with
+/// Supabase. Legacy ball reservations are cleared after a successful sync.
 class CommunityInventory {
-  CommunityInventory(this.home, this.persist);
+  CommunityInventory(this.home, this.persist) {
+    _restoreCachedPetState();
+  }
+
   final HomeSimulation home;
   final Future<void> Function() persist;
   final _service = CommunityService();
+  final _petClock = ServerClockService();
+  final ValueNotifier<Set<String>> workingPetIds = ValueNotifier(const {});
+  final ValueNotifier<List<CommunityCompletionEvent>> completionEvents =
+      ValueNotifier(const []);
+  final Stopwatch _petSyncElapsed = Stopwatch()..start();
+  Timer? _petExpiryTimer;
+  Duration? _lastPetStateElapsed;
+  String? _playerStateOwner;
+  List<CommunityPetAssignment>? _petAssignments;
+  final Map<String, Set<String>> _pendingCompletionChecks = {};
+  final Set<String> _queuedCompletionRoomIds = {};
+
   bool busy = false;
-  Map<String, dynamic>? get reservation => home.progress.communityReservation;
+
+  String? get _currentUserId => SupabaseService.isReady
+      ? SupabaseService.client.auth.currentUser?.id
+      : null;
+
+  bool get hasPlayerState =>
+      _playerStateOwner != null && _playerStateOwner == _currentUserId;
+
+  bool get hasPetState => hasPlayerState && _petAssignments != null;
+
+  DateTime? get serverNow => _petClock.now;
+
+  bool get shouldRefreshPetState =>
+      _petAssignments?.isNotEmpty == true &&
+      (_lastPetStateElapsed == null ||
+          _petSyncElapsed.elapsed - _lastPetStateElapsed! >=
+              const Duration(seconds: 15));
+
+  Iterable<CommunityPetAssignment> get activePets {
+    final now = _petClock.now;
+    return hasPetState && now != null
+        ? _petAssignments!.where((pet) => pet.returnAt.isAfter(now))
+        : const [];
+  }
+
+  void dispose() {
+    _petExpiryTimer?.cancel();
+    workingPetIds.dispose();
+    completionEvents.dispose();
+  }
+
+  void dismissCompletion(String roomId) {
+    completionEvents.value = List.unmodifiable([
+      for (final event in completionEvents.value)
+        if (event.room.id != roomId) event,
+    ]);
+  }
+
+  void publishCompletion(CommunityRoom room, Iterable<String> petIds) {
+    if (room.status != 'completed' ||
+        room.myContribution <= 0 ||
+        !_queuedCompletionRoomIds.add(room.id)) {
+      return;
+    }
+    completionEvents.value = List.unmodifiable([
+      ...completionEvents.value,
+      CommunityCompletionEvent(
+        room: room,
+        petIds: List.unmodifiable(petIds.toSet()),
+      ),
+    ]);
+  }
+
+  void _restoreCachedPetState() {
+    final userId = home.progress.communityPetStateUserId;
+    if (userId == null || _currentUserId != null && _currentUserId != userId) {
+      return;
+    }
+
+    try {
+      _petAssignments = [
+        for (final assignment in home.progress.communityPetAssignments)
+          CommunityPetAssignment.fromJson(assignment),
+      ];
+      _playerStateOwner = userId;
+      _petClock.synchronize(DateTime.now().toUtc());
+      _publishWorkingPetIds();
+    } catch (error) {
+      debugPrint('[COMMUNITY] Cached pet assignments are invalid: $error');
+    }
+  }
+
+  void _publishWorkingPetIds() {
+    final now = _petClock.now;
+    final activeIds = <String>{
+      if (now != null)
+        for (final assignment in _petAssignments ?? const [])
+          if (assignment.returnAt.isAfter(now)) assignment.petId,
+    };
+    final current = workingPetIds.value;
+    if (current.length != activeIds.length ||
+        activeIds.any((id) => !current.contains(id))) {
+      workingPetIds.value = Set.unmodifiable(activeIds);
+    }
+
+    _petExpiryTimer?.cancel();
+    if (now == null) return;
+    DateTime? nextReturn;
+    for (final assignment in _petAssignments ?? const []) {
+      if (assignment.returnAt.isAfter(now) &&
+          (nextReturn == null || assignment.returnAt.isBefore(nextReturn))) {
+        nextReturn = assignment.returnAt;
+      }
+    }
+    if (nextReturn != null) {
+      _petExpiryTimer = Timer(
+        nextReturn.difference(now),
+        _publishWorkingPetIds,
+      );
+    }
+  }
+
+  bool _matchesPetCache(
+    String userId,
+    List<CommunityPetAssignment> assignments,
+  ) {
+    final cached = home.progress.communityPetAssignments;
+    if (home.progress.communityPetStateUserId != userId ||
+        cached.length != assignments.length) {
+      return false;
+    }
+    for (var index = 0; index < assignments.length; index++) {
+      final expected = assignments[index].toJson();
+      final existing = cached[index];
+      if (expected.length != existing.length ||
+          expected.entries.any((entry) => existing[entry.key] != entry.value)) {
+        return false;
+      }
+    }
+    return true;
+  }
+
+  Iterable<CommunityPetAssignment> petsInRoom(String roomId) =>
+      activePets.where((pet) => pet.roomId == roomId);
+
+  Map<PetDefinition, int> get availablePetLevels {
+    final workingIds = activePets.map((pet) => pet.petId).toSet();
+    return {
+      for (final pet in homePets)
+        if (home.isUnlocked(pet) &&
+            home.isAvailable(pet) &&
+            !workingIds.contains(pet.id))
+          pet: pet.levelAt(home.progress.homeConstruction(pet.id)),
+    };
+  }
 
   String _uuid() {
     final random = Random.secure();
@@ -20,108 +185,167 @@ class CommunityInventory {
     bytes[6] = (bytes[6] & 15) | 64;
     bytes[8] = (bytes[8] & 63) | 128;
     final h = bytes.map((b) => b.toRadixString(16).padLeft(2, '0')).join();
-    return '${h.substring(0, 8)}-${h.substring(8, 12)}-${h.substring(12, 16)}-${h.substring(16, 20)}-${h.substring(20)}';
+    return '${h.substring(0, 8)}-${h.substring(8, 12)}-'
+        '${h.substring(12, 16)}-${h.substring(16, 20)}-${h.substring(20)}';
   }
 
-  Future<void> _owner(Map<String, dynamic> r) async {
-    await AuthService.ensureSession();
-    if (SupabaseService.client.auth.currentUser?.id != r['user_id']) {
-      throw StateError('Reservation belongs to another account');
+  Future<void> assignPets(String roomId, Set<String> petIds) async {
+    if (busy || !hasPetState) throw StateError('Pet assignments unavailable');
+    final pixels = {
+      for (final pet in availablePetLevels.keys)
+        if (petIds.contains(pet.id))
+          pet.id: home.progress.homeConstruction(pet.id),
+    };
+    if (pixels.isEmpty || pixels.length != petIds.length) {
+      throw StateError('Invalid pet selection');
     }
+    await _changePets(() => _service.assignPets(roomId, pixels, _uuid()));
   }
 
-  Future<void> start(
-    String room,
-    List<Map<String, dynamic>> balls,
-    int hours,
-  ) async {
-    if (busy || reservation != null)
-      throw StateError('Reservation already exists');
+  Future<void> recallPet(String id) async {
+    if (busy || !activePets.any((pet) => pet.id == id)) {
+      throw StateError('Pet assignment unavailable');
+    }
+    await _changePets(() => _service.recallPet(id));
+  }
+
+  Future<void> syncPetLevels() async {
+    if (busy || !hasPetState) return;
+    final updated = <String, int>{};
+    for (final assignment in activePets) {
+      final pet = petForId(assignment.petId);
+      if (pet == null) continue;
+      final pixels = home.progress.homeConstruction(pet.id);
+      if (pet.levelAt(pixels) > assignment.level) updated[pet.id] = pixels;
+    }
+    if (updated.isEmpty) return;
+    await _changePets(() => _service.syncPetLevels(updated));
+  }
+
+  Future<void> _changePets(Future<dynamic> Function() request) async {
+    final userId = _playerStateOwner!;
     busy = true;
     try {
       await AuthService.ensureSession();
-      final available = <(String, int), int>{};
-      for (final b in home.availableBalls()) {
-        final key = (b.art.id, b.level);
-        available[key] = (available[key] ?? 0) + 1;
+      if (userId != _currentUserId) {
+        throw StateError('Community account changed');
       }
-      for (final b in balls) {
-        final key = (b['fruit_id'] as String, b['level'] as int);
-        final q = b['quantity'] as int;
-        if (q <= 0 || q > (available[key] ?? 0))
-          throw StateError('Insufficient balls');
-        available[key] = available[key]! - q;
+      final raw = await request();
+      if (raw is! Map || raw['pet_assignments'] is! List) {
+        throw const FormatException('Invalid community pet state');
       }
-      if (balls.isEmpty || hours < 1 || hours > 24)
-        throw StateError('Invalid selection');
-      final r = <String, dynamic>{
-        'room_id': room,
-        'balls': balls,
-        'hours': hours,
-        'request_id': _uuid(),
-        'user_id': SupabaseService.client.auth.currentUser!.id,
-      };
-      home.progress.communityReservation = r;
-      await persist();
-      await _submit(r);
-    } finally {
-      busy = false;
-    }
-  }
-
-  Future<void> _submit(Map<String, dynamic> r) async {
-    await _owner(r);
-    final result = Map<String, dynamic>.from(
-      await _service.loan(
-            r['room_id'] as String,
-            r['balls'] as List,
-            r['hours'] as int,
-            r['request_id'] as String,
-          )
-          as Map,
-    );
-    await _apply(r, result);
-  }
-
-  Future<void> _apply(Map<String, dynamic> r, Map<String, dynamic> loan) async {
-    home.progress.communityReservation = loan['returned_at'] != null
-        ? null
-        : {...r, 'loan_id': loan['id'], 'return_at': loan['return_at']};
-    await persist();
-  }
-
-  Future<void> reconcile({bool retryPending = false}) async {
-    final r = reservation;
-    if (r == null || busy) return;
-    busy = true;
-    try {
-      await _owner(r);
-      final state = await _service.playerState() as Map;
-      for (final loan in state['loans'] as List) {
-        if (loan['request_id'] == r['request_id']) {
-          await _apply(r, Map<String, dynamic>.from(loan as Map));
-          return;
-        }
-      }
-      if (retryPending && r['loan_id'] == null) {
+      if (_applyPetState(Map<String, dynamic>.from(raw), userId)) {
         await persist();
-        await _submit(r);
       }
     } finally {
       busy = false;
     }
   }
 
-  Future<void> recover() async {
-    final r = reservation;
-    if (r == null || busy || r['loan_id'] == null) return;
+  bool _applyPetState(Map<String, dynamic> state, String userId) {
+    if (_currentUserId != userId) throw StateError('Community account changed');
+    final assignments = state['pet_assignments'];
+    final serverTime = DateTime.tryParse('${state['server_time']}');
+    if (assignments is! List ||
+        assignments.any((assignment) => assignment is! Map) ||
+        serverTime == null) {
+      throw const FormatException('Invalid community pet state');
+    }
+
+    final nextAssignments = [
+      for (final Map assignment in assignments)
+        CommunityPetAssignment.fromJson(Map<String, dynamic>.from(assignment)),
+    ];
+    final changed = !_matchesPetCache(userId, nextAssignments);
+    _petAssignments = nextAssignments;
+    _petClock.synchronize(serverTime);
+    _playerStateOwner = userId;
+    _lastPetStateElapsed = _petSyncElapsed.elapsed;
+    home.progress
+      ..communityPetStateUserId = userId
+      ..communityPetAssignments = [
+        for (final assignment in nextAssignments) assignment.toJson(),
+      ];
+    _publishWorkingPetIds();
+    return changed;
+  }
+
+  void _captureCompletedAssignments(
+    Iterable<CommunityPetAssignment> previousAssignments,
+  ) {
+    final currentAssignmentIds = {
+      for (final assignment in _petAssignments ?? const []) assignment.id,
+    };
+    for (final assignment in previousAssignments) {
+      if (currentAssignmentIds.contains(assignment.id)) continue;
+      _pendingCompletionChecks
+          .putIfAbsent(assignment.roomId, () => <String>{})
+          .add(assignment.petId);
+    }
+  }
+
+  Future<void> _resolveCompletionChecks() async {
+    for (final entry in _pendingCompletionChecks.entries.toList()) {
+      try {
+        final raw = await _service.room(entry.key);
+        if (raw is! Map) {
+          throw const FormatException('Invalid community room response');
+        }
+        final room = CommunityRoom.fromJson(Map<String, dynamic>.from(raw));
+        publishCompletion(room, entry.value);
+        _pendingCompletionChecks.remove(entry.key);
+      } catch (error) {
+        // Keep the candidate for the next player-state sync if the network is
+        // temporarily unavailable. This lookup must not block pet recovery.
+        debugPrint('[COMMUNITY][COMPLETION] Room lookup failed: $error');
+      }
+    }
+  }
+
+  Future<void> reconcile() async {
+    if (busy) return;
     busy = true;
     try {
-      await _owner(r);
-      final loan = await _service.returnLoan(r['loan_id'] as String) as Map;
-      await _apply(r, Map<String, dynamic>.from(loan));
+      await AuthService.ensureSession();
+      final userId = _currentUserId!;
+      final previousAssignments = List<CommunityPetAssignment>.of(
+        _petAssignments ?? const [],
+      );
+      final raw = await _service.playerState();
+      if (raw is! Map) {
+        throw const FormatException('Unexpected player state');
+      }
+
+      final state = Map<String, dynamic>.from(raw);
+      final petStateChanged = _applyPetState(state, userId);
+      _captureCompletedAssignments(previousAssignments);
+      var changed = _syncUnlocks(state['unlocked_artworks']);
+      if (petStateChanged) changed = true;
+      // Supabase retired community ball loans during the pet-construction
+      // cutover. Remove any legacy local reservations after pet state sync.
+      if (home.progress.communityReservations.isNotEmpty) {
+        home.progress.communityReservations.clear();
+        changed = true;
+      }
+      if (changed) await persist();
+      await _resolveCompletionChecks();
     } finally {
       busy = false;
     }
+  }
+
+  bool _syncUnlocks(Object? raw) {
+    if (raw is! List) return false;
+    var changed = false;
+    for (final value in raw) {
+      if (value is Map && value['artwork_id'] is String) {
+        changed =
+            home.progress.unlockCommunityArtwork(
+              value['artwork_id'] as String,
+            ) ||
+            changed;
+      }
+    }
+    return changed;
   }
 }

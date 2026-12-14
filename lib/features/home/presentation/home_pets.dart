@@ -1,0 +1,38 @@
+import 'package:flutter/foundation.dart' show ValueListenable;
+import 'package:flutter/material.dart';
+
+import '../domain/home_simulation.dart';
+import '../../pets/catalog/pet_catalog.dart';
+import '../../pets/scene/pet_roaming_scene.dart';
+
+class HomePets extends StatelessWidget {
+  const HomePets({
+    required this.simulation,
+    required this.workingCommunityPetIds,
+    required this.active,
+    this.pageAnimation,
+    super.key,
+  });
+
+  final HomeSimulation simulation;
+  final ValueListenable<Set<String>> workingCommunityPetIds;
+  final bool active;
+  final Animation<double>? pageAnimation;
+
+  @override
+  Widget build(BuildContext context) => ValueListenableBuilder<Set<String>>(
+    valueListenable: workingCommunityPetIds,
+    builder: (context, workingPets, _) => ValueListenableBuilder<int>(
+      valueListenable: simulation.unlockedPets,
+      builder: (context, _, _) => PetRoamingScene(
+        pets: [
+          for (final pet in homePets)
+            if (simulation.isUnlocked(pet) && !workingPets.contains(pet.id))
+              pet,
+        ],
+        active: active,
+        pageAnimation: pageAnimation,
+      ),
+    ),
+  );
+}

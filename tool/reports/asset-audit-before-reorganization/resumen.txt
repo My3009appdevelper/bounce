@@ -1,0 +1,14 @@
+Proyecto: C:\Apps\BounceBall
+Imágenes: 179
+Tamaño: 31.90 MiB
+SIN_REFERENCIA_DETECTADA: 32
+NATIVO_REVISAR: 5
+USO_POSIBLE: 111
+REFERENCIADA: 31
+Fuera de assets/images: 42
+PNG candidatos: 20
+Grupos duplicados exactos: 1
+Referencias rotas candidatas: 0
+Errores de lectura: 0
+Excluidos: .dart_tool, .git, .gradle, .symlinks, .venv, Pods, __pycache__, _asset_audit, build, ephemeral, node_modules, venv
+No se modificaron imágenes ni código. Las referencias dinámicas y externas requieren revisión. YAML analizado con sintaxis habitual; variantes de resolución no se expanden.

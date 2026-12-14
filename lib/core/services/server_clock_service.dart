@@ -4,7 +4,10 @@ class ServerClockService {
   final Stopwatch _elapsed = Stopwatch();
   void synchronize(DateTime serverTime) {
     _anchor = serverTime.toUtc();
-    _elapsed..reset()..start();
+    _elapsed
+      ..reset()
+      ..start();
   }
+
   DateTime? get now => _anchor?.add(_elapsed.elapsed);
 }

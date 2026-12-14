@@ -21,7 +21,7 @@
       "id": "blueberry",
       "title": "Arándano",
       "englishTitle": "Blueberry",
-      "file": "arandano-12.png",
+      "file": "arandano-12.webp",
       "sides": 3,
       "size": 12,
       "color": "5269B9"
@@ -30,7 +30,7 @@
       "id": "cherry",
       "title": "Cerezas",
       "englishTitle": "Cherries",
-      "file": "cerezas-24.png",
+      "file": "cerezas-24.webp",
       "sides": 3,
       "size": 24,
       "color": "E43D50"
@@ -39,7 +39,7 @@
       "id": "lemon",
       "title": "Limón",
       "englishTitle": "Lemon",
-      "file": "limon-36.png",
+      "file": "limon-36.webp",
       "sides": 3,
       "size": 36,
       "color": "F2CC43"
@@ -48,7 +48,7 @@
       "id": "green-apple",
       "title": "Manzana verde",
       "englishTitle": "Green apple",
-      "file": "manzana-verde-48.png",
+      "file": "manzana-verde-48.webp",
       "sides": 3,
       "size": 48,
       "color": "76AF3C"
@@ -57,7 +57,7 @@
       "id": "pomegranate",
       "title": "Granada",
       "englishTitle": "Pomegranate",
-      "file": "granada-60.png",
+      "file": "granada-60.webp",
       "sides": 3,
       "size": 60,
       "color": "B82D4D"
@@ -66,7 +66,7 @@
       "id": "dragon-fruit",
       "title": "Pitahaya",
       "englishTitle": "Dragon fruit",
-      "file": "pitahaya-72.png",
+      "file": "pitahaya-72.webp",
       "sides": 3,
       "size": 72,
       "color": "D94C94"
@@ -75,7 +75,7 @@
       "id": "mango",
       "title": "Mango",
       "englishTitle": "Mango",
-      "file": "mango-84.png",
+      "file": "mango-84.webp",
       "sides": 3,
       "size": 84,
       "color": "FFD35E"
@@ -84,7 +84,7 @@
       "id": "melon",
       "title": "Melón",
       "englishTitle": "Melon",
-      "file": "melon-96.png",
+      "file": "melon-96.webp",
       "sides": 3,
       "size": 96,
       "color": "B18A54"
@@ -93,7 +93,7 @@
       "id": "grapes",
       "title": "Uvas moradas",
       "englishTitle": "Purple grapes",
-      "file": "uvas-moradas-108.png",
+      "file": "uvas-moradas-108.webp",
       "sides": 3,
       "size": 108,
       "color": "684187"
@@ -102,7 +102,7 @@
       "id": "banana",
       "title": "Plátanos",
       "englishTitle": "Bananas",
-      "file": "platano-penca-120.png",
+      "file": "platano-penca-120.webp",
       "sides": 3,
       "size": 120,
       "color": "EAB536"
@@ -111,7 +111,7 @@
       "id": "pomelo",
       "title": "Pomelo",
       "englishTitle": "Pomelo",
-      "file": "pomelo-132.png",
+      "file": "pomelo-132.webp",
       "sides": 3,
       "size": 132,
       "color": "E9C45C"
@@ -120,7 +120,7 @@
       "id": "pineapple",
       "title": "Piña",
       "englishTitle": "Pineapple",
-      "file": "pina-144.png",
+      "file": "pina-144.webp",
       "sides": 3,
       "size": 144,
       "color": "EDB440"
@@ -129,7 +129,7 @@
       "id": "papaya",
       "title": "Papaya",
       "englishTitle": "Papaya",
-      "file": "papaya-156.png",
+      "file": "papaya-156.webp",
       "sides": 3,
       "size": 156,
       "color": "F18C38"
@@ -138,7 +138,7 @@
       "id": "watermelon",
       "title": "Sandía",
       "englishTitle": "Watermelon",
-      "file": "sandia-168.png",
+      "file": "sandia-168.webp",
       "sides": 3,
       "size": 168,
       "color": "568B43"
@@ -147,7 +147,7 @@
       "id": "jackfruit",
       "title": "Yaca",
       "englishTitle": "Jackfruit",
-      "file": "yaca-180.png",
+      "file": "yaca-180.webp",
       "sides": 3,
       "size": 180,
       "color": "A2A34D"
