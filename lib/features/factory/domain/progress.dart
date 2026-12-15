@@ -11,9 +11,6 @@ enum Upgrade {
   // Preserve the saved names and ordering used by older progress files.
   speed,
   value,
-  whiteBall;
-
-  bool get buysBall => this == ball || this == whiteBall;
 }
 
 enum Appearance { system, light, dark }
@@ -55,6 +52,39 @@ String _formatScientific(BigInt value) {
 String formatCoins(Object tenths) =>
     formatCompactMoney(requireGameAmount(tenths) ~/ BigInt.from(10));
 
+/// Formats a price compactly without hiding the fractional part of a suffix.
+/// Rounding up ensures the displayed amount never understates the cost.
+String formatCoinsForPrice(Object tenths, {int decimalPlaces = 3}) {
+  if (decimalPlaces < 0 || decimalPlaces > 6) {
+    throw RangeError.range(decimalPlaces, 0, 6, 'decimalPlaces');
+  }
+  final coins = requireGameAmount(tenths) ~/ BigInt.from(10);
+  final amount = coins.abs();
+  if (amount < BigInt.from(1000)) return formatWholeNumber(coins);
+
+  var group = 0;
+  var divisor = BigInt.one;
+  while (amount >= divisor * BigInt.from(1000) &&
+      group < _moneySuffixes.length - 1) {
+    divisor *= BigInt.from(1000);
+    group++;
+  }
+  if (amount >= divisor * BigInt.from(1000)) return _formatScientific(coins);
+
+  final precision = BigInt.from(10).pow(decimalPlaces);
+  final scaled = (amount * precision + divisor - BigInt.one) ~/ divisor;
+  final whole = scaled ~/ precision;
+  final fraction = decimalPlaces == 0
+      ? ''
+      : (scaled % precision)
+            .toString()
+            .padLeft(decimalPlaces, '0')
+            .replaceFirst(RegExp(r'0+$'), '');
+  final decimal = fraction.isEmpty ? '' : '.$fraction';
+  final sign = coins.isNegative ? '-' : '';
+  return '$sign$whole$decimal${_moneySuffixes[group]}';
+}
+
 String formatRewardCoins(BigInt tenths) {
   final whole = tenths ~/ BigInt.from(10);
   if (whole.abs() >= BigInt.from(1000)) return formatCompactMoney(whole);
@@ -89,7 +119,6 @@ class FruitStand {
   FruitStand(
     this.art,
     this.coloredBalls, {
-    this.whiteBalls = 1,
     this.stock = 0,
     this.totalSold = 0,
     this.speedLevel = 0,
@@ -101,7 +130,6 @@ class FruitStand {
 
   final PixelArt art;
   final List<ColoredBall> coloredBalls;
-  int whiteBalls;
   int stock;
   int totalSold;
   bool get truckMarketUnlocked => totalSold >= 30;
@@ -166,7 +194,7 @@ class FruitStand {
     return _pigmentMultiplier = 1 + bonus;
   }
 
-  Iterable<({ColoredBall? ball, int weight})> get physicalFleet sync* {
+  Iterable<({ColoredBall ball, int weight})> get physicalFleet sync* {
     final group = fleet;
     if (coloredBalls.isEmpty) return;
     final color = coloredBalls.first;
@@ -184,7 +212,6 @@ class FruitStand {
 
   Map<String, Object> toJson() => {
     'art': art.id,
-    'whiteBalls': whiteBalls,
     'stock': stock,
     'totalSold': totalSold,
     'speedLevel': speedLevel,
@@ -225,6 +252,8 @@ const maxWholesaleShips = 4;
 const maxRetailCustomers = 4;
 
 class Progress {
+  static const homeLandProgressVersion = 2;
+
   // Legacy data from saves created before community construction used pets.
   // CommunityInventory clears it after the next successful player-state sync.
   final List<Map<String, dynamic>> communityReservations = [];
@@ -241,23 +270,30 @@ class Progress {
   }
 
   final Map<String, int> _homeConstruction = {};
+  final Map<String, int> _homeObjectConstruction = {};
 
   int homeConstruction(String id) => _homeConstruction[id] ?? 0;
+
+  int homeObjectConstruction(String assetId) =>
+      _homeObjectConstruction[assetId] ?? 0;
 
   void creditHomeConstruction(String id, int value, int total) {
     if (value <= 0 || total <= 0) return;
     _homeConstruction[id] = homeConstruction(id) + value;
   }
 
-  // White balls are currently decorative in Home.
-  static bool get whiteBallProductionEnabled => false;
+  void creditHomeObjectConstruction(String assetId, int value, int total) {
+    if (value <= 0 || total <= 0) return;
+    final current = homeObjectConstruction(assetId);
+    if (current >= total) return;
+    _homeObjectConstruction[assetId] = math.min(total, current + value).toInt();
+  }
 
   Progress({
     GameBalance balance = const GameBalance.defaults(),
     FloorCatalog? catalog,
   }) : catalog = catalog ?? defaultFloorCatalog,
        _balance = balance,
-       whiteBalls = 1,
        _levels = List.filled(Upgrade.values.length, 0),
        _canvasProgress = 0,
        _completedArtworkIds = {},
@@ -276,7 +312,6 @@ class Progress {
     this.classicCompletedArt,
     this.language,
     this._currentArt,
-    this.whiteBalls,
     this._balance,
     this.catalog, [
     Map<String, FruitStand> savedStands = const {},
@@ -294,7 +329,6 @@ class Progress {
                 ? FruitStand(
                     art,
                     balls.isEmpty ? _newStand(art).coloredBalls : balls,
-                    whiteBalls: whiteBalls,
                     speedLevel: _levels[Upgrade.speed.index],
                     valueLevel: _levels[Upgrade.value.index],
                   )
@@ -329,6 +363,55 @@ class Progress {
   BigInt get coins => _coins;
   set coins(Object value) => _coins = requireGameAmount(value);
 
+  int? _homeLandExpansionLevel;
+  int get homeLandExpansionLevel => _homeLandExpansionLevel ?? 0;
+  bool get hasHomeLandProgress => _homeLandExpansionLevel != null;
+  int? _homeLandExpansionPurchaseCount;
+  int get homeLandExpansionPurchaseCount =>
+      _homeLandExpansionPurchaseCount ?? 0;
+  int _homeLandProgressVersion = 0;
+  bool get needsHomeLandProgressMigration =>
+      hasHomeLandProgress && _homeLandProgressVersion < homeLandProgressVersion;
+
+  BigInt get nextHomeLandExpansionPrice {
+    final base = _balance.money(BalanceField.homeLandExpansionPriceBase);
+    final growth = _balance[BalanceField.homeLandExpansionPriceGrowth];
+    return (base *
+                DecimalRatio.power(
+                  growth,
+                  homeLandExpansionPurchaseCount.toDouble(),
+                ))
+            .toBigInt(AmountRounding.ceil) *
+        BigInt.from(10);
+  }
+
+  void initializeHomeLandProgress(int level) {
+    if (_homeLandExpansionLevel != null) return;
+    _homeLandExpansionLevel = math.max(0, level);
+    _homeLandExpansionPurchaseCount = 0;
+    _homeLandProgressVersion = homeLandProgressVersion;
+  }
+
+  void migrateHomeLandProgress({
+    required int level,
+    required int purchasedExpansionCount,
+  }) {
+    _homeLandExpansionLevel = math.max(0, level);
+    _homeLandExpansionPurchaseCount = math.max(0, purchasedExpansionCount);
+    _homeLandProgressVersion = homeLandProgressVersion;
+  }
+
+  bool buyHomeLandExpansion({required int maxLevel}) {
+    if (homeLandExpansionLevel >= maxLevel) return false;
+    final price = nextHomeLandExpansionPrice;
+    if (coins < price) return false;
+    coins -= price;
+    _homeLandExpansionLevel = homeLandExpansionLevel + 1;
+    _homeLandExpansionPurchaseCount = homeLandExpansionPurchaseCount + 1;
+    _homeLandProgressVersion = homeLandProgressVersion;
+    return true;
+  }
+
   BigInt _earned = BigInt.zero;
   BigInt get earned => _earned;
   set earned(Object value) => _earned = requireGameAmount(value);
@@ -336,8 +419,6 @@ class Progress {
   int classicCompletedArt = 0;
   String? language;
   Appearance appearance = Appearance.dark;
-  int whiteBalls;
-  final _whiteBallsByFloor = <FloorDefinition, int>{};
   final _queueUpgrades = <FloorDefinition, int>{};
   final _arrivalUpgrades = <FloorDefinition, int>{};
   final _truckArrivalUpgrades = <FloorDefinition, int>{};
@@ -353,7 +434,7 @@ class Progress {
   GameBalance get balance => _balance;
 
   FruitStand _newStand(PixelArt art) =>
-      FruitStand(art, [ColoredBall(art.mainPigment)], whiteBalls: 0);
+      FruitStand(art, [ColoredBall(art.mainPigment)]);
   FruitStand get currentStand => _stands.last;
   List<ColoredBall> get coloredBalls => currentStand.coloredBalls;
 
@@ -375,20 +456,7 @@ class Progress {
     }
   }
 
-  bool creditBackgroundBounce(
-    FloorDefinition floor, {
-    required int weight,
-    required bool white,
-  }) {
-    if (white) {
-      if (!whiteBallProductionEnabled) return false;
-      final stand = _stands.firstWhere(
-        (stand) => catalog.floorOf(stand.art) == floor,
-      );
-      final base = rewardAt(stand);
-      normalIncomeCounter += base;
-      _creditBoostedGold(base);
-    }
+  bool creditBackgroundBounce(FloorDefinition floor, {required int weight}) {
     if (backgroundReady(floor)) return false;
     _backgroundCells[floor] = math.min(
       floor.backgroundCells,
@@ -397,10 +465,6 @@ class Progress {
     if (backgroundReady(floor) && _currentArt == null) _advanceProduct();
     return true;
   }
-
-  int get totalWhiteBalls => catalog.floors
-      .take(arenaLevel)
-      .fold(0, (sum, floor) => sum + activeFloorWhiteBalls(floor));
 
   int level(Upgrade upgrade, {FruitStand? stand}) => switch (upgrade) {
     Upgrade.speed => (stand ?? currentStand).speedLevel,
@@ -668,16 +732,6 @@ class Progress {
     balance[BalanceField.speed] +
         balance[BalanceField.speedIncrement] * stand.speedLevel,
   );
-  int floorWhiteBalls(FloorDefinition floor) => _whiteBallsByFloor[floor] ?? 1;
-
-  int activeFloorWhiteBalls(FloorDefinition floor) =>
-      whiteBallProductionEnabled ? floorWhiteBalls(floor) : 0;
-
-  bool whiteBallUnlockedFor(FloorDefinition floor) =>
-      floor.products.where(isArtworkComplete).length >= floorWhiteBalls(floor);
-
-  bool get whiteBallUnlocked => whiteBallUnlockedFor(activeFloor);
-
   int queueCapacity(FloorDefinition floor) => maxRetailCustomers;
 
   BigInt queueUpgradePrice(FloorDefinition floor) => _floorUpgradePrice(
@@ -957,19 +1011,6 @@ class Progress {
     if (upgrade == Upgrade.ball) {
       return _colorBallPrice(stand ?? currentStand);
     }
-    if (upgrade == Upgrade.whiteBall) {
-      final initial = balance.money(BalanceField.whitePrice);
-      final multiplier = balance[BalanceField.whitePriceMultiplier];
-      return (initial *
-              DecimalRatio.power(
-                multiplier,
-                (floorWhiteBalls(catalog.floorOf((stand ?? currentStand).art)) -
-                        1)
-                    .toDouble(),
-              ) *
-              DecimalRatio.fromBigInt(BigInt.from(10)))
-          .toBigInt(AmountRounding.nearest);
-    }
     throw ArgumentError.value(upgrade, 'upgrade', 'Not sold separately');
   }
 
@@ -978,25 +1019,20 @@ class Progress {
 
   bool buy(Upgrade upgrade, {FruitStand? stand}) {
     final target = stand ?? currentStand;
-    if (!canBuy(upgrade, stand: target)) return false;
-    coins -= price(upgrade, stand: target);
-    if (upgrade == Upgrade.ball) {
-      target.coloredBalls.add(ColoredBall(target.art.mainPigment));
-      target.valueLevel++;
-      target.speedLevel++;
-    } else {
-      final floor = catalog.floorOf(target.art);
-      final count = floorWhiteBalls(floor) + 1;
-      _whiteBallsByFloor[floor] = count;
-      whiteBalls++;
+    if (upgrade != Upgrade.ball || !canBuy(upgrade, stand: target)) {
+      return false;
     }
+    coins -= price(upgrade, stand: target);
+    target.coloredBalls.add(ColoredBall(target.art.mainPigment));
+    target.valueLevel++;
+    target.speedLevel++;
     return true;
   }
 
   BigInt bounceReward(FruitStand stand, {int weight = 1}) =>
       rewardAt(stand) * BigInt.from(weight);
 
-  bool creditBounce(Pigment? pigment, {FruitStand? stand, int weight = 1}) {
+  bool creditBounce(Pigment pigment, {FruitStand? stand, int weight = 1}) {
     final source = stand ?? currentStand;
 
     // Acreditar todos los ingresos del rebote.
@@ -1009,7 +1045,7 @@ class Progress {
     _creditBoostedGold(base);
 
     // Calcular todos los píxeles generados.
-    final pixels = (pigment == null ? 1 : source.pigmentMultiplier) * weight;
+    final pixels = source.pigmentMultiplier * weight;
 
     // Producción recurrente.
     if (isArtworkComplete(source.art)) {
@@ -1086,7 +1122,7 @@ class Progress {
     _lastCompletion = (
       art: art,
       balls: List<Pigment?>.unmodifiable([
-        for (final entry in finished.physicalFleet) entry.ball?.pigment,
+        for (final entry in finished.physicalFleet) entry.ball.pigment,
       ]),
     );
     finished.stock++;
@@ -1111,6 +1147,14 @@ class Progress {
 
   Map<String, Object> toJson() => {
     'homeConstruction': Map<String, int>.of(_homeConstruction),
+    'homeObjectConstruction': Map<String, int>.of(_homeObjectConstruction),
+    ...?(_homeLandExpansionLevel == null
+        ? null
+        : {
+            'homeLandExpansionLevel': _homeLandExpansionLevel!,
+            'homeLandExpansionPurchaseCount': homeLandExpansionPurchaseCount,
+            'homeLandProgressVersion': homeLandProgressVersion,
+          }),
     if (communityReservations.isNotEmpty)
       'communityReservations': [
         for (final reservation in communityReservations)
@@ -1130,14 +1174,11 @@ class Progress {
     'earned': earned.toString(),
     'levels': {
       for (final upgrade in Upgrade.values)
-        if (upgrade != Upgrade.ball && upgrade != Upgrade.whiteBall)
-          upgrade.name: level(upgrade),
+        if (upgrade != Upgrade.ball) upgrade.name: level(upgrade),
     },
-    'whiteBalls': whiteBalls,
     'floorUpgrades': {
       for (final floor in catalog.floors)
         floor.id: {
-          'whiteBalls': floorWhiteBalls(floor),
           'queue': _queueUpgrades[floor] ?? 0,
           'arrival': _arrivalUpgrades[floor] ?? 0,
           'truckArrival': _truckArrivalUpgrades[floor] ?? 0,
@@ -1283,8 +1324,6 @@ class Progress {
             // The settings screen used to persist these defaults as edits.
             if (version < 10 && rawBalance['speed'] == 0.72)
               'speed': BalanceField.speed.initial,
-            if (version < 10 && rawBalance['whitePrice'] == 1000)
-              'whitePrice': BalanceField.whitePrice.initial,
             if (version < 11 && rawBalance['speedIncrement'] == 0.01)
               'speedIncrement': BalanceField.speedIncrement.initial,
             if ((version < 13 && rawBalance['colorPrice'] == 9) ||
@@ -1304,8 +1343,7 @@ class Progress {
     }
 
     int readLevel(Upgrade upgrade) {
-      if (upgrade == Upgrade.whiteBall ||
-          version >= 3 && upgrade == Upgrade.ball) {
+      if (version >= 3 && upgrade == Upgrade.ball) {
         return 0;
       }
       final level = levels[upgrade.name];
@@ -1333,7 +1371,6 @@ class Progress {
         0,
         null,
         campaign.products.first,
-        1,
         balance,
         campaign,
       ).._limitColors();
@@ -1364,7 +1401,6 @@ class Progress {
         : version < 5
         ? 1
         : math.min(completed + 1, _originalArtworks.length);
-    final whiteBalls = version >= 7 ? json['whiteBalls'] : 1;
     if (legacyCompleted is! int ||
         legacyCompleted < 0 ||
         legacyCompleted > 3 ||
@@ -1374,8 +1410,6 @@ class Progress {
         cherryPosition is! int ||
         cherryPosition < 0 ||
         cherryPosition > _originalArtworks.length ||
-        whiteBalls is! int ||
-        whiteBalls < 1 ||
         (version >= 5 &&
             version < 9 &&
             completed > _originalArtworks.length + (version >= 6 ? 1 : 0)) ||
@@ -1448,7 +1482,6 @@ class Progress {
           throw const FormatException('Puesto inválido');
         }
         final art = campaign.byId[item['art']];
-        final count = item['whiteBalls'];
         final stock = item['stock'];
         final totalSold = item['totalSold'] ?? 0;
         final speedLevel = item['speedLevel'];
@@ -1471,8 +1504,6 @@ class Progress {
         }
         if (savedStands.containsKey(art.id) ||
             (art != currentArtwork && !completedIds.contains(art.id)) ||
-            count is! int ||
-            count < 0 ||
             fleet is! List ||
             stock is! int ||
             stock < 0 ||
@@ -1500,7 +1531,6 @@ class Progress {
               else
                 throw const FormatException('Bola inválida'),
           ],
-          whiteBalls: count,
           // Older saves stored individual bounces instead of whole harvests.
           stock: version >= 16
               ? stock
@@ -1600,7 +1630,6 @@ class Progress {
       classicCompleted,
       language as String?,
       currentArtwork,
-      whiteBalls,
       balance,
       campaign,
       savedStands,
@@ -1742,20 +1771,33 @@ class Progress {
         }
       }
     }
+    final objectConstruction = json['homeObjectConstruction'];
+    if (objectConstruction is Map) {
+      for (final entry in objectConstruction.entries) {
+        if (entry.key is String && entry.value is int && entry.value >= 0) {
+          restored._homeObjectConstruction[entry.key as String] =
+              entry.value as int;
+        }
+      }
+    }
+    final homeLandLevel = json['homeLandExpansionLevel'];
+    if (homeLandLevel is int && homeLandLevel >= 0) {
+      restored._homeLandExpansionLevel = homeLandLevel;
+      final homeLandVersion = json['homeLandProgressVersion'];
+      restored._homeLandProgressVersion =
+          homeLandVersion is int && homeLandVersion >= 0 ? homeLandVersion : 1;
+      final purchaseCount = json['homeLandExpansionPurchaseCount'];
+      restored._homeLandExpansionPurchaseCount =
+          purchaseCount is int && purchaseCount >= 0
+          ? purchaseCount
+          : homeLandLevel.clamp(0, 4).toInt();
+    }
     return restored;
   }
 
   void _restoreFloorUpgrades(Object? saved, {required bool legacyTruckStep}) {
     for (final floor in catalog.floors) {
-      final stands = _stands.where(
-        (stand) => catalog.floorOf(stand.art) == floor,
-      );
       final entry = saved is Map ? saved[floor.id] : null;
-      final oldExtras = stands.fold(
-        0,
-        (sum, stand) => sum + math.max(0, stand.whiteBalls - 1),
-      );
-      final savedWhite = entry is Map ? entry['whiteBalls'] : null;
       final savedQueue = entry is Map ? entry['queue'] : null;
       final savedArrival = entry is Map ? entry['arrival'] : null;
       final extra = entry is Map ? entry['extraArrival'] : null;
@@ -1769,10 +1811,6 @@ class Progress {
       }
       final savedTruckArrival = entry is Map ? entry['truckArrival'] : null;
       final savedShipArrival = entry is Map ? entry['shipArrival'] : null;
-      final white = savedWhite is int && savedWhite >= 1
-          ? savedWhite
-          : oldExtras + 1;
-      _whiteBallsByFloor[floor] = white;
       _queueUpgrades[floor] = savedQueue is int && savedQueue >= 0
           ? savedQueue
           : 0;
@@ -1792,12 +1830,7 @@ class Progress {
                     balance[BalanceField.truckIntervalReduction])
                 .ceil()
           : truckLevel;
-      for (final stand in stands) {
-        stand.whiteBalls = 0;
-      }
     }
-    whiteBalls =
-        1 + _whiteBallsByFloor.values.fold(0, (sum, count) => sum + count - 1);
   }
 
   void _restoreCurrentArt() {

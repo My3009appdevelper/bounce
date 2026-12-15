@@ -9,6 +9,7 @@ import 'fruit_sale_particles.dart';
 import '../domain/market_patience.dart';
 import '../../../shared/artwork/fruit_palette.dart';
 import '../../../shared/widgets/wood_plaque.dart';
+import '../../../shared/widgets/wood_plaque_config.dart';
 
 String marketOrderSprite(MarketOrderKind kind, {int customer = 1}) =>
     switch (kind) {
@@ -164,7 +165,7 @@ class CustomerArrival extends StatelessWidget {
                 child: IgnorePointer(
                   child: WoodPlaque(
                     size: WoodPlaqueSize.small,
-                    square: true,
+                    variant: WoodPlaqueConfig.customerOrderFruit,
                     contentInsets: EdgeInsets.fromLTRB(
                       WoodPlaqueSize.small.squareSide * .23,
                       WoodPlaqueSize.small.squareSide * .26,

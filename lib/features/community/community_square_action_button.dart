@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../shared/artwork/fruit_palette.dart';
 import '../../shared/widgets/buttons/wood_plaque_button.dart';
 import '../../shared/widgets/wood_plaque.dart';
+import '../../shared/widgets/wood_plaque_config.dart';
 
 class CommunitySquareActionButton extends StatelessWidget {
   const CommunitySquareActionButton({
@@ -24,7 +25,7 @@ class CommunitySquareActionButton extends StatelessWidget {
       child: WoodPlaqueButton(
         onPressed: onPressed,
         size: WoodPlaqueSize.medium,
-        square: true,
+        variant: WoodPlaqueConfig.communityActionButton,
         child: Icon(icon, color: FactoryPalette.plaqueText),
       ),
     ),

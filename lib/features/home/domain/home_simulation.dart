@@ -2,16 +2,20 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import '../../../shared/artwork/pixel_art.dart';
 import '../../factory/domain/progress.dart';
+import 'home_floor_catalog.dart';
+import 'home_object_catalog.dart';
 import '../../pets/catalog/pet_catalog.dart';
 import '../../factory/domain/special_ball_balance.dart';
 
 class HomeSpecialBall {
   const HomeSpecialBall({
+    required this.floorId,
     required this.art,
     required this.level,
     this.ballIds = const [],
   });
 
+  final String floorId;
   final PixelArt art;
   final int level;
   final List<String> ballIds;
@@ -29,6 +33,8 @@ class HomeSpecialBall {
   int get value => SpecialBallBalance.valueAt(level);
 }
 
+typedef HomeBallKey = ({String floorId, String artId, int level, int index});
+
 class HomeSimulation {
   HomeSimulation(this.progress) {
     for (final pet in homePets) {
@@ -36,16 +42,71 @@ class HomeSimulation {
       _construction[pet.id] = ValueNotifier<int>(pixels);
       if (pet.levelAt(pixels) >= 1) _unlocked.add(pet.id);
     }
+    for (final object in homeUnlockableObjects) {
+      final pixels = progress.homeObjectConstruction(object.assetId);
+      _homeObjectConstruction[object.assetId] = ValueNotifier<int>(pixels);
+      final pet = petForId(object.petId);
+      if (pet != null && isUnlocked(pet) && pixels >= pet.basePixels) {
+        _unlockedHomeObjectAssetIds.add(object.assetId);
+      }
+    }
   }
   final Progress progress;
   final roster = ValueNotifier<int>(0);
   final repaint = ValueNotifier<int>(0);
   final _construction = <String, ValueNotifier<int>>{};
   final _unlocked = <String>{};
+  final _homeObjectConstruction = <String, ValueNotifier<int>>{};
+  final _unlockedHomeObjectAssetIds = <String>{};
+  final _workingCommunityPetIds = <String>{};
   final unlockedPets = ValueNotifier<int>(0);
+  final unlockedHomeObjects = ValueNotifier<int>(0);
+  late final homeLandExpansionLevel = ValueNotifier<int>(
+    progress.homeLandExpansionLevel,
+  );
   ValueNotifier<int> constructionFor(PetDefinition pet) =>
       _construction[pet.id]!;
+  ValueNotifier<int> homeObjectConstructionFor(String assetId) =>
+      _homeObjectConstruction[assetId]!;
   bool isUnlocked(PetDefinition pet) => _unlocked.contains(pet.id);
+  bool isHomeObjectUnlocked(String assetId) =>
+      _unlockedHomeObjectAssetIds.contains(assetId);
+  Set<String> get unlockedHomeObjectAssetIds =>
+      Set.unmodifiable(_unlockedHomeObjectAssetIds);
+
+  void initializeHomeLandProgress(int level) {
+    progress.initializeHomeLandProgress(level);
+    homeLandExpansionLevel.value = progress.homeLandExpansionLevel;
+  }
+
+  void migrateHomeLandProgress({
+    required int level,
+    required int purchasedExpansionCount,
+  }) {
+    progress.migrateHomeLandProgress(
+      level: level,
+      purchasedExpansionCount: purchasedExpansionCount,
+    );
+    homeLandExpansionLevel.value = progress.homeLandExpansionLevel;
+  }
+
+  bool buyHomeLandExpansion({required int maxLevel}) {
+    if (!progress.buyHomeLandExpansion(maxLevel: maxLevel)) return false;
+    homeLandExpansionLevel.value = progress.homeLandExpansionLevel;
+    repaint.value++;
+    return true;
+  }
+
+  void setWorkingCommunityPetIds(Set<String> petIds) {
+    if (_workingCommunityPetIds.length == petIds.length &&
+        _workingCommunityPetIds.containsAll(petIds)) {
+      return;
+    }
+    _workingCommunityPetIds
+      ..clear()
+      ..addAll(petIds);
+  }
+
   bool isAvailable(PetDefinition pet) {
     final requiredId = pet.requiredPetId;
     if (requiredId == null) return true;
@@ -58,7 +119,7 @@ class HomeSimulation {
   Size area = Size.zero;
   double seconds = 0;
   List<HomeSpecialBall> balls = [];
-  List<(String, int, int)> keys = [];
+  List<HomeBallKey> keys = [];
   List<({Offset start, Offset velocity})> paths = [];
 
   static double corralHeight(Size size) =>
@@ -88,17 +149,13 @@ class HomeSimulation {
     }
 
     final next = _collectBalls();
-    final counts = <(String, int), int>{};
     final nextKeys = [
-      for (final ball in next)
+      for (final (index, ball) in next.indexed)
         (
-          ball.art.id,
-          ball.level,
-          counts.update(
-            (ball.art.id, ball.level),
-            (count) => count + 1,
-            ifAbsent: () => 0,
-          ),
+          floorId: ball.floorId,
+          artId: ball.art.id,
+          level: ball.level,
+          index: index,
         ),
     ];
     final changed =
@@ -110,21 +167,60 @@ class HomeSimulation {
       paths = keys.map(pathFor).toList(growable: false);
       roster.value++;
     }
-    final value = area.isEmpty ? 0 : impactValue(area, seconds, seconds + dt);
+    final impactsByFloor = {
+      for (final floor in homeFloorDefinitions)
+        floor.id: area.isEmpty
+            ? 0
+            : impactValue(area, seconds, seconds + dt, floorId: floor.id),
+    };
+    final progressingPetsByFloor = {
+      for (final floor in homeFloorDefinitions)
+        floor.id: [
+          for (final pet in floor.pets)
+            if (isAvailable(pet)) pet,
+        ],
+    };
+    final petsInHome = {
+      for (final floor in homeFloorDefinitions)
+        for (final pet in floor.pets)
+          if (isUnlocked(pet) && !_workingCommunityPetIds.contains(pet.id))
+            pet.id,
+    };
+
     seconds += dt;
-    if (value > 0) {
+    for (final floor in homeFloorDefinitions) {
+      final value = impactsByFloor[floor.id] ?? 0;
+      if (value <= 0) continue;
+
       // Snapshot eligibility before applying this frame's impacts. Pets that
       // become available from this credit start progressing on the next tick.
-      final progressingPets = [
-        for (final pet in homePets)
-          if (isAvailable(pet)) pet,
-      ];
-      for (final pet in progressingPets) {
+      for (final pet in progressingPetsByFloor[floor.id]!) {
         progress.creditHomeConstruction(pet.id, value, pet.basePixels);
         final pixels = progress.homeConstruction(pet.id);
         constructionFor(pet).value = pixels;
         if (pixels >= pet.basePixels && _unlocked.add(pet.id)) {
           unlockedPets.value++;
+        }
+      }
+
+      for (final object in homeUnlockableObjects) {
+        if (!floor.petIds.contains(object.petId)) continue;
+        if (!petsInHome.contains(object.petId)) continue;
+        final pet = petForId(object.petId);
+        if (pet == null ||
+            progress.homeObjectConstruction(object.assetId) >= pet.basePixels) {
+          continue;
+        }
+        progress.creditHomeObjectConstruction(
+          object.assetId,
+          value,
+          pet.basePixels,
+        );
+        final pixels = progress.homeObjectConstruction(object.assetId);
+        _homeObjectConstruction[object.assetId]!.value = pixels;
+        if (pixels >= pet.basePixels &&
+            _unlockedHomeObjectAssetIds.add(object.assetId)) {
+          unlockedHomeObjects.value++;
         }
       }
     }
@@ -136,66 +232,86 @@ class HomeSimulation {
     for (final notifier in _construction.values) {
       notifier.dispose();
     }
+    for (final notifier in _homeObjectConstruction.values) {
+      notifier.dispose();
+    }
     unlockedPets.dispose();
+    unlockedHomeObjects.dispose();
+    homeLandExpansionLevel.dispose();
     roster.dispose();
   }
 
   List<HomeSpecialBall> availableBalls() => _collectBalls();
 
   List<HomeSpecialBall> _collectBalls() {
-    // Contabilizar las unidades especiales por fruta. Cada unidad conserva un
-    // identificador estable para que varias salas no puedan reservar la misma
-    // bola local al mismo tiempo.
-    final counts = <PixelArt, int>{};
-
-    void addBall(PixelArt art) {
-      counts.update(art, (count) => count + 1, ifAbsent: () => 1);
-    }
-
-    for (final floor in progress.catalog.floors.take(progress.arenaLevel)) {
-      // Recompensas por completar frutas.
-      for (final art in floor.products.where(progress.isArtworkComplete)) {
-        addBall(art);
-      }
-
-      // Recompensas especiales de producción.
-      for (final ball in progress.specialBalls(floor)) {
-        addBall(ball.art);
-      }
-    }
-
     final result = <HomeSpecialBall>[];
 
-    // Fusionar según los hitos de cada fruta.
-    for (final entry in counts.entries) {
-      final unitIds = [
-        for (var index = 0; index < entry.value; index++)
-          '${entry.key.id}:unit:$index',
-      ];
+    for (final homeFloor in homeFloorDefinitions) {
+      final selectedArtIds = homeFloor.specialBallArtIds.toSet();
+      if (selectedArtIds.isEmpty) continue;
+      final counts = <PixelArt, int>{};
 
-      final levels = SpecialBallBalance.merge(unitIds.length);
-      var cursor = 0;
+      void addBall(PixelArt art) {
+        counts.update(art, (count) => count + 1, ifAbsent: () => 1);
+      }
 
-      for (final level in levels) {
-        final required = SpecialBallBalance.requiredBalls(level);
-        result.add(
-          HomeSpecialBall(
-            art: entry.key,
-            level: level,
-            ballIds: unitIds.sublist(cursor, cursor + required),
-          ),
-        );
-        cursor += required;
+      for (final factoryFloor in progress.catalog.floors.take(
+        progress.arenaLevel,
+      )) {
+        for (final art in factoryFloor.products) {
+          if (selectedArtIds.contains(art.id) &&
+              progress.isArtworkComplete(art)) {
+            addBall(art);
+          }
+        }
+
+        for (final ball in progress.specialBalls(factoryFloor)) {
+          if (selectedArtIds.contains(ball.art.id)) addBall(ball.art);
+        }
+      }
+
+      for (final entry in counts.entries) {
+        final unitIds = [
+          for (var index = 0; index < entry.value; index++)
+            '${homeFloor.id}:${entry.key.id}:unit:$index',
+        ];
+        final levels = SpecialBallBalance.merge(unitIds.length);
+        var cursor = 0;
+
+        for (final level in levels) {
+          final required = SpecialBallBalance.requiredBalls(level);
+          result.add(
+            HomeSpecialBall(
+              floorId: homeFloor.id,
+              art: entry.key,
+              level: level,
+              ballIds: unitIds.sublist(cursor, cursor + required),
+            ),
+          );
+          cursor += required;
+        }
       }
     }
 
     return result;
   }
 
-  static ({Offset start, Offset velocity}) pathFor((String, int, int) key) {
-    final random = math.Random(Object.hash(key.$1, key.$2, key.$3, 67));
+  List<HomeSpecialBall> ballsForFloor(String floorId) => [
+    for (final ball in balls)
+      if (ball.floorId == floorId) ball,
+  ];
 
-    final level = key.$2;
+  List<HomeBallKey> keysForFloor(String floorId) => [
+    for (final key in keys)
+      if (key.floorId == floorId) key,
+  ];
+
+  static ({Offset start, Offset velocity}) pathFor(HomeBallKey key) {
+    final random = math.Random(
+      Object.hash(key.artId, key.level, key.index, 67),
+    );
+
+    final level = key.level;
 
     final speed = SpecialBallBalance.speedAt(level);
 
@@ -206,11 +322,13 @@ class HomeSimulation {
   }
 
   // Count every wall crossing of the same reflected trajectory used to paint.
-  int impactValue(Size area, double from, double to) {
+  int impactValue(Size area, double from, double to, {String? floorId}) {
     if (to <= from) return 0;
     var total = 0;
     for (var i = 0; i < keys.length; i++) {
-      final diameter = diameterFor(keys[i].$2, area);
+      final key = keys[i];
+      if (floorId != null && key.floorId != floorId) continue;
+      final diameter = diameterFor(key.level, area);
       final path = paths[i];
       int crossings(double length, double start, double velocity) {
         if (length <= 0 || velocity == 0) return 0;
@@ -222,7 +340,7 @@ class HomeSimulation {
       final hits =
           crossings(area.width - diameter, path.start.dx, path.velocity.dx) +
           crossings(area.height - diameter, path.start.dy, path.velocity.dy);
-      total += hits * SpecialBallBalance.valueAt(keys[i].$2);
+      total += hits * SpecialBallBalance.valueAt(key.level);
     }
     return total;
   }

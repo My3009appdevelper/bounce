@@ -47,7 +47,6 @@ class DevelopmentProfile {
     final floorUpgrades = {
       for (final floor in campaign.floors)
         floor.id: {
-          'whiteBalls': 10,
           'queue': 2,
           'arrival': 20,
           'truckArrival': 20,
@@ -73,7 +72,6 @@ class DevelopmentProfile {
       'coins': 1000000000000,
       'earned': 1000000000000,
       'levels': {'speed': 25, 'value': 25},
-      'whiteBalls': 10,
       'floorUpgrades': floorUpgrades,
       'customerOrders': const <dynamic>[],
       'wholesaleOrders': const <dynamic>[],
@@ -95,7 +93,7 @@ class DevelopmentProfile {
       'appearance': 'dark',
     };
 
-    return Progress.fromJson(save, version: 26, catalog: campaign);
+    return Progress.fromJson(save, version: 28, catalog: campaign);
   }
 
   /// Starts the laboratory at the same state as a new normal game.
@@ -129,11 +127,9 @@ class DevelopmentProfile {
       'coins': 100000000,
       'earned': 100000000,
       'levels': {'speed': 0, 'value': 0},
-      'whiteBalls': 1,
       'floorUpgrades': {
         for (final floor in campaign.floors)
           floor.id: {
-            'whiteBalls': 1,
             'queue': 0,
             'arrival': 0,
             'truckArrival': 1,
@@ -173,14 +169,13 @@ class DevelopmentProfile {
       'appearance': 'dark',
       'balance': balance.toJson(),
     };
-    return Progress.fromJson(save, version: 26, catalog: campaign);
+    return Progress.fromJson(save, version: 28, catalog: campaign);
   }
 
   static const _coloredBallPurchases = 500;
 
   static Map<String, dynamic> _standFor(PixelArt art) => {
     'art': art.id,
-    'whiteBalls': 1,
     'stock': 1000,
     'totalSold': 1000,
     'speedLevel': 25,
@@ -195,7 +190,6 @@ class DevelopmentProfile {
 
   static Map<String, dynamic> _unlockedStandFor(PixelArt art) => {
     'art': art.id,
-    'whiteBalls': 1,
     'stock': 0,
     'totalSold': 0,
     'speedLevel': 0,

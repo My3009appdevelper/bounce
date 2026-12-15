@@ -10,11 +10,13 @@ class HomePets extends StatelessWidget {
     required this.simulation,
     required this.workingCommunityPetIds,
     required this.active,
+    this.pets = homePets,
     this.pageAnimation,
     super.key,
   });
 
   final HomeSimulation simulation;
+  final List<PetDefinition> pets;
   final ValueListenable<Set<String>> workingCommunityPetIds;
   final bool active;
   final Animation<double>? pageAnimation;
@@ -26,7 +28,7 @@ class HomePets extends StatelessWidget {
       valueListenable: simulation.unlockedPets,
       builder: (context, _, _) => PetRoamingScene(
         pets: [
-          for (final pet in homePets)
+          for (final pet in pets)
             if (simulation.isUnlocked(pet) && !workingPets.contains(pet.id))
               pet,
         ],

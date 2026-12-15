@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 
 import '../../../shared/artwork/artwork_panel.dart' show PurchaseAppearance;
 import '../../../shared/widgets/wood_plaque.dart';
+import '../../../shared/widgets/wood_plaque_config.dart';
 import '../../../core/formatting/coin_amount.dart';
 import '../../market/presentation/customer_arrival.dart';
 import '../catalog/floor_catalog.dart';
@@ -230,9 +231,11 @@ class FloorUpgradeTile extends StatelessWidget {
             child: LayoutBuilder(
               builder: (context, space) {
                 final plateWidth = math.min(space.maxWidth, space.maxHeight);
-                final squareSize = WoodPlaqueSize.medium.squareSide;
-                final priceWidth = WoodPlaqueSize.small.rectangleWidth;
-                final priceHeight = WoodPlaqueSize.small.rectangleHeight;
+                final scale = (plateWidth / 74).clamp(0.0, 1.0).toDouble();
+                final squareSize = WoodPlaqueSize.medium.squareSide * scale;
+                final priceWidth = WoodPlaqueSize.small.rectangleWidth * scale;
+                final priceHeight =
+                    WoodPlaqueSize.small.rectangleHeight * scale;
                 final priceOverlap = plateWidth * .07;
                 final stackHeight = squareSize + priceHeight - priceOverlap;
                 return Center(
@@ -246,8 +249,9 @@ class FloorUpgradeTile extends StatelessWidget {
                           left: (plateWidth - squareSize) / 2,
                           child: WoodPlaque(
                             size: WoodPlaqueSize.medium,
-                            square: true,
-                            contentInsets: const EdgeInsets.all(4),
+                            variant: WoodPlaqueConfig.vehicleUpgradeImage,
+                            dimensions: Size.square(squareSize),
+                            contentInsets: EdgeInsets.all(4 * scale),
                             fitChild: false,
                             child: Stack(
                               fit: StackFit.expand,
@@ -256,13 +260,13 @@ class FloorUpgradeTile extends StatelessWidget {
                                   top: 0,
                                   left: 0,
                                   right: 0,
-                                  height: 29,
+                                  height: 29 * scale,
                                   child: Center(
                                     child: switch (arrivalKind) {
                                       final kind? => Image.asset(
                                         marketOrderSprite(kind),
-                                        width: 38,
-                                        height: 29,
+                                        width: 38 * scale,
+                                        height: 29 * scale,
                                         fit: BoxFit.contain,
                                         filterQuality: FilterQuality.none,
                                         excludeFromSemantics: true,
@@ -270,7 +274,7 @@ class FloorUpgradeTile extends StatelessWidget {
                                       null => Icon(
                                         icon!,
                                         color: Colors.white,
-                                        size: 18,
+                                        size: 18 * scale,
                                       ),
                                     },
                                   ),
@@ -279,15 +283,15 @@ class FloorUpgradeTile extends StatelessWidget {
                                     (arrivalClock != null &&
                                         arrivalProgress != null))
                                   Positioned(
-                                    left: _progressSideInset,
-                                    right: _progressSideInset,
-                                    bottom: _progressBottomInset,
-                                    height: 9,
+                                    left: _progressSideInset * scale,
+                                    right: _progressSideInset * scale,
+                                    bottom: _progressBottomInset * scale,
+                                    height: 9 * scale,
                                     child: Row(
                                       children: [
                                         if (visibleInterval != null)
                                           SizedBox(
-                                            width: 15,
+                                            width: 15 * scale,
                                             child: Align(
                                               alignment: Alignment.centerRight,
                                               child: FittedBox(
@@ -309,7 +313,7 @@ class FloorUpgradeTile extends StatelessWidget {
                                         if (visibleInterval != null &&
                                             arrivalClock != null &&
                                             arrivalProgress != null)
-                                          const SizedBox(width: 2),
+                                          SizedBox(width: 2 * scale),
                                         if (arrivalClock != null &&
                                             arrivalProgress != null)
                                           Expanded(
@@ -322,7 +326,7 @@ class FloorUpgradeTile extends StatelessWidget {
                                                 return Center(
                                                   child: FactoryProgressBar(
                                                     value: arrivalProgress!(),
-                                                    height: 5,
+                                                    height: 5 * scale,
                                                     color: colors.primary,
                                                     backgroundColor: colors
                                                         .onSurface
@@ -345,23 +349,24 @@ class FloorUpgradeTile extends StatelessWidget {
                           left: (plateWidth - priceWidth) / 2,
                           child: WoodPlaque(
                             size: WoodPlaqueSize.small,
+                            variant: WoodPlaqueConfig.vehicleUpgradePrice,
+                            dimensions: Size(priceWidth, priceHeight),
                             child: cost == null
-                                ? const Text(
+                                ? Text(
                                     'MAX',
                                     style: TextStyle(
                                       color: Colors.white,
                                       fontWeight: FontWeight.bold,
-                                      fontSize: 10,
+                                      fontSize: 10 * scale,
                                     ),
                                   )
                                 : CoinAmount(
                                     formatCoins(cost),
-                                    style: theme.textTheme.labelMedium
-                                        ?.copyWith(
-                                          color: Colors.white,
-                                          fontWeight: FontWeight.w700,
-                                        ),
-                                    iconSize: 13,
+                                    style: theme.textTheme.labelSmall?.copyWith(
+                                      color: Colors.white,
+                                      fontWeight: FontWeight.w700,
+                                    ),
+                                    iconSize: 13 * scale,
                                   ),
                           ),
                         ),

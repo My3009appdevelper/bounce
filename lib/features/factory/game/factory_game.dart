@@ -145,8 +145,7 @@ class FactoryGame extends FlameGame {
     onEconomyChanged();
   }
 
-  Color _ballColor(MovingBall ball) =>
-      ball.colored == null ? Colors.white : Color(ball.colored!.pigment.argb);
+  Color _ballColor(MovingBall ball) => Color(ball.colored.pigment.argb);
 
   void applyBalance(GameBalance balance) {
     _simulation.applyBalance(balance);
@@ -336,9 +335,6 @@ class FactoryGame extends FlameGame {
           radius * .82,
           _rimPaint..color = const Color(0xfff9cc6a),
         );
-      }
-      if (ball.colored == null && _colors.brightness == Brightness.light) {
-        canvas.drawCircle(position, radius, _rimPaint..color = _colors.outline);
       }
       canvas.drawCircle(
         position - Offset(radius * 0.25, radius * 0.25),

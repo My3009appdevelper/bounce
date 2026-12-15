@@ -8,6 +8,7 @@ import 'package:flutter/services.dart';
 import '../pets/catalog/pet_catalog.dart';
 import '../pets/scene/pet_roaming_actor.dart';
 import '../../shared/widgets/wood_plaque.dart';
+import '../../shared/widgets/wood_plaque_config.dart';
 import '../../shared/widgets/buttons/wood_plaque_button.dart';
 import 'scenario_catalog.dart';
 import 'scenario_definition.dart';
@@ -19,6 +20,7 @@ class ScenarioSceneView extends StatefulWidget {
     required this.definition,
     required this.pets,
     this.worldSizeOverride,
+    this.walkableBounds,
     this.totalPetCount,
     this.maxRenderedPets = 6,
     this.active = true,
@@ -41,6 +43,7 @@ class ScenarioSceneView extends StatefulWidget {
   final ScenarioDefinition definition;
   final List<PetDefinition> pets;
   final Size? worldSizeOverride;
+  final Rect? walkableBounds;
   final int? totalPetCount;
   final int maxRenderedPets;
   final bool active;
@@ -58,6 +61,15 @@ class ScenarioSceneView extends StatefulWidget {
   final ValueChanged<Offset>? onCanvasDrag;
   final VoidCallback? onDuplicateSelected;
   final VoidCallback? onDeleteSelected;
+
+  /// Decodes and retains a scene's ground texture before the scene is shown.
+  static Future<void> prepareGroundAsset(String path) async {
+    try {
+      await _ScenarioImageCache.prepareGroundAsset(path);
+    } catch (error) {
+      debugPrint('[SCENARIO_GROUND][ERROR] $path: $error');
+    }
+  }
 
   @override
   State<ScenarioSceneView> createState() => _ScenarioSceneViewState();
@@ -95,6 +107,7 @@ class _ScenarioSceneViewState extends State<ScenarioSceneView>
     useVariants: widget.useVariants,
     variantSeed: widget.variantSeed,
     worldSizeOverride: widget.worldSizeOverride,
+    walkableBounds: widget.walkableBounds,
   );
 
   @override
@@ -114,7 +127,8 @@ class _ScenarioSceneViewState extends State<ScenarioSceneView>
     final definitionChanged =
         oldWidget.definition != widget.definition ||
         oldWidget.useVariants != widget.useVariants ||
-        oldWidget.worldSizeOverride != widget.worldSizeOverride;
+        oldWidget.worldSizeOverride != widget.worldSizeOverride ||
+        oldWidget.walkableBounds != widget.walkableBounds;
     final variantSeedChanged = oldWidget.variantSeed != widget.variantSeed;
     final rosterChanged =
         oldWidget.maxRenderedPets != widget.maxRenderedPets ||
@@ -125,6 +139,7 @@ class _ScenarioSceneViewState extends State<ScenarioSceneView>
         useVariants: widget.useVariants,
         variantSeed: widget.variantSeed,
         worldSizeOverride: widget.worldSizeOverride,
+        walkableBounds: widget.walkableBounds,
       );
     }
     if (rosterChanged) {
@@ -201,7 +216,9 @@ class _ScenarioSceneViewState extends State<ScenarioSceneView>
     for (final object in widget.definition.objects) {
       final path = scenarioAssetById(object.assetId)?.path;
       if (path != null) paths.add(path);
-      for (final variant in object.variantAssetIds) {
+      for (final variant
+          in widget.definition.assetVariants[object.assetId]?.assetIds ??
+              object.variantAssetIds) {
         final variantPath = scenarioAssetById(variant)?.path;
         if (variantPath != null) paths.add(variantPath);
       }
@@ -223,8 +240,13 @@ class _ScenarioSceneViewState extends State<ScenarioSceneView>
     for (final path in paths) {
       if (_requestedPaths.contains(path)) continue;
       _requestedPaths.add(path);
+      final cachedImage = _ScenarioImageCache.cachedImage(path);
+      if (cachedImage != null) _images[path] = cachedImage;
       try {
-        final image = await _ScenarioImageCache.acquire(path);
+        final image = await _ScenarioImageCache.acquire(
+          path,
+          keepAlive: path == widget.definition.groundAsset,
+        );
         if (!mounted || !_requestedPaths.contains(path)) {
           _ScenarioImageCache.release(path);
           continue;
@@ -302,13 +324,15 @@ class _ScenarioSceneViewState extends State<ScenarioSceneView>
   Widget _selectedObjectToolbar(Size size) {
     final duplicate = widget.onDuplicateSelected;
     final delete = widget.onDeleteSelected;
-    if (duplicate == null || delete == null) return const SizedBox.shrink();
+    if (delete == null) return const SizedBox.shrink();
     final objectRect = _selectedObjectScreenRect(size);
     if (objectRect == null) return const SizedBox.shrink();
 
     final buttonSize = WoodPlaqueSize.medium.squareSide;
     const spacing = 8.0;
-    final toolbarWidth = buttonSize * 2 + spacing;
+    final toolbarWidth = duplicate == null
+        ? buttonSize
+        : buttonSize * 2 + spacing;
     final maxLeft = math.max(0.0, size.width - toolbarWidth).toDouble();
     final maxTop = math.max(0.0, size.height - buttonSize).toDouble();
     final left = (objectRect.center.dx - toolbarWidth / 2)
@@ -325,19 +349,21 @@ class _ScenarioSceneViewState extends State<ScenarioSceneView>
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          WoodPlaqueButton(
-            tooltip: spanish ? 'Duplicar objeto' : 'Duplicate object',
-            onPressed: duplicate,
-            size: WoodPlaqueSize.medium,
-            square: true,
-            child: const Icon(Icons.control_point_duplicate, size: 22),
-          ),
-          const SizedBox(width: spacing),
+          if (duplicate != null) ...[
+            WoodPlaqueButton(
+              tooltip: spanish ? 'Duplicar objeto' : 'Duplicate object',
+              onPressed: duplicate,
+              size: WoodPlaqueSize.medium,
+              variant: WoodPlaqueConfig.editorCanvasAction,
+              child: const Icon(Icons.control_point_duplicate, size: 22),
+            ),
+            const SizedBox(width: spacing),
+          ],
           WoodPlaqueButton(
             tooltip: spanish ? 'Eliminar objeto' : 'Delete object',
             onPressed: delete,
             size: WoodPlaqueSize.medium,
-            square: true,
+            variant: WoodPlaqueConfig.editorCanvasAction,
             child: const Icon(Icons.delete_outline, size: 22),
           ),
         ],
@@ -389,6 +415,7 @@ class _ScenarioSceneViewState extends State<ScenarioSceneView>
               painter: _ScenarioPainter(
                 scene: _simulation.scene,
                 worldSize: _simulation.worldSize,
+                walkableBounds: widget.walkableBounds,
                 actors: _simulation.actors,
                 images: _images,
                 selectedObjectId: widget.selectedObjectId,
@@ -411,8 +438,7 @@ class _ScenarioSceneViewState extends State<ScenarioSceneView>
               ),
             ),
           ),
-          if (widget.onDuplicateSelected != null &&
-              widget.onDeleteSelected != null)
+          if (widget.onDeleteSelected != null)
             ValueListenableBuilder<int>(
               valueListenable: _paintRevision,
               builder: (context, _, _) => _selectedObjectToolbar(size),
@@ -467,6 +493,7 @@ class _ScenarioPainter extends CustomPainter {
   _ScenarioPainter({
     required this.scene,
     required this.worldSize,
+    required this.walkableBounds,
     required this.actors,
     required this.images,
     required this.selectedObjectId,
@@ -479,6 +506,7 @@ class _ScenarioPainter extends CustomPainter {
 
   final ScenarioDefinition scene;
   final Size worldSize;
+  final Rect? walkableBounds;
   final List<PetRoamingActor> actors;
   final Map<String, ui.Image> images;
   final String? selectedObjectId;
@@ -515,6 +543,7 @@ class _ScenarioPainter extends CustomPainter {
     }
     canvas.clipRect(Offset.zero & worldSize);
     _drawGround(canvas);
+    _drawLockedLand(canvas);
 
     final behind = scene.objects
         .where((object) => object.depthMode == ScenarioDepthMode.behind)
@@ -626,6 +655,39 @@ class _ScenarioPainter extends CustomPainter {
         ..filterQuality = FilterQuality.none
         ..isAntiAlias = false,
     );
+  }
+
+  void _drawLockedLand(Canvas canvas) {
+    final allowed = walkableBounds;
+    if (allowed == null) return;
+    final world = Offset.zero & worldSize;
+    final bounds = allowed.intersect(world);
+    if (bounds.isEmpty || bounds == world) return;
+    final paint = Paint()..color = const Color(0x66000000);
+    if (bounds.top > world.top) {
+      canvas.drawRect(
+        Rect.fromLTRB(world.left, world.top, world.right, bounds.top),
+        paint,
+      );
+    }
+    if (bounds.bottom < world.bottom) {
+      canvas.drawRect(
+        Rect.fromLTRB(world.left, bounds.bottom, world.right, world.bottom),
+        paint,
+      );
+    }
+    if (bounds.left > world.left) {
+      canvas.drawRect(
+        Rect.fromLTRB(world.left, bounds.top, bounds.left, bounds.bottom),
+        paint,
+      );
+    }
+    if (bounds.right < world.right) {
+      canvas.drawRect(
+        Rect.fromLTRB(bounds.right, bounds.top, world.right, bounds.bottom),
+        paint,
+      );
+    }
   }
 
   void _drawObject(Canvas canvas, ScenarioObject object) {
@@ -814,6 +876,7 @@ class _ScenarioPainter extends CustomPainter {
   bool shouldRepaint(covariant _ScenarioPainter oldDelegate) =>
       oldDelegate.scene != scene ||
       oldDelegate.worldSize != worldSize ||
+      oldDelegate.walkableBounds != walkableBounds ||
       oldDelegate.actors != actors ||
       oldDelegate.images != images ||
       oldDelegate.selectedObjectId != selectedObjectId ||
@@ -834,25 +897,42 @@ class _SharedScenarioImage {
 
   final Future<ui.Image> imageFuture;
   int references = 0;
+  bool keepAlive = false;
+  ui.Image? image;
 }
 
 class _ScenarioImageCache {
   static final Map<String, _SharedScenarioImage> _images = {};
 
-  static Future<ui.Image> acquire(String path) {
+  static ui.Image? cachedImage(String path) => _images[path]?.image;
+
+  static Future<void> prepareGroundAsset(String path) async {
+    await acquire(path, keepAlive: true);
+    release(path);
+  }
+
+  static Future<ui.Image> acquire(String path, {bool keepAlive = false}) async {
     final entry = _images.putIfAbsent(
       path,
       () => _SharedScenarioImage(_decode(path)),
     );
+    entry.keepAlive = entry.keepAlive || keepAlive;
     entry.references++;
-    return entry.imageFuture;
+    try {
+      final image = await entry.imageFuture;
+      entry.image = image;
+      return image;
+    } catch (_) {
+      release(path);
+      rethrow;
+    }
   }
 
   static void release(String path) {
     final entry = _images[path];
     if (entry == null) return;
-    entry.references--;
-    if (entry.references > 0) return;
+    if (entry.references > 0) entry.references--;
+    if (entry.references > 0 || entry.keepAlive) return;
     _images.remove(path);
     entry.imageFuture.then((image) => image.dispose()).catchError((_) {});
   }

@@ -4,7 +4,9 @@ import 'package:flutter/material.dart';
 
 import 'buttons/wood_plaque_button.dart';
 import 'factory_chrome.dart';
+import 'wood_plaque_config.dart';
 import 'wood_plaque.dart';
+import 'wood_plaque_text.dart';
 
 class WoodPlaqueDropdownOption<T> {
   const WoodPlaqueDropdownOption({required this.value, required this.label});
@@ -37,6 +39,8 @@ class WoodPlaqueDropdown<T> extends StatefulWidget {
 }
 
 class _WoodPlaqueDropdownState<T> extends State<WoodPlaqueDropdown<T>> {
+  static const _plaqueContentWidthFactor = .8;
+
   final _portalController = OverlayPortalController();
   final _layerLink = LayerLink();
   bool _isOpen = false;
@@ -69,6 +73,41 @@ class _WoodPlaqueDropdownState<T> extends State<WoodPlaqueDropdown<T>> {
     _closeMenu();
   }
 
+  EdgeInsets _contentInsets(Size size) => EdgeInsets.fromLTRB(
+    size.width * .10,
+    size.height * .10,
+    size.width * .10,
+    size.height * .10,
+  );
+
+  Widget _buildPlaqueContent(
+    BuildContext context, {
+    required String label,
+    required double plaqueWidth,
+    TextAlign textAlign = TextAlign.start,
+    Widget? trailing,
+  }) => SizedBox(
+    width: plaqueWidth * _plaqueContentWidthFactor,
+    child: Row(
+      children: [
+        Expanded(
+          child: WoodPlaqueText.content(
+            type: WoodPlaqueTextType.longTitle,
+            text: label,
+            textAlign: textAlign,
+            style: Theme.of(context).textTheme.labelLarge?.copyWith(
+              color: factoryPlaqueText,
+              fontWeight: FontWeight.w700,
+            ),
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+          ),
+        ),
+        if (trailing != null) ...[const SizedBox(width: 4), trailing],
+      ],
+    ),
+  );
+
   @override
   Widget build(BuildContext context) => PopScope<void>(
     canPop: !_isOpen,
@@ -78,38 +117,43 @@ class _WoodPlaqueDropdownState<T> extends State<WoodPlaqueDropdown<T>> {
     child: OverlayPortal(
       controller: _portalController,
       overlayChildBuilder: _buildOptionsOverlay,
-      child: CompositedTransformTarget(
-        link: _layerLink,
-        child: WoodPlaqueButton(
-          tooltip: _selectedLabel ?? widget.hint,
-          onPressed: widget.enabled && widget.options.isNotEmpty
-              ? _toggleMenu
-              : null,
-          size: WoodPlaqueSize.medium,
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              SizedBox(
-                width: 68,
-                child: Text(
-                  _selectedLabel ?? widget.hint,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: Theme.of(context).textTheme.labelLarge?.copyWith(
-                    color: factoryPlaqueText,
-                    fontWeight: FontWeight.w700,
-                  ),
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final variant = WoodPlaqueConfig.dropdownButton;
+          final aspectRatio = variant.pixelWidth / variant.pixelHeight;
+          final desiredHeight = WoodPlaqueConfig.dropdownButtonHeight;
+          final desiredWidth = desiredHeight * aspectRatio;
+          final width = constraints.maxWidth.isFinite
+              ? math.min(desiredWidth, constraints.maxWidth).toDouble()
+              : desiredWidth;
+          final dimensions = Size(width, width / aspectRatio);
+
+          return CompositedTransformTarget(
+            link: _layerLink,
+            child: WoodPlaqueButton(
+              variant: variant,
+              dimensions: dimensions,
+              contentInsets: _contentInsets(dimensions),
+              tooltip: _selectedLabel ?? widget.hint,
+              onPressed: widget.enabled && widget.options.isNotEmpty
+                  ? _toggleMenu
+                  : null,
+              size: WoodPlaqueSize.medium,
+              child: _buildPlaqueContent(
+                context,
+                label: _selectedLabel ?? widget.hint,
+                plaqueWidth: dimensions.width,
+                trailing: Icon(
+                  _isOpen
+                      ? Icons.expand_less_rounded
+                      : Icons.expand_more_rounded,
+                  color: factoryPlaqueText,
+                  size: 18,
                 ),
               ),
-              const SizedBox(width: 2),
-              Icon(
-                _isOpen ? Icons.expand_less_rounded : Icons.expand_more_rounded,
-                color: factoryPlaqueText,
-                size: 18,
-              ),
-            ],
-          ),
-        ),
+            ),
+          );
+        },
       ),
     ),
   );
@@ -157,39 +201,36 @@ class _WoodPlaqueDropdownState<T> extends State<WoodPlaqueDropdown<T>> {
                       itemBuilder: (context, index) {
                         final option = widget.options[index];
                         final selected = option.value == widget.value;
+                        final variant = WoodPlaqueConfig.dropdownButton;
+                        final aspectRatio =
+                            variant.pixelWidth / variant.pixelHeight;
+                        final optionWidth = math
+                            .max(1.0, panelWidth - 16)
+                            .toDouble();
+                        final dimensions = Size(
+                          optionWidth,
+                          optionWidth / aspectRatio,
+                        );
                         return Center(
                           child: WoodPlaqueButton(
+                            variant: variant,
+                            dimensions: dimensions,
+                            contentInsets: _contentInsets(dimensions),
                             tooltip: option.label,
                             onPressed: () => _select(option),
                             size: WoodPlaqueSize.medium,
-                            child: Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                SizedBox(
-                                  width: 68,
-                                  child: Text(
-                                    option.label,
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                    textAlign: TextAlign.center,
-                                    style: Theme.of(context)
-                                        .textTheme
-                                        .labelLarge
-                                        ?.copyWith(
-                                          color: factoryPlaqueText,
-                                          fontWeight: FontWeight.w700,
-                                        ),
-                                  ),
-                                ),
-                                if (selected) ...[
-                                  const SizedBox(width: 2),
-                                  const Icon(
-                                    Icons.check_rounded,
-                                    color: factoryPlaqueText,
-                                    size: 16,
-                                  ),
-                                ],
-                              ],
+                            child: _buildPlaqueContent(
+                              context,
+                              label: option.label,
+                              plaqueWidth: dimensions.width,
+                              textAlign: TextAlign.center,
+                              trailing: selected
+                                  ? const Icon(
+                                      Icons.check_rounded,
+                                      color: factoryPlaqueText,
+                                      size: 16,
+                                    )
+                                  : null,
                             ),
                           ),
                         );

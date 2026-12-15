@@ -415,6 +415,116 @@
       "asset_path": "assets/images/lanterns/lantern_medium_03.webp",
       "logical_height": 56,
       "blocks_movement": false
+    },
+    {
+      "id": "wooden_house_1",
+      "name_es": "Casa de madera 1",
+      "name_en": "Wooden house 1",
+      "kind": "image",
+      "object_kind": "building",
+      "asset_path": "assets/images/houses/wooden-house1.webp",
+      "logical_height": 220,
+      "blocks_movement": true
+    },
+    {
+      "id": "hamster_white_bed",
+      "name_es": "Cama para hámster blanco",
+      "name_en": "White hamster bed",
+      "kind": "image",
+      "object_kind": "decoration",
+      "asset_path": "assets/images/beds/hamster_white_bed.webp",
+      "logical_height": 56,
+      "blocks_movement": true
+    },
+    {
+      "id": "hamster_cappuccino_bed",
+      "name_es": "Cama para hámster capuchino",
+      "name_en": "Cappuccino hamster bed",
+      "kind": "image",
+      "object_kind": "decoration",
+      "asset_path": "assets/images/beds/hamster_cappuccino_bed.webp",
+      "logical_height": 56,
+      "blocks_movement": true
+    },
+    {
+      "id": "rabbit_white_bed",
+      "name_es": "Cama para conejo blanco",
+      "name_en": "White rabbit bed",
+      "kind": "image",
+      "object_kind": "decoration",
+      "asset_path": "assets/images/beds/rabbit_white_bed.webp",
+      "logical_height": 56,
+      "blocks_movement": true
+    },
+    {
+      "id": "rabbit_gray_lop_bed",
+      "name_es": "Cama para conejo belier gris",
+      "name_en": "Gray lop rabbit bed",
+      "kind": "image",
+      "object_kind": "decoration",
+      "asset_path": "assets/images/beds/rabbit_gray_lop_bed.webp",
+      "logical_height": 56,
+      "blocks_movement": true
+    },
+    {
+      "id": "ferret_sable_bed",
+      "name_es": "Cama para hurón sable",
+      "name_en": "Sable ferret bed",
+      "kind": "image",
+      "object_kind": "decoration",
+      "asset_path": "assets/images/beds/ferret_sable_bed.webp",
+      "logical_height": 56,
+      "blocks_movement": true
+    },
+    {
+      "id": "cat_orange_tabby_bed",
+      "name_es": "Cama para gato naranja atigrado",
+      "name_en": "Orange tabby cat bed",
+      "kind": "image",
+      "object_kind": "decoration",
+      "asset_path": "assets/images/beds/cat_orange_tabby_bed.webp",
+      "logical_height": 56,
+      "blocks_movement": true
+    },
+    {
+      "id": "cat_black_bed",
+      "name_es": "Cama para gato negro",
+      "name_en": "Black cat bed",
+      "kind": "image",
+      "object_kind": "decoration",
+      "asset_path": "assets/images/beds/cat_black_bed.webp",
+      "logical_height": 56,
+      "blocks_movement": true
+    },
+    {
+      "id": "cat_siamese_bed",
+      "name_es": "Cama para gato siamés",
+      "name_en": "Siamese cat bed",
+      "kind": "image",
+      "object_kind": "decoration",
+      "asset_path": "assets/images/beds/cat_siamese_bed.webp",
+      "logical_height": 56,
+      "blocks_movement": true
+    },
+    {
+      "id": "cat_bengal_bed",
+      "name_es": "Cama para gato bengalí",
+      "name_en": "Bengal cat bed",
+      "kind": "image",
+      "object_kind": "decoration",
+      "asset_path": "assets/images/beds/cat_bengal_bed.webp",
+      "logical_height": 56,
+      "blocks_movement": true
+    },
+    {
+      "id": "cat_oriental_shorthair_bed",
+      "name_es": "Cama para gato oriental de pelo corto",
+      "name_en": "Oriental Shorthair cat bed",
+      "kind": "image",
+      "object_kind": "decoration",
+      "asset_path": "assets/images/beds/cat_oriental_shorthair_bed.webp",
+      "logical_height": 56,
+      "blocks_movement": true
     }
   ],
   "environments": [
@@ -523,6 +633,31 @@
         "rock_medium_01",
         "rock_medium_02",
         "rock_medium_03"
+      ]
+    },
+    {
+      "id": "houses",
+      "name_es": "Casas",
+      "name_en": "Houses",
+      "asset_ids": [
+        "wooden_house_1"
+      ]
+    },
+    {
+      "id": "beds",
+      "name_es": "Camas",
+      "name_en": "Beds",
+      "asset_ids": [
+        "hamster_white_bed",
+        "hamster_cappuccino_bed",
+        "rabbit_white_bed",
+        "rabbit_gray_lop_bed",
+        "ferret_sable_bed",
+        "cat_orange_tabby_bed",
+        "cat_black_bed",
+        "cat_siamese_bed",
+        "cat_bengal_bed",
+        "cat_oriental_shorthair_bed"
       ]
     }
   ],

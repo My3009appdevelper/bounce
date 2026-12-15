@@ -1,0 +1,850 @@
+{
+  "schema_version": 1,
+  "configurations": {
+    "sakura_2": {
+      "kind": "decoration",
+      "scale": 0.8,
+      "anchor": {
+        "x": 0.5,
+        "y": 1.0
+      },
+      "depth": "y",
+      "depth_offset": -0.04510179924242441,
+      "collision_offset": {
+        "x": -0.08033299897415125,
+        "y": -0.06297298468860313,
+        "width": 0.1027094102443609,
+        "height": 0.019398789943609024
+      },
+      "blocks_movement": true
+    },
+    "sakura_3": {
+      "kind": "decoration",
+      "scale": 0.8,
+      "anchor": {
+        "x": 0.5,
+        "y": 1.0
+      },
+      "depth": "y",
+      "depth_offset": -0.060222351115560985,
+      "collision_offset": {
+        "x": -0.07311498984436404,
+        "y": -0.08339078604086625,
+        "width": 0.08648643092105263,
+        "height": 0.032016271146616544
+      },
+      "blocks_movement": true
+    },
+    "sakura_1": {
+      "kind": "decoration",
+      "scale": 0.8,
+      "anchor": {
+        "x": 0.5,
+        "y": 1.0
+      },
+      "depth": "y",
+      "depth_offset": -0.07672277103770894,
+      "collision_offset": {
+        "x": -0.05959009779496838,
+        "y": -0.09485162311621309,
+        "width": 0.11532689144736841,
+        "height": 0.023004288063909775
+      },
+      "blocks_movement": true
+    },
+    "sakura_4": {
+      "kind": "decoration",
+      "scale": 0.8,
+      "anchor": {
+        "x": 0.5,
+        "y": 1.0
+      },
+      "depth": "y",
+      "depth_offset": -0.04631214488636379,
+      "collision_offset": {
+        "x": -0.07033963025488632,
+        "y": -0.07000000000000006,
+        "width": 0.10991864426691729,
+        "height": 0.028411654135338346
+      },
+      "blocks_movement": true
+    },
+    "lantern_medium_03": {
+      "kind": "decoration",
+      "scale": 1.0,
+      "anchor": {
+        "x": 0.5,
+        "y": 1.0
+      },
+      "depth": "y",
+      "depth_offset": -0.016648319128788475,
+      "collision_offset": {
+        "x": -0.025000000000000133,
+        "y": -0.028190592764496203,
+        "width": 0.05,
+        "height": 0.023004288063909775
+      },
+      "blocks_movement": true
+    },
+    "lantern_small_01": {
+      "kind": "decoration",
+      "scale": 1.0,
+      "anchor": {
+        "x": 0.5,
+        "y": 1.0
+      },
+      "depth": "y",
+      "depth_offset": -0.013553128940890558,
+      "collision_offset": {
+        "x": -0.025000000000000022,
+        "y": -0.015348719291719215,
+        "width": 0.05,
+        "height": 0.01
+      },
+      "blocks_movement": true
+    },
+    "rock_medium_03": {
+      "kind": "decoration",
+      "scale": 1.0,
+      "anchor": {
+        "x": 0.5,
+        "y": 1.0
+      },
+      "depth": "y",
+      "depth_offset": 0.0,
+      "collision_offset": null,
+      "blocks_movement": false
+    },
+    "rock_small_01": {
+      "kind": "decoration",
+      "scale": 1.0,
+      "anchor": {
+        "x": 0.5,
+        "y": 1.0
+      },
+      "depth": "y",
+      "depth_offset": 0.0,
+      "collision_offset": {
+        "x": -0.025000000000000022,
+        "y": -0.029389836352811338,
+        "width": 0.05,
+        "height": 0.021202420112781957
+      },
+      "blocks_movement": false
+    },
+    "lantern_medium_02": {
+      "kind": "decoration",
+      "scale": 1.0,
+      "anchor": {
+        "x": 0.5,
+        "y": 1.0
+      },
+      "depth": "y",
+      "depth_offset": -0.018817395288936112,
+      "collision_offset": {
+        "x": -0.025000000000000022,
+        "y": -0.027194220296301475,
+        "width": 0.05,
+        "height": 0.020300164473684212
+      },
+      "blocks_movement": true
+    },
+    "lantern_medium_01": {
+      "kind": "decoration",
+      "scale": 1.0,
+      "anchor": {
+        "x": 0.5,
+        "y": 1.0
+      },
+      "depth": "y",
+      "depth_offset": -0.01849492906119296,
+      "collision_offset": {
+        "x": -0.025000000000000022,
+        "y": -0.020000000000000018,
+        "width": 0.05,
+        "height": 0.015793291823308284
+      },
+      "blocks_movement": true
+    },
+    "lantern_small_02": {
+      "kind": "decoration",
+      "scale": 1.0,
+      "anchor": {
+        "x": 0.5,
+        "y": 1.0
+      },
+      "depth": "y",
+      "depth_offset": -0.013966709357319501,
+      "collision_offset": {
+        "x": -0.025000000000000022,
+        "y": -0.020000000000000018,
+        "width": 0.05,
+        "height": 0.015794172932330826
+      },
+      "blocks_movement": true
+    },
+    "lantern_small_03": {
+      "kind": "decoration",
+      "scale": 1.0,
+      "anchor": {
+        "x": 0.5,
+        "y": 1.0
+      },
+      "depth": "y",
+      "depth_offset": -0.015396415516985035,
+      "collision_offset": {
+        "x": -0.025000000000000022,
+        "y": -0.011184765298663635,
+        "width": 0.05,
+        "height": 0.01
+      },
+      "blocks_movement": true
+    },
+    "rock_small_03": {
+      "kind": "decoration",
+      "scale": 1.0,
+      "anchor": {
+        "x": 0.5,
+        "y": 1.0
+      },
+      "depth": "y",
+      "depth_offset": 0.0,
+      "collision_offset": null,
+      "blocks_movement": false
+    },
+    "pine_tree_1": {
+      "kind": "decoration",
+      "scale": 0.8,
+      "anchor": {
+        "x": 0.5,
+        "y": 1.0
+      },
+      "depth": "y",
+      "depth_offset": -0.03448630765230956,
+      "collision_offset": {
+        "x": -0.03500000000000003,
+        "y": -0.038000000000000034,
+        "width": 0.07,
+        "height": 0.03
+      },
+      "blocks_movement": true
+    },
+    "pine_tree_2": {
+      "kind": "decoration",
+      "scale": 0.8,
+      "anchor": {
+        "x": 0.5,
+        "y": 1.0
+      },
+      "depth": "y",
+      "depth_offset": -0.027544981060606044,
+      "collision_offset": {
+        "x": -0.06125851784046343,
+        "y": -0.049310858526524615,
+        "width": 0.12343749999999999,
+        "height": 0.03
+      },
+      "blocks_movement": true
+    },
+    "pine_tree_3": {
+      "kind": "decoration",
+      "scale": 0.8,
+      "anchor": {
+        "x": 0.5,
+        "y": 1.0
+      },
+      "depth": "y",
+      "depth_offset": 0.0,
+      "collision_offset": {
+        "x": -0.03500000000000003,
+        "y": -0.038000000000000034,
+        "width": 0.07,
+        "height": 0.03
+      },
+      "blocks_movement": true
+    },
+    "pine_tree_4": {
+      "kind": "decoration",
+      "scale": 0.8,
+      "anchor": {
+        "x": 0.5,
+        "y": 1.0
+      },
+      "depth": "y",
+      "depth_offset": -0.029966856060606062,
+      "collision_offset": {
+        "x": -0.052222774830658514,
+        "y": -0.04701407165156868,
+        "width": 0.08648643092105263,
+        "height": 0.03
+      },
+      "blocks_movement": true
+    },
+    "rock_medium_01": {
+      "kind": "decoration",
+      "scale": 1.0,
+      "anchor": {
+        "x": 0.5,
+        "y": 1.0
+      },
+      "depth": "y",
+      "depth_offset": 0.0,
+      "collision_offset": null,
+      "blocks_movement": false
+    },
+    "pine_tree": {
+      "kind": "decoration",
+      "scale": 1.0,
+      "anchor": {
+        "x": 0.5,
+        "y": 1.0
+      },
+      "depth": "y",
+      "depth_offset": -0.034810014204545464,
+      "collision_offset": {
+        "x": -0.07575291765963388,
+        "y": -0.06000000000000005,
+        "width": 0.14326509633458648,
+        "height": 0.0383250117481203
+      },
+      "blocks_movement": true
+    },
+    "weeping_willow_1": {
+      "kind": "decoration",
+      "scale": 0.8,
+      "anchor": {
+        "x": 0.5,
+        "y": 1.0
+      },
+      "depth": "y",
+      "depth_offset": -0.032388139204545474,
+      "collision_offset": {
+        "x": -0.054777418181129134,
+        "y": -0.04820349212875952,
+        "width": 0.09009104793233082,
+        "height": 0.03
+      },
+      "blocks_movement": true
+    },
+    "weeping_willow_2": {
+      "kind": "decoration",
+      "scale": 0.8,
+      "anchor": {
+        "x": 0.5,
+        "y": 1.0
+      },
+      "depth": "y",
+      "depth_offset": -0.031177201704545465,
+      "collision_offset": {
+        "x": -0.07515622676978984,
+        "y": -0.055489602913533886,
+        "width": 0.1288457471804511,
+        "height": 0.03
+      },
+      "blocks_movement": true
+    },
+    "weeping_willow_3": {
+      "kind": "decoration",
+      "scale": 0.8,
+      "anchor": {
+        "x": 0.5,
+        "y": 1.0
+      },
+      "depth": "y",
+      "depth_offset": -0.04328539299242423,
+      "collision_offset": {
+        "x": -0.06372839497713889,
+        "y": -0.055489602913533886,
+        "width": 0.1054126527255639,
+        "height": 0.03
+      },
+      "blocks_movement": true
+    },
+    "weeping_willow_4": {
+      "kind": "decoration",
+      "scale": 0.8,
+      "anchor": {
+        "x": 0.5,
+        "y": 1.0
+      },
+      "depth": "y",
+      "depth_offset": -0.04207445549242422,
+      "collision_offset": {
+        "x": -0.16026896059833207,
+        "y": -0.0539691764796606,
+        "width": 0.16129082471804512,
+        "height": 0.0383250117481203
+      },
+      "blocks_movement": true
+    },
+    "weeping_willow": {
+      "kind": "decoration",
+      "scale": 1.0,
+      "anchor": {
+        "x": 0.5,
+        "y": 1.0
+      },
+      "depth": "y",
+      "depth_offset": -0.043890861742424236,
+      "collision_offset": {
+        "x": -0.16811796801400553,
+        "y": -0.05999999999999994,
+        "width": 0.20455063439849624,
+        "height": 0.0383250117481203
+      },
+      "blocks_movement": true
+    },
+    "apple_tree_1": {
+      "kind": "decoration",
+      "scale": 0.8,
+      "anchor": {
+        "x": 0.5,
+        "y": 1
+      },
+      "depth": "y",
+      "depth_offset": 0,
+      "collision_offset": {
+        "x": -0.04,
+        "y": -0.038,
+        "width": 0.08,
+        "height": 0.03
+      },
+      "blocks_movement": true
+    },
+    "apple_tree_2": {
+      "kind": "decoration",
+      "scale": 0.8,
+      "anchor": {
+        "x": 0.5,
+        "y": 1
+      },
+      "depth": "y",
+      "depth_offset": 0,
+      "collision_offset": {
+        "x": -0.04,
+        "y": -0.038,
+        "width": 0.08,
+        "height": 0.03
+      },
+      "blocks_movement": true
+    },
+    "apple_tree_3": {
+      "kind": "decoration",
+      "scale": 0.8,
+      "anchor": {
+        "x": 0.5,
+        "y": 1
+      },
+      "depth": "y",
+      "depth_offset": 0,
+      "collision_offset": {
+        "x": -0.04,
+        "y": -0.038,
+        "width": 0.08,
+        "height": 0.03
+      },
+      "blocks_movement": true
+    },
+    "apple_tree_4": {
+      "kind": "decoration",
+      "scale": 0.8,
+      "anchor": {
+        "x": 0.5,
+        "y": 1
+      },
+      "depth": "y",
+      "depth_offset": 0,
+      "collision_offset": {
+        "x": -0.04,
+        "y": -0.038,
+        "width": 0.08,
+        "height": 0.03
+      },
+      "blocks_movement": true
+    },
+    "birch_tree_1": {
+      "kind": "decoration",
+      "scale": 0.8,
+      "anchor": {
+        "x": 0.5,
+        "y": 1
+      },
+      "depth": "y",
+      "depth_offset": 0,
+      "collision_offset": {
+        "x": -0.035,
+        "y": -0.038,
+        "width": 0.07,
+        "height": 0.03
+      },
+      "blocks_movement": true
+    },
+    "birch_tree_2": {
+      "kind": "decoration",
+      "scale": 0.8,
+      "anchor": {
+        "x": 0.5,
+        "y": 1
+      },
+      "depth": "y",
+      "depth_offset": 0,
+      "collision_offset": {
+        "x": -0.035,
+        "y": -0.038,
+        "width": 0.07,
+        "height": 0.03
+      },
+      "blocks_movement": true
+    },
+    "birch_tree_3": {
+      "kind": "decoration",
+      "scale": 0.8,
+      "anchor": {
+        "x": 0.5,
+        "y": 1
+      },
+      "depth": "y",
+      "depth_offset": 0,
+      "collision_offset": {
+        "x": -0.035,
+        "y": -0.038,
+        "width": 0.07,
+        "height": 0.03
+      },
+      "blocks_movement": true
+    },
+    "birch_tree_4": {
+      "kind": "decoration",
+      "scale": 0.8,
+      "anchor": {
+        "x": 0.5,
+        "y": 1
+      },
+      "depth": "y",
+      "depth_offset": 0,
+      "collision_offset": {
+        "x": -0.035,
+        "y": -0.038,
+        "width": 0.07,
+        "height": 0.03
+      },
+      "blocks_movement": true
+    },
+    "oak_tree_1": {
+      "kind": "decoration",
+      "scale": 0.8,
+      "anchor": {
+        "x": 0.5,
+        "y": 1
+      },
+      "depth": "y",
+      "depth_offset": 0,
+      "collision_offset": {
+        "x": -0.045,
+        "y": -0.038,
+        "width": 0.09,
+        "height": 0.03
+      },
+      "blocks_movement": true
+    },
+    "oak_tree_2": {
+      "kind": "decoration",
+      "scale": 0.8,
+      "anchor": {
+        "x": 0.5,
+        "y": 1
+      },
+      "depth": "y",
+      "depth_offset": 0,
+      "collision_offset": {
+        "x": -0.045,
+        "y": -0.038,
+        "width": 0.09,
+        "height": 0.03
+      },
+      "blocks_movement": true
+    },
+    "oak_tree_3": {
+      "kind": "decoration",
+      "scale": 0.8,
+      "anchor": {
+        "x": 0.5,
+        "y": 1
+      },
+      "depth": "y",
+      "depth_offset": 0,
+      "collision_offset": {
+        "x": -0.045,
+        "y": -0.038,
+        "width": 0.09,
+        "height": 0.03
+      },
+      "blocks_movement": true
+    },
+    "oak_tree_4": {
+      "kind": "decoration",
+      "scale": 0.8,
+      "anchor": {
+        "x": 0.5,
+        "y": 1
+      },
+      "depth": "y",
+      "depth_offset": 0,
+      "collision_offset": {
+        "x": -0.045,
+        "y": -0.038,
+        "width": 0.09,
+        "height": 0.03
+      },
+      "blocks_movement": true
+    },
+    "sakura_classic": {
+      "kind": "decoration",
+      "scale": 1.0,
+      "anchor": {
+        "x": 0.5,
+        "y": 1.0
+      },
+      "depth": "y",
+      "depth_offset": 0.0,
+      "collision_offset": null,
+      "blocks_movement": false
+    },
+    "apple_tree": {
+      "kind": "decoration",
+      "scale": 1.0,
+      "anchor": {
+        "x": 0.5,
+        "y": 1.0
+      },
+      "depth": "y",
+      "depth_offset": 0.0,
+      "collision_offset": null,
+      "blocks_movement": false
+    },
+    "birch_tree": {
+      "kind": "decoration",
+      "scale": 1.0,
+      "anchor": {
+        "x": 0.5,
+        "y": 1.0
+      },
+      "depth": "y",
+      "depth_offset": 0.0,
+      "collision_offset": null,
+      "blocks_movement": false
+    },
+    "oak_tree": {
+      "kind": "decoration",
+      "scale": 1.0,
+      "anchor": {
+        "x": 0.5,
+        "y": 1.0
+      },
+      "depth": "y",
+      "depth_offset": 0.0,
+      "collision_offset": null,
+      "blocks_movement": false
+    },
+    "factory_facade": {
+      "kind": "building",
+      "scale": 0.8,
+      "anchor": {
+        "x": 0.5,
+        "y": 1.0
+      },
+      "depth": "y",
+      "depth_offset": 0.0,
+      "collision_offset": null,
+      "blocks_movement": false
+    },
+    "flower_marker": {
+      "kind": "decoration",
+      "scale": 1.0,
+      "anchor": {
+        "x": 0.5,
+        "y": 1.0
+      },
+      "depth": "y",
+      "depth_offset": 0.0,
+      "collision_offset": null,
+      "blocks_movement": false
+    },
+    "stone_marker": {
+      "kind": "decoration",
+      "scale": 1.0,
+      "anchor": {
+        "x": 0.5,
+        "y": 1.0
+      },
+      "depth": "y",
+      "depth_offset": 0.0,
+      "collision_offset": null,
+      "blocks_movement": false
+    },
+    "rock_small_02": {
+      "kind": "decoration",
+      "scale": 1.0,
+      "anchor": {
+        "x": 0.5,
+        "y": 1.0
+      },
+      "depth": "y",
+      "depth_offset": 0.0,
+      "collision_offset": null,
+      "blocks_movement": false
+    },
+    "rock_medium_02": {
+      "kind": "decoration",
+      "scale": 1.0,
+      "anchor": {
+        "x": 0.5,
+        "y": 1.0
+      },
+      "depth": "y",
+      "depth_offset": 0.0,
+      "collision_offset": null,
+      "blocks_movement": false
+    },
+    "hamster_white_bed": {
+      "kind": "decoration",
+      "scale": 1.0,
+      "anchor": { "x": 0.5, "y": 1.0 },
+      "depth": "y",
+      "depth_offset": 0.0,
+      "collision_offset": {
+        "x": -0.011,
+        "y": -0.008,
+        "width": 0.022,
+        "height": 0.008
+      },
+      "blocks_movement": true
+    },
+    "hamster_cappuccino_bed": {
+      "kind": "decoration",
+      "scale": 1.0,
+      "anchor": { "x": 0.5, "y": 1.0 },
+      "depth": "y",
+      "depth_offset": 0.0,
+      "collision_offset": {
+        "x": -0.011,
+        "y": -0.008,
+        "width": 0.022,
+        "height": 0.008
+      },
+      "blocks_movement": true
+    },
+    "rabbit_white_bed": {
+      "kind": "decoration",
+      "scale": 1.0,
+      "anchor": { "x": 0.5, "y": 1.0 },
+      "depth": "y",
+      "depth_offset": 0.0,
+      "collision_offset": {
+        "x": -0.011,
+        "y": -0.008,
+        "width": 0.022,
+        "height": 0.008
+      },
+      "blocks_movement": true
+    },
+    "rabbit_gray_lop_bed": {
+      "kind": "decoration",
+      "scale": 1.0,
+      "anchor": { "x": 0.5, "y": 1.0 },
+      "depth": "y",
+      "depth_offset": 0.0,
+      "collision_offset": {
+        "x": -0.011,
+        "y": -0.008,
+        "width": 0.022,
+        "height": 0.008
+      },
+      "blocks_movement": true
+    },
+    "ferret_sable_bed": {
+      "kind": "decoration",
+      "scale": 1.0,
+      "anchor": { "x": 0.5, "y": 1.0 },
+      "depth": "y",
+      "depth_offset": 0.0,
+      "collision_offset": {
+        "x": -0.011,
+        "y": -0.008,
+        "width": 0.022,
+        "height": 0.008
+      },
+      "blocks_movement": true
+    },
+    "cat_orange_tabby_bed": {
+      "kind": "decoration",
+      "scale": 1.0,
+      "anchor": { "x": 0.5, "y": 1.0 },
+      "depth": "y",
+      "depth_offset": 0.0,
+      "collision_offset": {
+        "x": -0.011,
+        "y": -0.008,
+        "width": 0.022,
+        "height": 0.008
+      },
+      "blocks_movement": true
+    },
+    "cat_black_bed": {
+      "kind": "decoration",
+      "scale": 1.0,
+      "anchor": { "x": 0.5, "y": 1.0 },
+      "depth": "y",
+      "depth_offset": 0.0,
+      "collision_offset": {
+        "x": -0.011,
+        "y": -0.008,
+        "width": 0.022,
+        "height": 0.008
+      },
+      "blocks_movement": true
+    },
+    "cat_siamese_bed": {
+      "kind": "decoration",
+      "scale": 1.0,
+      "anchor": { "x": 0.5, "y": 1.0 },
+      "depth": "y",
+      "depth_offset": 0.0,
+      "collision_offset": {
+        "x": -0.011,
+        "y": -0.008,
+        "width": 0.022,
+        "height": 0.008
+      },
+      "blocks_movement": true
+    },
+    "cat_bengal_bed": {
+      "kind": "decoration",
+      "scale": 1.0,
+      "anchor": { "x": 0.5, "y": 1.0 },
+      "depth": "y",
+      "depth_offset": 0.0,
+      "collision_offset": {
+        "x": -0.011,
+        "y": -0.008,
+        "width": 0.022,
+        "height": 0.008
+      },
+      "blocks_movement": true
+    },
+    "cat_oriental_shorthair_bed": {
+      "kind": "decoration",
+      "scale": 1.0,
+      "anchor": { "x": 0.5, "y": 1.0 },
+      "depth": "y",
+      "depth_offset": 0.0,
+      "collision_offset": {
+        "x": -0.011,
+        "y": -0.008,
+        "width": 0.022,
+        "height": 0.008
+      },
+      "blocks_movement": true
+    }
+  }
+}

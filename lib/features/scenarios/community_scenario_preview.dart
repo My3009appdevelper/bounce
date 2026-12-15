@@ -19,12 +19,14 @@ class CommunityScenarioPreview extends StatefulWidget {
     required this.petCounts,
     this.myPetIds = const [],
     this.active = true,
+    this.initialScene,
   });
 
   final String artworkId;
   final Map<String, int> petCounts;
   final List<String> myPetIds;
   final bool active;
+  final ScenarioDefinition? initialScene;
 
   @override
   State<CommunityScenarioPreview> createState() =>
@@ -50,21 +52,26 @@ class _CommunityScenarioPreviewState extends State<CommunityScenarioPreview> {
   void initState() {
     super.initState();
     _variantSeed = _nextVariantSeed();
-    _scenario = _loadScenario(widget.artworkId);
+    _scenario = widget.initialScene == null
+        ? _loadScenario(widget.artworkId)
+        : Future.value(widget.initialScene!);
     _visiblePets = _selectVisiblePetRoster();
   }
 
   @override
   void didUpdateWidget(covariant CommunityScenarioPreview oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (oldWidget.artworkId != widget.artworkId) {
+    if (oldWidget.artworkId != widget.artworkId ||
+        oldWidget.initialScene?.id != widget.initialScene?.id) {
       _cameraSceneId = null;
       _cameraWorldSize = null;
       _cameraViewportSize = null;
       _cameraAppliedViewportSize = null;
       _cameraSettings = null;
       _cameraInitialized = false;
-      _scenario = _loadScenario(widget.artworkId);
+      _scenario = widget.initialScene == null
+          ? _loadScenario(widget.artworkId)
+          : Future.value(widget.initialScene!);
     }
     if (!oldWidget.active && widget.active) {
       _variantSeed = _nextVariantSeed(previous: _variantSeed);
@@ -74,8 +81,18 @@ class _CommunityScenarioPreviewState extends State<CommunityScenarioPreview> {
     }
   }
 
-  Future<ScenarioDefinition> _loadScenario(String artworkId) => _repository
-      .load(CommunityArtworkScenarioMap.scenarioIdForArtwork(artworkId));
+  Future<ScenarioDefinition> _loadScenario(String artworkId) async {
+    final scene = await _repository.load(
+      CommunityArtworkScenarioMap.scenarioIdForArtwork(artworkId),
+    );
+    if (mounted) {
+      await Future.wait([
+        ScenarioGroundBackdrop.prepareAsset(context, scene.groundAsset),
+        ScenarioSceneView.prepareGroundAsset(scene.groundAsset),
+      ]);
+    }
+    return scene;
+  }
 
   void _scheduleCameraReset(ScenarioDefinition scene, Size viewportSize) {
     final sameCamera =
@@ -142,6 +159,7 @@ class _CommunityScenarioPreviewState extends State<CommunityScenarioPreview> {
   @override
   Widget build(BuildContext context) => FutureBuilder<ScenarioDefinition>(
     future: _scenario,
+    initialData: widget.initialScene,
     builder: (context, snapshot) {
       final scene = snapshot.data;
       if (scene == null) {

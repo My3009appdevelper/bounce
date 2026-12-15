@@ -3,6 +3,8 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 
 import '../../../shared/widgets/wood_plaque.dart';
+import '../../../shared/widgets/wood_plaque_config.dart';
+import '../../../shared/widgets/wood_plaque_text.dart';
 import '../../market/presentation/customer_arrival.dart'
     show marketName, marketOrderSprite;
 import '../../../shared/widgets/factory_chrome.dart' show factoryPlaqueText;
@@ -488,8 +490,10 @@ class MarketBalanceSummary extends StatelessWidget {
         constraints: const BoxConstraints(maxWidth: 280, maxHeight: 56),
         child: WoodPlaque(
           size: WoodPlaqueSize.medium,
-          child: Text(
-            title,
+          variant: WoodPlaqueConfig.gameSettingsPanel,
+          child: WoodPlaqueText.content(
+            type: WoodPlaqueTextType.primaryTitle,
+            text: title,
             textAlign: TextAlign.center,
             style: Theme.of(context).textTheme.titleSmall?.copyWith(
               color: factoryPlaqueText,

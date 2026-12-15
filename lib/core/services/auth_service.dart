@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../config/supabase_config.dart';
 import 'supabase_service.dart';
 
 class AuthService {
@@ -10,6 +11,46 @@ class AuthService {
     debugPrint('[AUTH] Session requested');
 
     await (_pending ??= _signIn());
+  }
+
+  /// Links Google to the existing anonymous player so the Supabase user ID,
+  /// local save, and community participation remain attached to this account.
+  static Future<bool> linkGoogleIdentity() async {
+    await ensureSession();
+
+    final auth = SupabaseService.client.auth;
+    final user = auth.currentUser;
+    if (user == null) {
+      throw StateError('Authentication did not return a valid user');
+    }
+
+    final alreadyLinked =
+        user.identities?.any((identity) => identity.provider == 'google') ??
+        false;
+    if (alreadyLinked) return false;
+
+    if (!user.isAnonymous) {
+      throw StateError(
+        'Google can only be linked to the current guest account',
+      );
+    }
+
+    return auth.linkIdentity(
+      OAuthProvider.google,
+      redirectTo: SupabaseConfig.authRedirectUrl,
+    );
+  }
+
+  /// Signs into a Google account that already has a player profile.
+  /// Unlike [linkGoogleIdentity], this intentionally changes the active
+  /// Supabase user and must only be offered after explaining that accounts
+  /// are not merged.
+  static Future<bool> signInWithGoogle() async {
+    await SupabaseService.initialize();
+    return SupabaseService.client.auth.signInWithOAuth(
+      OAuthProvider.google,
+      redirectTo: SupabaseConfig.authRedirectUrl,
+    );
   }
 
   static Future<void> _signIn() async {

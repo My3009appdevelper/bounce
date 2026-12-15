@@ -16,6 +16,7 @@ class ScenarioSimulation {
     this.useVariants = true,
     this.variantSeed,
     this.worldSizeOverride,
+    this.walkableBounds,
   }) : totalPetCount = math.max(totalPetCount ?? pets.length, 0).toInt() {
     scene = useVariants
         ? ScenarioGenerator.resolve(
@@ -35,6 +36,7 @@ class ScenarioSimulation {
   bool useVariants;
   int? variantSeed;
   Size? worldSizeOverride;
+  Rect? walkableBounds;
   final List<PetRoamingActor> actors = [];
   List<Rect> _obstacles = const [];
   Size get worldSize => worldSizeOverride ?? scene.worldSize;
@@ -44,11 +46,13 @@ class ScenarioSimulation {
     required bool useVariants,
     int? variantSeed,
     Size? worldSizeOverride,
+    Rect? walkableBounds,
   }) {
     if (identical(definition, next) &&
         this.useVariants == useVariants &&
         this.variantSeed == variantSeed &&
-        this.worldSizeOverride == worldSizeOverride) {
+        this.worldSizeOverride == worldSizeOverride &&
+        this.walkableBounds == walkableBounds) {
       return;
     }
     final previousWorldSize = worldSize;
@@ -56,6 +60,7 @@ class ScenarioSimulation {
     this.useVariants = useVariants;
     this.variantSeed = variantSeed;
     this.worldSizeOverride = worldSizeOverride;
+    this.walkableBounds = walkableBounds;
     scene = useVariants
         ? ScenarioGenerator.resolve(
             next,
@@ -130,6 +135,7 @@ class ScenarioSimulation {
           obstacles: _obstacles,
           occupied: occupied,
           maxStartDelay: 5,
+          walkableBounds: walkableBounds,
         );
         occupied.add(landing);
       } else {
@@ -138,6 +144,7 @@ class ScenarioSimulation {
             worldSize,
             obstacles: _obstacles,
             occupied: occupied,
+            walkableBounds: walkableBounds,
           ),
         );
       }
@@ -153,7 +160,12 @@ class ScenarioSimulation {
     if (dt <= 0 || !dt.isFinite) return;
     final step = math.min(dt, .05);
     for (final actor in actors) {
-      actor.update(step, worldSize, obstacles: _obstacles);
+      actor.update(
+        step,
+        worldSize,
+        obstacles: _obstacles,
+        walkableBounds: walkableBounds,
+      );
     }
   }
 

@@ -48,17 +48,12 @@ class ScenarioGenerator {
     final resolvedWorldSize = worldSize ?? definition.worldSize;
     final random = StableRandom(seed ?? definition.seed);
     final placed = <ScenarioObject>[];
-    final configurationByAssetId = Map<String, ScenarioAssetConfiguration>.of(
-      definition.assetConfigurations,
-    );
+    final configurationByAssetId = definition.assetConfigurations;
     for (final object in definition.objects) {
-      configurationByAssetId.putIfAbsent(
-        object.assetId,
-        () => ScenarioAssetConfiguration.fromObject(object),
-      );
-    }
-    for (final object in definition.objects) {
-      if (object.variantAssetIds.isEmpty && object.positionJitter <= 0) {
+      final variants = definition.assetVariants[object.assetId];
+      final variantAssetIds = variants?.assetIds ?? object.variantAssetIds;
+      final positionJitter = variants?.positionJitter ?? object.positionJitter;
+      if (variantAssetIds.isEmpty && positionJitter <= 0) {
         placed.add(object);
         continue;
       }
@@ -67,18 +62,18 @@ class ScenarioGenerator {
       for (var attempt = 0; attempt < 8; attempt++) {
         final variantIds = <String>{
           object.assetId,
-          ...object.variantAssetIds,
+          ...variantAssetIds,
         }.toList(growable: false);
         final assetId = variantIds[random.nextInt(variantIds.length)];
         final configuration =
             configurationByAssetId[assetId] ??
             _defaultConfigurationFor(assetId, object);
         final positionJitterX =
-            object.positionJitter *
+            positionJitter *
             scenarioDefaultWorldSize.width /
             resolvedWorldSize.width;
         final positionJitterY =
-            object.positionJitter *
+            positionJitter *
             scenarioDefaultWorldSize.height /
             resolvedWorldSize.height;
         final x = (object.x + (random.nextDouble() * 2 - 1) * positionJitterX)
@@ -233,7 +228,9 @@ class ScenarioValidator {
           ),
         );
       }
-      for (final variant in object.variantAssetIds) {
+      for (final variant
+          in definition.assetVariants[object.assetId]?.assetIds ??
+              object.variantAssetIds) {
         if (scenarioAssetById(variant) == null) {
           issues.add(
             ScenarioValidationIssue(

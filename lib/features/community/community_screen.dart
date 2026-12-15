@@ -10,6 +10,11 @@ import 'community_repository.dart';
 import 'community_room_card.dart';
 import 'community_room_screen.dart';
 import 'models/community_room.dart';
+import '../scenarios/community_artwork_scenario_map.dart';
+import '../scenarios/scenario_ground_backdrop.dart';
+import '../scenarios/scenario_repository.dart';
+import '../scenarios/scenario_scene_view.dart';
+import '../scenarios/scenario_definition.dart';
 
 class CommunityScreen extends StatefulWidget {
   const CommunityScreen({
@@ -112,6 +117,22 @@ class _CommunityScreenState extends State<CommunityScreen>
         fallback: candidate,
       );
       if (!mounted) return;
+      ScenarioDefinition? initialScenario;
+      try {
+        final scene = await ScenarioRepository().load(
+          CommunityArtworkScenarioMap.scenarioIdForArtwork(artworkId),
+        );
+        if (!mounted) return;
+        await Future.wait([
+          ScenarioGroundBackdrop.prepareAsset(context, scene.groundAsset),
+          ScenarioSceneView.prepareGroundAsset(scene.groundAsset),
+        ]);
+        initialScenario = scene;
+      } catch (error, stackTrace) {
+        debugPrint('[COMMUNITY_UI][SCENE_PRELOAD] $error');
+        debugPrintStack(stackTrace: stackTrace);
+      }
+      if (!mounted) return;
 
       await Navigator.of(context).push(
         MaterialPageRoute<void>(
@@ -120,6 +141,7 @@ class _CommunityScreenState extends State<CommunityScreen>
             inventory: _inventory,
             repository: _controller.repository,
             initialRoom: assignment.room,
+            initialScenario: initialScenario,
             membershipReserved: assignment.reserved,
           ),
         ),

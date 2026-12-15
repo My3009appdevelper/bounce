@@ -5,6 +5,7 @@ import 'community_leaderboard_dialog.dart';
 import 'community_pets.dart';
 import 'community_square_action_button.dart';
 import '../scenarios/community_scenario_preview.dart';
+import '../scenarios/scenario_definition.dart';
 import 'community_service.dart';
 import '../../core/services/server_clock_service.dart';
 import 'community_repository.dart';
@@ -19,11 +20,13 @@ class CommunityRoomScreen extends StatefulWidget {
     required this.inventory,
     required this.repository,
     this.initialRoom,
+    this.initialScenario,
     this.membershipReserved = false,
   });
   final String roomId;
   final CommunityInventory inventory;
   final CommunityRoom? initialRoom;
+  final ScenarioDefinition? initialScenario;
   final bool membershipReserved;
   final CommunityRepository repository;
   @override
@@ -322,6 +325,7 @@ class _CommunityRoomScreenState extends State<CommunityRoomScreen>
                       pet.petId,
                   ],
                   active: room.status == 'active',
+                  initialScene: widget.initialScenario,
                 ),
               ),
             Positioned(

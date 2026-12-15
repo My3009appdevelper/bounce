@@ -1,5 +1,5 @@
 {
-  "schema_version": 1,
+  "schema_version": 2,
   "id": "oak_forest",
   "name": "Bosque de Robles",
   "world_size": {
@@ -19,184 +19,43 @@
     {
       "id": "oak_back_left",
       "asset_id": "oak_tree_1",
-      "kind": "decoration",
       "x": 0.26,
-      "y": 0.39,
-      "scale": 0.8,
-      "anchor": {
-        "x": 0.5,
-        "y": 1
-      },
-      "depth": "y",
-      "depth_offset": 0,
-      "collision": {
-        "x": 0.215,
-        "y": 0.352,
-        "width": 0.09,
-        "height": 0.03
-      },
-      "blocks_movement": true,
-      "variants": [
-        "oak_tree_2",
-        "oak_tree_3",
-        "oak_tree_4"
-      ],
-      "position_jitter": 0.01
+      "y": 0.39
     },
     {
       "id": "oak_back_right",
       "asset_id": "oak_tree_2",
-      "kind": "decoration",
       "x": 0.74,
-      "y": 0.4,
-      "scale": 0.8,
-      "anchor": {
-        "x": 0.5,
-        "y": 1
-      },
-      "depth": "y",
-      "depth_offset": 0,
-      "collision": {
-        "x": 0.695,
-        "y": 0.362,
-        "width": 0.09,
-        "height": 0.03
-      },
-      "blocks_movement": true,
-      "variants": [
-        "oak_tree_1",
-        "oak_tree_3",
-        "oak_tree_4"
-      ],
-      "position_jitter": 0.01
+      "y": 0.4
     },
     {
       "id": "oak_mid_left",
       "asset_id": "oak_tree_3",
-      "kind": "decoration",
       "x": 0.23,
-      "y": 0.58,
-      "scale": 0.8,
-      "anchor": {
-        "x": 0.5,
-        "y": 1
-      },
-      "depth": "y",
-      "depth_offset": 0,
-      "collision": {
-        "x": 0.185,
-        "y": 0.542,
-        "width": 0.09,
-        "height": 0.03
-      },
-      "blocks_movement": true,
-      "variants": [
-        "oak_tree_1",
-        "oak_tree_2",
-        "oak_tree_4"
-      ],
-      "position_jitter": 0.01
+      "y": 0.58
     },
     {
       "id": "oak_mid_right",
       "asset_id": "oak_tree_4",
-      "kind": "decoration",
       "x": 0.77,
-      "y": 0.59,
-      "scale": 0.8,
-      "anchor": {
-        "x": 0.5,
-        "y": 1
-      },
-      "depth": "y",
-      "depth_offset": 0,
-      "collision": {
-        "x": 0.725,
-        "y": 0.552,
-        "width": 0.09,
-        "height": 0.03
-      },
-      "blocks_movement": true,
-      "variants": [
-        "oak_tree_1",
-        "oak_tree_2",
-        "oak_tree_3"
-      ],
-      "position_jitter": 0.01
+      "y": 0.59
     },
     {
       "id": "oak_front_left",
       "asset_id": "oak_tree_1",
-      "kind": "decoration",
       "x": 0.28,
-      "y": 0.8,
-      "scale": 0.8,
-      "anchor": {
-        "x": 0.5,
-        "y": 1
-      },
-      "depth": "y",
-      "depth_offset": 0,
-      "collision": {
-        "x": 0.235,
-        "y": 0.762,
-        "width": 0.09,
-        "height": 0.03
-      },
-      "blocks_movement": true,
-      "variants": [
-        "oak_tree_2",
-        "oak_tree_3",
-        "oak_tree_4"
-      ],
-      "position_jitter": 0.01
+      "y": 0.8
     },
     {
       "id": "oak_front_right",
       "asset_id": "oak_tree_2",
-      "kind": "decoration",
       "x": 0.72,
-      "y": 0.81,
-      "scale": 0.8,
-      "anchor": {
-        "x": 0.5,
-        "y": 1
-      },
-      "depth": "y",
-      "depth_offset": 0,
-      "collision": {
-        "x": 0.675,
-        "y": 0.772,
-        "width": 0.09,
-        "height": 0.03
-      },
-      "blocks_movement": true,
-      "variants": [
-        "oak_tree_1",
-        "oak_tree_3",
-        "oak_tree_4"
-      ],
-      "position_jitter": 0.01
+      "y": 0.81
     }
   ],
-  "asset_configurations": {
+  "asset_variants": {
     "oak_tree_1": {
-      "kind": "decoration",
-      "scale": 0.8,
-      "anchor": {
-        "x": 0.5,
-        "y": 1
-      },
-      "depth": "y",
-      "depth_offset": 0,
-      "collision_offset": {
-        "x": -0.045,
-        "y": -0.038,
-        "width": 0.09,
-        "height": 0.03
-      },
-      "blocks_movement": true,
-      "variants": [
+      "assets": [
         "oak_tree_2",
         "oak_tree_3",
         "oak_tree_4"
@@ -204,22 +63,7 @@
       "position_jitter": 0.01
     },
     "oak_tree_2": {
-      "kind": "decoration",
-      "scale": 0.8,
-      "anchor": {
-        "x": 0.5,
-        "y": 1
-      },
-      "depth": "y",
-      "depth_offset": 0,
-      "collision_offset": {
-        "x": -0.045,
-        "y": -0.038,
-        "width": 0.09,
-        "height": 0.03
-      },
-      "blocks_movement": true,
-      "variants": [
+      "assets": [
         "oak_tree_1",
         "oak_tree_3",
         "oak_tree_4"
@@ -227,22 +71,7 @@
       "position_jitter": 0.01
     },
     "oak_tree_3": {
-      "kind": "decoration",
-      "scale": 0.8,
-      "anchor": {
-        "x": 0.5,
-        "y": 1
-      },
-      "depth": "y",
-      "depth_offset": 0,
-      "collision_offset": {
-        "x": -0.045,
-        "y": -0.038,
-        "width": 0.09,
-        "height": 0.03
-      },
-      "blocks_movement": true,
-      "variants": [
+      "assets": [
         "oak_tree_1",
         "oak_tree_2",
         "oak_tree_4"
@@ -250,22 +79,7 @@
       "position_jitter": 0.01
     },
     "oak_tree_4": {
-      "kind": "decoration",
-      "scale": 0.8,
-      "anchor": {
-        "x": 0.5,
-        "y": 1
-      },
-      "depth": "y",
-      "depth_offset": 0,
-      "collision_offset": {
-        "x": -0.045,
-        "y": -0.038,
-        "width": 0.09,
-        "height": 0.03
-      },
-      "blocks_movement": true,
-      "variants": [
+      "assets": [
         "oak_tree_1",
         "oak_tree_2",
         "oak_tree_3"

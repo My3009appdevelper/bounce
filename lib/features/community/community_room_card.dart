@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 
 import '../../shared/widgets/wood_plaque.dart';
+import '../../shared/widgets/wood_plaque_config.dart';
+import '../../shared/widgets/wood_plaque_text.dart';
 import '../../shared/widgets/progress/factory_progress_bar.dart';
 import '../../shared/artwork/fruit_palette.dart';
 import '../../shared/widgets/cards/community_artwork_card.dart';
@@ -20,6 +22,7 @@ class CommunityRoomCard extends StatelessWidget {
     super.key,
     required this.room,
     required this.progress,
+    this.constructionPlaqueVariant = WoodPlaqueConfig.communityRoomConstruction,
     this.onPlayersTap,
     this.onPetsTap,
     this.onTap,
@@ -27,6 +30,7 @@ class CommunityRoomCard extends StatelessWidget {
 
   final CommunityRoom room;
   final double progress;
+  final WoodPlaqueVariant constructionPlaqueVariant;
   final VoidCallback? onPlayersTap;
   final VoidCallback? onPetsTap;
   final VoidCallback? onTap;
@@ -38,7 +42,7 @@ class CommunityRoomCard extends StatelessWidget {
       children: [
         WoodPlaque(
           size: WoodPlaqueSize.medium,
-          square: true,
+          variant: constructionPlaqueVariant,
           contentInsets: const EdgeInsets.all(4),
           fitChild: false,
           child: CommunityArtworkConstruction(
@@ -64,14 +68,16 @@ class CommunityRoomCard extends StatelessWidget {
     return WoodPlaque(
       size: WoodPlaqueSize.medium,
       contentInsets: EdgeInsets.zero,
+      variant: WoodPlaqueConfig.communityRoomInformation,
       fitChild: false,
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 8),
         child: Center(
           child: FittedBox(
             fit: BoxFit.scaleDown,
-            child: Text(
-              room.artwork.name,
+            child: WoodPlaqueText.content(
+              type: WoodPlaqueTextType.primaryTitle,
+              text: room.artwork.name,
               maxLines: 1,
               textAlign: TextAlign.center,
               style: theme.textTheme.titleSmall?.copyWith(
@@ -93,7 +99,7 @@ class CommunityRoomCard extends StatelessWidget {
           onTap: onTap,
           child: WoodPlaque(
             size: WoodPlaqueSize.medium,
-            square: true,
+            variant: WoodPlaqueConfig.communityRoomIndicator,
             contentInsets: EdgeInsets.zero,
             fitChild: false,
             child: Center(child: indicator),
@@ -190,12 +196,15 @@ class CommunityCatalogRoomCard extends StatelessWidget {
     super.key,
     required this.room,
     required this.progress,
+    this.constructionPlaqueVariant =
+        WoodPlaqueConfig.communityCatalogConstruction,
     this.showProgress = true,
     this.onTap,
   });
 
   final CommunityRoom room;
   final double progress;
+  final WoodPlaqueVariant constructionPlaqueVariant;
   final bool showProgress;
   final VoidCallback? onTap;
 
@@ -203,7 +212,7 @@ class CommunityCatalogRoomCard extends StatelessWidget {
     final petCount = room.petCount ?? 0;
     return WoodPlaque(
       size: WoodPlaqueSize.mega,
-      square: true,
+      variant: constructionPlaqueVariant,
       contentInsets: EdgeInsets.zero,
       fitChild: false,
       child: LayoutBuilder(
@@ -289,21 +298,18 @@ class _CommunityMetricBadge extends StatelessWidget {
         Positioned(
           top: -3,
           right: -5,
-          child: Center(
-            child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
-              decoration: BoxDecoration(
-                color: FactoryPalette.woodShadow.withValues(alpha: .85),
-                borderRadius: BorderRadius.circular(4),
-              ),
-              child: Text(
-                value,
-                style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                  color: FactoryPalette.plaqueText,
-                  fontSize: 11,
-                  fontWeight: FontWeight.w800,
-                ),
-              ),
+          child: WoodPlaqueText(
+            type: WoodPlaqueTextType.smallChip,
+            text: value,
+            size: WoodPlaqueSize.small,
+            dimensions: Size(size * .76, size * .30),
+            contentInsets: EdgeInsets.symmetric(
+              horizontal: size * .06,
+              vertical: size * .015,
+            ),
+            style: Theme.of(context).textTheme.labelSmall?.copyWith(
+              color: FactoryPalette.plaqueText,
+              fontWeight: FontWeight.w800,
             ),
           ),
         ),

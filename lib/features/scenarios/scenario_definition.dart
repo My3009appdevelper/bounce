@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 
-const scenarioSchemaVersion = 1;
+const scenarioSchemaVersion = 2;
 const scenarioDefaultWorldSize = Size(720, 1280);
 const scenarioHomeWorldSize = Size(360, 640);
 const homeLayoutWorldSize = Size(2560, 2560);
@@ -167,21 +167,8 @@ class ScenarioObject {
   Map<String, dynamic> toJson() => {
     'id': id,
     'asset_id': assetId,
-    'kind': kind.name,
     'x': x,
     'y': y,
-    'scale': scale,
-    'anchor': {'x': anchorX, 'y': anchorY},
-    'depth': switch (depthMode) {
-      ScenarioDepthMode.ySorted => 'y',
-      ScenarioDepthMode.behind => 'behind',
-      ScenarioDepthMode.inFront => 'front',
-    },
-    'depth_offset': depthOffset,
-    if (collision != null) 'collision': collision!.toJson(),
-    'blocks_movement': blocksMovement,
-    if (variantAssetIds.isNotEmpty) 'variants': variantAssetIds,
-    'position_jitter': positionJitter,
   };
 }
 
@@ -199,8 +186,6 @@ class ScenarioAssetConfiguration {
     this.depthOffset = 0,
     this.collisionOffset,
     this.blocksMovement = true,
-    this.variantAssetIds = const [],
-    this.positionJitter = 0,
   });
 
   final ScenarioObjectKind kind;
@@ -211,8 +196,6 @@ class ScenarioAssetConfiguration {
   final double depthOffset;
   final ScenarioRect? collisionOffset;
   final bool blocksMovement;
-  final List<String> variantAssetIds;
-  final double positionJitter;
 
   factory ScenarioAssetConfiguration.fromObject(ScenarioObject object) =>
       ScenarioAssetConfiguration(
@@ -231,8 +214,6 @@ class ScenarioAssetConfiguration {
                 object.collision!.height,
               ),
         blocksMovement: object.blocksMovement,
-        variantAssetIds: object.variantAssetIds,
-        positionJitter: object.positionJitter,
       );
 
   ScenarioRect? collisionAt(double x, double y) {
@@ -269,11 +250,6 @@ class ScenarioAssetConfiguration {
           ? null
           : ScenarioRect.fromJson(json['collision_offset']),
       blocksMovement: json['blocks_movement'] != false,
-      variantAssetIds: [
-        for (final id in (json['variants'] as List? ?? const []))
-          if (id is String) id,
-      ],
-      positionJitter: _double(json['position_jitter']),
     );
   }
 
@@ -289,7 +265,35 @@ class ScenarioAssetConfiguration {
     'depth_offset': depthOffset,
     if (collisionOffset != null) 'collision_offset': collisionOffset!.toJson(),
     'blocks_movement': blocksMovement,
-    if (variantAssetIds.isNotEmpty) 'variants': variantAssetIds,
+  };
+}
+
+/// Per-scene visual alternatives and placement variation for one asset.
+class ScenarioVariantConfiguration {
+  const ScenarioVariantConfiguration({
+    this.assetIds = const [],
+    this.positionJitter = 0,
+  });
+
+  final List<String> assetIds;
+  final double positionJitter;
+
+  factory ScenarioVariantConfiguration.fromJson(Object? value) {
+    if (value is! Map) {
+      throw const FormatException('Expected a scene variant configuration');
+    }
+    final json = Map<String, dynamic>.from(value);
+    return ScenarioVariantConfiguration(
+      assetIds: [
+        for (final id in (json['assets'] as List? ?? const []))
+          if (id is String) id,
+      ],
+      positionJitter: _double(json['position_jitter']),
+    );
+  }
+
+  Map<String, dynamic> toJson() => {
+    if (assetIds.isNotEmpty) 'assets': assetIds,
     'position_jitter': positionJitter,
   };
 }
@@ -369,6 +373,7 @@ class ScenarioDefinition {
     this.worldSize = scenarioDefaultWorldSize,
     this.camera = const ScenarioCameraSettings(),
     this.assetConfigurations = const {},
+    this.assetVariants = const {},
     this.schemaVersion = scenarioSchemaVersion,
     this.variantsEnabled = false,
   });
@@ -382,7 +387,13 @@ class ScenarioDefinition {
   final List<ScenarioObject> objects;
   final Size worldSize;
   final ScenarioCameraSettings camera;
+
+  /// Global configuration attached at runtime; deliberately omitted from
+  /// scenario JSON because object physics is shared by every scene.
   final Map<String, ScenarioAssetConfiguration> assetConfigurations;
+
+  /// Visual variants stay with the scene because they can differ by scene.
+  final Map<String, ScenarioVariantConfiguration> assetVariants;
   final bool variantsEnabled;
 
   ScenarioDefinition copyWith({
@@ -395,6 +406,7 @@ class ScenarioDefinition {
     Size? worldSize,
     ScenarioCameraSettings? camera,
     Map<String, ScenarioAssetConfiguration>? assetConfigurations,
+    Map<String, ScenarioVariantConfiguration>? assetVariants,
     bool? variantsEnabled,
   }) => ScenarioDefinition(
     schemaVersion: scenarioSchemaVersion,
@@ -407,36 +419,75 @@ class ScenarioDefinition {
     worldSize: worldSize ?? this.worldSize,
     camera: camera ?? this.camera,
     assetConfigurations: assetConfigurations ?? this.assetConfigurations,
+    assetVariants: assetVariants ?? this.assetVariants,
     variantsEnabled: variantsEnabled ?? this.variantsEnabled,
   );
 
   factory ScenarioDefinition.fromJson(Map<String, dynamic> json) {
     final version = (json['schema_version'] as num?)?.toInt() ?? 0;
-    if (version != scenarioSchemaVersion) {
+    if (version != 1 && version != scenarioSchemaVersion) {
       throw FormatException('Unsupported scenario schema version: $version');
     }
-    final objects = [
+    final rawObjects = [
       for (final value in (json['objects'] as List? ?? const []))
         ScenarioObject.fromJson(value),
     ];
-    final assetConfigurations = <String, ScenarioAssetConfiguration>{};
+    final legacyAssetConfigurations = <String, ScenarioAssetConfiguration>{};
+    final assetVariants = <String, ScenarioVariantConfiguration>{};
+    final savedVariants = json['asset_variants'];
+    if (savedVariants is Map) {
+      for (final entry in savedVariants.entries) {
+        if (entry.key is String) {
+          assetVariants[entry.key as String] =
+              ScenarioVariantConfiguration.fromJson(entry.value);
+        }
+      }
+    }
+    // Read the former scene-level configuration shape for existing files,
+    // keeping only the settings that remain scene-specific.
     final savedConfigurations = json['asset_configurations'];
     if (savedConfigurations is Map) {
       for (final entry in savedConfigurations.entries) {
         if (entry.key is String) {
-          assetConfigurations[entry.key as String] =
+          legacyAssetConfigurations[entry.key as String] =
               ScenarioAssetConfiguration.fromJson(entry.value);
         }
       }
     }
-    for (final object in objects) {
-      assetConfigurations.putIfAbsent(
+    if (savedVariants is! Map && savedConfigurations is Map) {
+      for (final entry in savedConfigurations.entries) {
+        if (entry.key is! String || entry.value is! Map) continue;
+        final configuration = Map<String, dynamic>.from(entry.value as Map);
+        assetVariants[entry.key as String] = ScenarioVariantConfiguration(
+          assetIds: [
+            for (final id in (configuration['variants'] as List? ?? const []))
+              if (id is String) id,
+          ],
+          positionJitter: _double(configuration['position_jitter']),
+        );
+      }
+    }
+    for (final object in rawObjects) {
+      if (object.variantAssetIds.isEmpty && object.positionJitter <= 0) {
+        continue;
+      }
+      assetVariants.putIfAbsent(
         object.assetId,
-        () => ScenarioAssetConfiguration.fromObject(object),
+        () => ScenarioVariantConfiguration(
+          assetIds: object.variantAssetIds,
+          positionJitter: object.positionJitter,
+        ),
       );
     }
+    final objects = [
+      for (final object in rawObjects)
+        object.copyWith(
+          variantAssetIds: assetVariants[object.assetId]?.assetIds ?? const [],
+          positionJitter: assetVariants[object.assetId]?.positionJitter ?? 0,
+        ),
+    ];
     return ScenarioDefinition(
-      schemaVersion: version,
+      schemaVersion: scenarioSchemaVersion,
       id: _string(json['id']),
       name: _string(json['name']),
       backgroundColor: _string(json['background_color'], fallback: '#87A85C'),
@@ -446,7 +497,8 @@ class ScenarioDefinition {
       objects: objects,
       worldSize: _parseWorldSize(json['world_size']),
       camera: ScenarioCameraSettings.fromJson(json['camera']),
-      assetConfigurations: assetConfigurations,
+      assetConfigurations: legacyAssetConfigurations,
+      assetVariants: assetVariants,
     );
   }
 
@@ -461,9 +513,9 @@ class ScenarioDefinition {
     'camera': camera.toJson(),
     'variants_enabled': variantsEnabled,
     'objects': [for (final object in objects) object.toJson()],
-    if (assetConfigurations.isNotEmpty)
-      'asset_configurations': {
-        for (final entry in assetConfigurations.entries)
+    if (assetVariants.isNotEmpty)
+      'asset_variants': {
+        for (final entry in assetVariants.entries)
           entry.key: entry.value.toJson(),
       },
   };

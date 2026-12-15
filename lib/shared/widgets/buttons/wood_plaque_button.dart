@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../wood_plaque_config.dart';
 import '../wood_plaque.dart';
 
 class WoodPlaqueButton extends StatelessWidget {
@@ -8,7 +9,9 @@ class WoodPlaqueButton extends StatelessWidget {
     required this.child,
     required this.onPressed,
     this.size = WoodPlaqueSize.medium,
-    this.square = false,
+    this.variant = WoodPlaqueConfig.dialogButton,
+    this.dimensions,
+    this.contentInsets,
     this.fitChild = true,
     this.tooltip,
     this.disabledOpacity = .5,
@@ -17,7 +20,9 @@ class WoodPlaqueButton extends StatelessWidget {
   final Widget child;
   final VoidCallback? onPressed;
   final WoodPlaqueSize size;
-  final bool square;
+  final WoodPlaqueVariant? variant;
+  final Size? dimensions;
+  final EdgeInsets? contentInsets;
   final bool fitChild;
   final String? tooltip;
   final double disabledOpacity;
@@ -33,7 +38,9 @@ class WoodPlaqueButton extends StatelessWidget {
           onTap: onPressed,
           child: WoodPlaque(
             size: size,
-            square: square,
+            variant: variant,
+            dimensions: dimensions,
+            contentInsets: contentInsets,
             fitChild: fitChild,
             child: child,
           ),

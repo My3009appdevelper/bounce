@@ -86,6 +86,37 @@ void main() {
   );
 
   test(
+    'Home land expansions charge escalating prices and persist locally',
+    () async {
+      final progress = Progress()..initializeHomeLandProgress(0);
+      expect(progress.nextHomeLandExpansionPrice, BigInt.from(10000000));
+      expect(formatCoinsForPrice(progress.nextHomeLandExpansionPrice), '1m');
+
+      progress.coins = BigInt.from(10000000);
+      expect(progress.buyHomeLandExpansion(maxLevel: 6), isTrue);
+      expect(progress.coins, BigInt.zero);
+      expect(progress.homeLandExpansionLevel, 1);
+      expect(progress.homeLandExpansionPurchaseCount, 1);
+      expect(progress.nextHomeLandExpansionPrice, BigInt.from(15000000));
+      expect(formatCoinsForPrice(progress.nextHomeLandExpansionPrice), '1.5m');
+      expect(formatCoinsForPrice(BigInt.from(22500000)), '2.25m');
+      expect(formatCoinsForPrice(BigInt.from(33750000)), '3.375m');
+
+      final directory = await Directory.systemTemp.createTemp('bounce-land-');
+      try {
+        final store = SaveStore(directory);
+        await store.save(progress);
+        final restored = await store.load();
+        expect(restored.homeLandExpansionLevel, 1);
+        expect(restored.homeLandExpansionPurchaseCount, 1);
+        expect(restored.nextHomeLandExpansionPrice, BigInt.from(15000000));
+      } finally {
+        await directory.delete(recursive: true);
+      }
+    },
+  );
+
+  test(
     'legacy integer saves remain readable and balances preserve large bases',
     () {
       final legacy = Progress().toJson();
@@ -118,6 +149,22 @@ void main() {
     final balance = GameBalance.fromJson({'reward': '1e1000'});
 
     expect(() => balance[BalanceField.reward], throwsRangeError);
+  });
+
+  test('old Home land progress preserves its area and purchase price step', () {
+    final oldSave = Progress().toJson()..['homeLandExpansionLevel'] = 1;
+    final progress = Progress.fromJson(oldSave, version: 28);
+
+    expect(progress.needsHomeLandProgressMigration, isTrue);
+    expect(progress.homeLandExpansionPurchaseCount, 1);
+
+    progress.migrateHomeLandProgress(
+      level: 3,
+      purchasedExpansionCount: progress.homeLandExpansionPurchaseCount,
+    );
+    expect(progress.homeLandExpansionLevel, 3);
+    expect(progress.needsHomeLandProgressMigration, isFalse);
+    expect(progress.nextHomeLandExpansionPrice, BigInt.from(15000000));
   });
 
   test(

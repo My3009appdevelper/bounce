@@ -8,6 +8,7 @@ import '../../shared/widgets/dialogs/bounce_dialog.dart';
 import '../../shared/widgets/emblems/pet_emblem.dart';
 import '../../shared/widgets/progress/factory_progress_bar.dart';
 import '../../shared/widgets/wood_plaque.dart';
+import '../../shared/widgets/wood_plaque_config.dart';
 import '../../shared/artwork/fruit_palette.dart';
 import '../pets/catalog/pet_catalog.dart';
 import '../factory/domain/progress.dart';
@@ -37,7 +38,7 @@ class CommunityWorkingPets extends StatelessWidget {
                 dimension: 58,
                 child: WoodPlaque(
                   size: WoodPlaqueSize.medium,
-                  square: true,
+                  variant: WoodPlaqueConfig.communityPetTile,
                   child: Column(
                     mainAxisSize: MainAxisSize.min,
                     children: [
@@ -231,14 +232,11 @@ class _PetAssignmentDialogState extends State<_PetAssignmentDialog> {
                         Expanded(
                           child: Center(
                             child: SizedBox(
-                              width: 190,
-                              child: WoodPlaque(
-                                size: WoodPlaqueSize.medium,
+                              width: 192,
+                              child: BounceDialogTitle(
                                 child: Text(
                                   _text('Manage pets', 'Gestionar mascotas'),
-                                  style: _label.copyWith(
-                                    fontWeight: FontWeight.w800,
-                                  ),
+                                  textAlign: TextAlign.center,
                                 ),
                               ),
                             ),
@@ -349,6 +347,8 @@ class _PetAssignmentDialogState extends State<_PetAssignmentDialog> {
                                     )
                                   : null,
                               size: WoodPlaqueSize.medium,
+                              variant:
+                                  WoodPlaqueConfig.communityPetAssignmentButton,
                               child: Text(
                                 selectionRate > 0
                                     ? _text(
@@ -367,19 +367,9 @@ class _PetAssignmentDialogState extends State<_PetAssignmentDialog> {
                   ],
                 ),
               ),
-              Positioned(
-                top: 0,
-                right: 0,
-                child: WoodPlaqueButton(
-                  onPressed: _busy ? null : () => Navigator.pop(context),
-                  size: WoodPlaqueSize.small,
-                  square: true,
-                  tooltip: _text('Close', 'Cerrar'),
-                  child: const Icon(
-                    Icons.close_rounded,
-                    color: FactoryPalette.plaqueText,
-                  ),
-                ),
+              BounceDialogCloseButton(
+                onPressed: _busy ? null : () => Navigator.pop(context),
+                tooltip: _text('Close', 'Cerrar'),
               ),
             ],
           ),
@@ -573,7 +563,7 @@ class _PetAssignmentDialogState extends State<_PetAssignmentDialog> {
                   ? WoodPlaqueButton(
                       onPressed: onAction,
                       size: WoodPlaqueSize.small,
-                      square: true,
+                      variant: WoodPlaqueConfig.communityPetAction,
                       tooltip: actionTooltip,
                       child: const Icon(
                         Icons.undo_rounded,
@@ -596,7 +586,7 @@ class _PetAssignmentDialogState extends State<_PetAssignmentDialog> {
         ? null
         : () => _run(() => widget.inventory.recallPet(assignment.id)),
     size: WoodPlaqueSize.small,
-    square: true,
+    variant: WoodPlaqueConfig.communityPetAction,
     fitChild: false,
     tooltip: actionTooltip,
     child: _PetReturnProgress(

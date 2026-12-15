@@ -148,7 +148,7 @@ class CommunityService {
 
     final response = await SupabaseService.client
         .from('community_artworks')
-        .select('id,name,description,image_path,width,height,required_pixels')
+        .select('id,required_pixels')
         .eq('active', true)
         .order('created_at')
         .timeout(const Duration(seconds: 20));

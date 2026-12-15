@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math' as math;
 import 'dart:ui' as ui;
 
@@ -15,15 +16,23 @@ class ScenarioGroundBackdrop extends StatefulWidget {
   final Color backgroundColor;
   final TransformationController camera;
 
+  /// Loads a ground texture before its scene is placed on screen.
+  static Future<void> prepareAsset(BuildContext context, String path) async {
+    try {
+      await _ScenarioGroundImageCache.load(context, path);
+    } catch (error) {
+      debugPrint('[SCENARIO_GROUND][ERROR] $path: $error');
+    }
+  }
+
   @override
   State<ScenarioGroundBackdrop> createState() => _ScenarioGroundBackdropState();
 }
 
 class _ScenarioGroundBackdropState extends State<ScenarioGroundBackdrop> {
   String? _resolvedPath;
-  ImageStream? _stream;
-  ImageStreamListener? _listener;
   ui.Image? _image;
+  int _loadGeneration = 0;
 
   @override
   void didChangeDependencies() {
@@ -39,33 +48,18 @@ class _ScenarioGroundBackdropState extends State<ScenarioGroundBackdrop> {
 
   void _resolveImage() {
     if (_resolvedPath == widget.assetPath) return;
-    _removeImageListener();
     _resolvedPath = widget.assetPath;
-    _image = null;
+    final generation = ++_loadGeneration;
+    final cachedImage = _ScenarioGroundImageCache.cachedImage(widget.assetPath);
+    if (cachedImage != null) {
+      _image = cachedImage;
+      return;
+    }
 
-    final stream = AssetImage(
-      widget.assetPath,
-    ).resolve(createLocalImageConfiguration(context));
-    final listener = ImageStreamListener(
-      (info, _) {
-        if (!mounted) return;
-        setState(() => _image = info.image);
-      },
-      onError: (error, stackTrace) {
-        debugPrint('[SCENARIO_GROUND][ERROR] ${widget.assetPath}: $error');
-      },
-    );
-    _stream = stream;
-    _listener = listener;
-    stream.addListener(listener);
-  }
-
-  void _removeImageListener() {
-    final stream = _stream;
-    final listener = _listener;
-    if (stream != null && listener != null) stream.removeListener(listener);
-    _stream = null;
-    _listener = null;
+    _ScenarioGroundImageCache.load(context, widget.assetPath).then((image) {
+      if (!mounted || generation != _loadGeneration || image == null) return;
+      setState(() => _image = image);
+    });
   }
 
   @override
@@ -81,8 +75,47 @@ class _ScenarioGroundBackdropState extends State<ScenarioGroundBackdrop> {
 
   @override
   void dispose() {
-    _removeImageListener();
+    _loadGeneration++;
     super.dispose();
+  }
+}
+
+abstract final class _ScenarioGroundImageCache {
+  static final Map<String, ui.Image> _images = {};
+  static final Map<String, Future<ui.Image?>> _pending = {};
+
+  static ui.Image? cachedImage(String path) => _images[path];
+
+  static Future<ui.Image?> load(BuildContext context, String path) {
+    final cached = _images[path];
+    if (cached != null) return Future.value(cached);
+    final pending = _pending[path];
+    if (pending != null) return pending;
+
+    final completer = Completer<ui.Image?>();
+    final stream = AssetImage(
+      path,
+    ).resolve(createLocalImageConfiguration(context));
+    late final ImageStreamListener listener;
+    listener = ImageStreamListener(
+      (info, _) {
+        _images[path] = info.image;
+        stream.removeListener(listener);
+        if (!completer.isCompleted) completer.complete(info.image);
+      },
+      onError: (error, stackTrace) {
+        debugPrint('[SCENARIO_GROUND][ERROR] $path: $error');
+        stream.removeListener(listener);
+        if (!completer.isCompleted) completer.complete(null);
+      },
+    );
+    final future = completer.future;
+    _pending[path] = future;
+    future.whenComplete(() {
+      if (identical(_pending[path], future)) _pending.remove(path);
+    });
+    stream.addListener(listener);
+    return future;
   }
 }
 

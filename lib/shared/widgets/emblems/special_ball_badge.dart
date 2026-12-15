@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 
 import '../../artwork/fruit_palette.dart';
 import '../../../features/factory/domain/progress.dart';
+import '../wood_plaque.dart';
+import '../wood_plaque_text.dart';
 
 class SpecialBallBadge extends StatelessWidget {
   const SpecialBallBadge({
@@ -52,22 +54,19 @@ class SpecialBallBadge extends StatelessWidget {
               left: 0,
               right: 0,
               child: Center(
-                child: Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 5,
-                    vertical: 1,
+                child: WoodPlaqueText(
+                  type: WoodPlaqueTextType.smallChip,
+                  text: count == null ? '—' : formatCompactQuantity(count!),
+                  size: WoodPlaqueSize.small,
+                  dimensions: Size(size * .84, size * .38),
+                  contentInsets: EdgeInsets.symmetric(
+                    horizontal: size * .07,
+                    vertical: size * .02,
                   ),
-                  decoration: BoxDecoration(
-                    color: FactoryPalette.woodShadow.withValues(alpha: .85),
-                    borderRadius: BorderRadius.circular(4),
-                  ),
-                  child: Text(
-                    count == null ? '—' : formatCompactQuantity(count!),
-                    style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                      color: FactoryPalette.plaqueText,
-                      fontSize: 11,
-                      fontWeight: FontWeight.w800,
-                    ),
+                  style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                    color: FactoryPalette.plaqueText,
+                    fontSize: (size * .22).clamp(9.0, 11.0).toDouble(),
+                    fontWeight: FontWeight.w800,
                   ),
                 ),
               ),

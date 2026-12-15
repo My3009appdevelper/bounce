@@ -5,7 +5,9 @@ import 'package:flutter/material.dart';
 import '../../artwork/completion_backdrop.dart';
 import '../../artwork/fruit_palette.dart';
 import '../../artwork/pixel_art.dart';
+import 'bounce_dialog.dart';
 import '../emblems/fruit_emblem.dart';
+import '../wood_plaque_text.dart';
 
 /// Shared presentation for fruit, pet, and community completion celebrations.
 abstract final class CompletionCelebration {
@@ -13,7 +15,6 @@ abstract final class CompletionCelebration {
     BuildContext context, {
     required String name,
     required Widget image,
-    FruitColors? plaqueColors,
     List<Pigment?>? backgroundPigments,
   }) {
     final reduceMotion = MediaQuery.disableAnimationsOf(context);
@@ -25,7 +26,6 @@ abstract final class CompletionCelebration {
       builder: (_) => _CompletionCelebration(
         name: name,
         image: image,
-        plaqueColors: plaqueColors ?? FruitColors(FactoryPalette.purchaseGlow),
         backgroundPigments: backgroundPigments,
         reduceMotion: reduceMotion,
       ),
@@ -37,14 +37,12 @@ class _CompletionCelebration extends StatelessWidget {
   const _CompletionCelebration({
     required this.name,
     required this.image,
-    required this.plaqueColors,
     required this.backgroundPigments,
     required this.reduceMotion,
   });
 
   final String name;
   final Widget image;
-  final FruitColors plaqueColors;
   final List<Pigment?>? backgroundPigments;
   final bool reduceMotion;
 
@@ -55,13 +53,20 @@ class _CompletionCelebration extends StatelessWidget {
       280.0,
       math.min(screen.width * .68, screen.height * .55),
     );
-    final emblem = SizedBox.square(
-      dimension: emblemSize,
-      child: FruitEmblem(
-        fruit: Semantics(image: true, label: name, child: image),
-        plaque: CelebrationNamePlaque(name, colors: plaqueColors),
-        showChip: false,
-      ),
+    final emblem = Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        BounceDialogTitle(child: Text(name, textAlign: TextAlign.center)),
+        const SizedBox(height: 8),
+        SizedBox.square(
+          dimension: emblemSize,
+          child: FruitEmblem(
+            fruit: Semantics(image: true, label: name, child: image),
+            showBottomWood: false,
+            showChip: false,
+          ),
+        ),
+      ],
     );
 
     return Material(
@@ -100,7 +105,7 @@ class _CompletionCelebration extends StatelessWidget {
   }
 }
 
-/// Name treatment used at the bottom of the shared completion emblem.
+/// Name treatment used inside the fruit details emblem.
 class CelebrationNamePlaque extends StatelessWidget {
   const CelebrationNamePlaque(
     this.text, {
@@ -117,24 +122,19 @@ class CelebrationNamePlaque extends StatelessWidget {
   Widget build(BuildContext context) => Center(
     child: FittedBox(
       fit: BoxFit.scaleDown,
-      child: DecoratedBox(
-        decoration: colors.badge,
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
-          child: Text(
-            text,
-            textAlign: TextAlign.center,
-            maxLines: 1,
-            softWrap: false,
-            style: Theme.of(context).textTheme.titleMedium?.copyWith(
-              color: colors.foreground,
-              fontSize: fontSize,
-              fontWeight: FontWeight.w800,
-              fontFeatures: const [FontFeature.tabularFigures()],
-              height: 1,
-            ),
-          ),
+      child: WoodPlaqueText.content(
+        type: WoodPlaqueTextType.smallChip,
+        text: text,
+        style: Theme.of(context).textTheme.labelSmall?.copyWith(
+          color: colors.foreground,
+          fontSize: fontSize,
+          fontWeight: FontWeight.w800,
+          fontFeatures: const [FontFeature.tabularFigures()],
+          height: 1,
         ),
+        maxLines: 1,
+        overflow: TextOverflow.clip,
+        textAlign: TextAlign.center,
       ),
     ),
   );

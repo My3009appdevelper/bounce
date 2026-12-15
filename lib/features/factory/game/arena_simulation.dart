@@ -29,7 +29,7 @@ class MovingBall {
 
   ArenaPoint position = const ArenaPoint(0, 0);
   ArenaPoint velocity;
-  final ColoredBall? colored;
+  final ColoredBall colored;
   int weight;
   double get radius => ArenaSimulation.radius * (weight > 1 ? 2 : 1);
 }
@@ -52,14 +52,14 @@ class StandArena {
   int _launches = 0;
 
   void syncFleet(double speed) {
-    final previous = <Pigment?, Queue<MovingBall>>{};
+    final previous = <Pigment, Queue<MovingBall>>{};
     for (final ball in balls) {
-      previous.putIfAbsent(ball.colored?.pigment, Queue.new).add(ball);
+      previous.putIfAbsent(ball.colored.pigment, Queue.new).add(ball);
     }
     balls.clear();
 
     for (final entry in stand.physicalFleet) {
-      final candidates = previous[entry.ball?.pigment];
+      final candidates = previous[entry.ball.pigment];
       final ball = candidates != null && candidates.isNotEmpty
           ? candidates.removeFirst()
           : _launch(entry.ball, entry.weight);
@@ -70,7 +70,7 @@ class StandArena {
     }
   }
 
-  MovingBall _launch(ColoredBall? colored, int weight) {
+  MovingBall _launch(ColoredBall colored, int weight) {
     final angle = _launchAngle + _launches++ * 2.39996;
     return MovingBall(
       ArenaPoint(math.cos(angle), math.sin(angle)),
@@ -113,10 +113,7 @@ class ArenaSimulation {
       final height = corners[2].y - corners[1].y - 2 * ball.radius;
       final bounces =
           ball.velocity.x.abs() / width + ball.velocity.y.abs() / height;
-      pixelsPerSecond +=
-          bounces *
-          ball.weight *
-          (ball.colored == null ? 1 : stand.pigmentMultiplier);
+      pixelsPerSecond += bounces * ball.weight * stand.pigmentMultiplier;
     }
     return pixelsPerSecond *
         progress.productiveSpeedMultiplier *
@@ -232,7 +229,7 @@ class ArenaSimulation {
       ball.position -= normal * 1e-9;
       ball.velocity -= normal * (2 * _dot(ball.velocity, normal));
       final completed = progress.creditBounce(
-        ball.colored?.pigment,
+        ball.colored.pigment,
         stand: arena.stand,
         weight: ball.weight,
       );
@@ -253,12 +250,10 @@ class FloorBuildArena {
   final balls = <MovingBall>[];
 
   bool advance(Progress progress, double seconds) {
-    final whites = progress.activeFloorWhiteBalls(floor);
     final specials = progress.specialBalls(floor).toList();
-    if (balls.length != whites + specials.length ||
-        balls.where((ball) => ball.colored == null).length != whites) {
+    if (balls.length != specials.length) {
       balls.clear();
-      void add(ColoredBall? color, int weight) {
+      void add(ColoredBall color, int weight) {
         final angle = .42 + balls.length * 2.39996;
         balls.add(
           MovingBall(
@@ -269,9 +264,6 @@ class FloorBuildArena {
         );
       }
 
-      for (var i = 0; i < whites; i++) {
-        add(null, 1);
-      }
       for (final special in specials) {
         add(ColoredBall(special.pigment), special.weight);
       }
@@ -298,11 +290,7 @@ class FloorBuildArena {
       ball.velocity = ArenaPoint(vx, vy);
       final hits = (hitX ? 1 : 0) + (hitY ? 1 : 0);
       for (var bounce = 0; bounce < hits; bounce++) {
-        if (progress.creditBackgroundBounce(
-          floor,
-          weight: ball.weight,
-          white: ball.colored == null,
-        )) {
+        if (progress.creditBackgroundBounce(floor, weight: ball.weight)) {
           changed = true;
         }
       }

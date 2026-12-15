@@ -10,10 +10,11 @@ import '../../features/factory/domain/progress.dart';
 import 'fruit_palette.dart';
 import '../../features/factory/domain/special_ball_balance.dart';
 import '../widgets/emblems/fruit_emblem.dart';
-import '../widgets/buttons/wood_plaque_button.dart';
 import '../widgets/dialogs/bounce_dialog.dart';
 import '../widgets/dialogs/completion_celebration.dart';
 import '../widgets/wood_plaque.dart';
+import '../widgets/wood_plaque_config.dart';
+import '../widgets/wood_plaque_text.dart';
 
 Color _fruitPlaqueColor(PixelArt art) => FactoryPalette.fruit(art).foreground;
 
@@ -44,6 +45,8 @@ class FruitStandHeader extends StatelessWidget {
     final spanish = Localizations.localeOf(context).languageCode == 'es';
     final name = art.name(spanish);
     return FruitEmblem(
+      showBottomWood: false,
+      showCaptionBelowCircle: true,
       fruit: Tooltip(
         message: name,
         child: Material(
@@ -84,10 +87,14 @@ class FruitStandHeader extends StatelessWidget {
               child: AnimatedOpacity(
                 duration: const Duration(milliseconds: 150),
                 opacity: canBuy ? 1.0 : .50,
-                child: CelebrationNamePlaque(
-                  price,
-                  colors: FactoryPalette.fruit(art),
-                  fontSize: 24,
+                child: WoodPlaqueText.content(
+                  type: WoodPlaqueTextType.smallChip,
+                  text: price,
+                  style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w800,
+                    shadows: _plaqueTextShadows,
+                  ),
                 ),
               ),
             ),
@@ -120,28 +127,15 @@ class PlotCountBadge extends StatelessWidget {
     child: Semantics(
       label: label,
       excludeSemantics: true,
-      child: DecoratedBox(
-        decoration: BoxDecoration(
-          color: Theme.of(context).colorScheme.surfaceContainerHigh,
-          borderRadius: BorderRadius.circular(8),
-        ),
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 2),
-          child: FittedBox(
-            fit: BoxFit.scaleDown,
-            child: Text(
-              formatCompactQuantity(value),
-              key: textKey,
-              maxLines: 1,
-              softWrap: false,
-              style: Theme.of(context).textTheme.labelLarge?.copyWith(
-                fontSize: 16,
-                fontWeight: FontWeight.w800,
-                fontFeatures: const [FontFeature.tabularFigures()],
-                height: 1,
-              ),
-            ),
+      child: LayoutBuilder(
+        builder: (context, constraints) => WoodPlaqueText(
+          type: WoodPlaqueTextType.smallChip,
+          text: formatCompactQuantity(value),
+          dimensions: Size(constraints.maxWidth, constraints.maxHeight),
+          contentInsets: FruitEmblem.plaqueInsetsFor(
+            Size(constraints.maxWidth, constraints.maxHeight),
           ),
+          textKey: textKey,
         ),
       ),
     ),
@@ -221,23 +215,31 @@ abstract final class ArtworkDialog {
     FruitStand stand,
   ) {
     final spanish = Localizations.localeOf(context).languageCode == 'es';
-    return _showFruitDetails(context, stand.art, [
-      _FruitDetail(
-        Icons.palette_outlined,
-        spanish ? 'Pigmentos por rebote de color' : 'Pigments per color bounce',
-        formatWholeNumber(stand.pigmentMultiplier),
-      ),
-      _FruitDetail(
-        Icons.storefront_outlined,
-        spanish ? 'Oro por fruta vendida' : 'Gold per fruit sold',
-        formatWholeNumber(progress.fruitSalePrice(stand)),
-      ),
-      _FruitDetail(
-        Icons.monetization_on_outlined,
-        spanish ? 'Oro por rebote' : 'Gold per bounce',
-        formatRewardCoins(progress.rewardAt(stand)),
-      ),
-    ], closeKey: const ValueKey('close-stand-details'));
+    return _showFruitDetails(
+      context,
+      stand.art,
+      [
+        _FruitDetail(
+          Icons.palette_outlined,
+          spanish
+              ? 'Pigmentos por rebote de color'
+              : 'Pigments per color bounce',
+          formatWholeNumber(stand.pigmentMultiplier),
+        ),
+        _FruitDetail(
+          Icons.storefront_outlined,
+          spanish ? 'Oro por fruta vendida' : 'Gold per fruit sold',
+          formatWholeNumber(progress.fruitSalePrice(stand)),
+        ),
+        _FruitDetail(
+          Icons.monetization_on_outlined,
+          spanish ? 'Oro por rebote' : 'Gold per bounce',
+          formatRewardCoins(progress.rewardAt(stand)),
+        ),
+      ],
+      closeKey: const ValueKey('close-stand-details'),
+      showFruitTitleAboveEmblem: true,
+    );
   }
 
   static Future<void> showSpecialBall(
@@ -270,6 +272,7 @@ abstract final class ArtworkDialog {
     PixelArt art,
     List<_FruitDetail> details, {
     required Key closeKey,
+    bool showFruitTitleAboveEmblem = false,
   }) {
     final spanish = Localizations.localeOf(context).languageCode == 'es';
     final name = art.name(spanish);
@@ -279,6 +282,11 @@ abstract final class ArtworkDialog {
       math.min(screen.width * .65, screen.height * .45),
     );
     final fruitColor = _fruitPlaqueColor(art);
+    final fruitImage = Semantics(
+      image: true,
+      label: name,
+      child: PixelPicture(art, (pigment) => art.requirements[pigment]!),
+    );
 
     return showDialog<void>(
       context: context,
@@ -294,22 +302,29 @@ abstract final class ArtworkDialog {
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    FruitEmblem(
-                      fruit: Semantics(
-                        image: true,
-                        label: name,
-                        child: PixelPicture(
-                          art,
-                          (pigment) => art.requirements[pigment]!,
+                    if (showFruitTitleAboveEmblem) ...[
+                      BounceDialogTitle(
+                        child: Text(name, textAlign: TextAlign.center),
+                      ),
+                      const SizedBox(height: 8),
+                      SizedBox.square(
+                        dimension: frameWidth,
+                        child: FruitEmblem(
+                          fruit: fruitImage,
+                          showBottomWood: false,
+                          showChip: false,
                         ),
                       ),
-                      plaque: CelebrationNamePlaque(
-                        name,
-                        colors: FactoryPalette.fruit(art),
+                    ] else
+                      FruitEmblem(
+                        fruit: fruitImage,
+                        plaque: CelebrationNamePlaque(
+                          name,
+                          colors: FactoryPalette.fruit(art),
+                        ),
+                        showChip: false,
                       ),
-                      showChip: false,
-                    ),
-                    const SizedBox(height: 12),
+                    SizedBox(height: showFruitTitleAboveEmblem ? 16 : 12),
                     Row(
                       children: [
                         for (final (index, detail) in details.indexed) ...[
@@ -329,17 +344,10 @@ abstract final class ArtworkDialog {
                 ),
               ),
             ),
-            Positioned(
-              top: 4,
-              right: 4,
-              child: WoodPlaqueButton(
-                key: closeKey,
-                size: WoodPlaqueSize.medium,
-                square: true,
-                tooltip: spanish ? 'Cerrar' : 'Close',
-                onPressed: () => Navigator.pop(context),
-                child: const Icon(Icons.close_rounded),
-              ),
+            BounceDialogCloseButton(
+              buttonKey: closeKey,
+              tooltip: spanish ? 'Cerrar' : 'Close',
+              onPressed: () => Navigator.pop(context),
             ),
           ],
         ),
@@ -381,7 +389,6 @@ abstract final class ArtworkDialog {
         context,
         name: name,
         image: picture,
-        plaqueColors: FactoryPalette.fruit(art),
         backgroundPigments: balls,
       );
     }
@@ -397,10 +404,7 @@ abstract final class ArtworkDialog {
           math.min(screen.width * .68, screen.height * .55),
         );
         return BounceAlertDialog(
-          title: WoodPlaqueTitle(
-            size: WoodPlaqueSize.large,
-            child: Text(name, textAlign: TextAlign.center),
-          ),
+          title: Text(name, textAlign: TextAlign.center),
           content: Center(
             widthFactor: 1,
             heightFactor: 1,
@@ -435,15 +439,18 @@ class _FruitDetailStat extends StatelessWidget {
         excludeSemantics: true,
         child: WoodPlaque(
           size: WoodPlaqueSize.medium,
-          square: true,
+          variant: WoodPlaqueConfig.fruitDetailStat,
+          contentInsets: const EdgeInsets.all(4),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Icon(icon, size: 21, color: color, shadows: _plaqueTextShadows),
-              const SizedBox(height: 4),
-              Text(
-                value,
-                style: theme.textTheme.labelLarge?.copyWith(
+              Icon(icon, size: 18, color: color, shadows: _plaqueTextShadows),
+              const SizedBox(height: 2),
+              WoodPlaqueText.content(
+                type: WoodPlaqueTextType.smallChip,
+                text: value,
+                maxLines: 1,
+                style: theme.textTheme.labelSmall?.copyWith(
                   color: color,
                   shadows: _plaqueTextShadows,
                   fontWeight: FontWeight.w800,

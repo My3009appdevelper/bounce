@@ -1,5 +1,3 @@
-import 'dart:math' as math;
-
 import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:flutter/material.dart';
 
@@ -30,30 +28,8 @@ class HomeScenarioGarden extends StatefulWidget {
 
 class _HomeScenarioGardenState extends State<HomeScenarioGarden> {
   final _repository = ScenarioRepository();
-  final _variantSeedRandom = math.Random();
   Future<ScenarioDefinition>? _load;
   int _revision = -1;
-  late int _variantSeed;
-
-  int _nextVariantSeed({int? previous}) {
-    var seed = _variantSeedRandom.nextInt(0x7fffffff);
-    if (seed == previous) seed = (seed + 1) % 0x7fffffff;
-    return seed;
-  }
-
-  @override
-  void initState() {
-    super.initState();
-    _variantSeed = _nextVariantSeed();
-  }
-
-  @override
-  void didUpdateWidget(covariant HomeScenarioGarden oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    if (!oldWidget.active && widget.active) {
-      _variantSeed = _nextVariantSeed(previous: _variantSeed);
-    }
-  }
 
   @override
   Widget build(BuildContext context) => ValueListenableBuilder<int>(
@@ -89,12 +65,12 @@ class _HomeScenarioGardenState extends State<HomeScenarioGarden> {
               ];
               return ScenarioSceneView(
                 definition: snapshot.data!,
-                variantSeed: _variantSeed,
                 pets: pets,
                 active: widget.active,
                 pageAnimation: widget.pageAnimation,
                 maxRenderedPets: 6,
                 worldSizeOverride: scenarioHomeWorldSize,
+                useVariants: false,
               );
             },
           ),

@@ -1,7 +1,8 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 
 import '../../shared/artwork/fruit_palette.dart';
-import '../../shared/widgets/wood_plaque.dart';
 import '../../shared/widgets/dialogs/bounce_dialog.dart';
 import '../factory/domain/progress.dart';
 import 'models/community_member.dart';
@@ -104,25 +105,48 @@ class CommunityLeaderboardDialog extends StatelessWidget {
     String text(String english, String spanishText) =>
         spanish ? spanishText : english;
 
-    return BounceAlertDialog(
-      title: WoodPlaqueTitle(
-        size: WoodPlaqueSize.large,
-        child: Text(
-          text('Leaderboard', 'Clasificación'),
-          textAlign: TextAlign.center,
-        ),
+    return BounceDialog(
+      maxWidth: 420,
+      insetPadding: const EdgeInsets.symmetric(horizontal: 24, vertical: 24),
+      padding: EdgeInsets.zero,
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final desiredHeight = leaders.isEmpty ? 212.0 : 480.0;
+          final dialogHeight = math.min(desiredHeight, constraints.maxHeight);
+          return SizedBox(
+            width: 360,
+            height: dialogHeight,
+            child: Stack(
+              children: [
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(12, 40, 12, 12),
+                  child: Column(
+                    children: [
+                      SizedBox(
+                        width: 192,
+                        child: BounceDialogTitle(
+                          child: Text(
+                            text('Leaderboard', 'Clasificación'),
+                            textAlign: TextAlign.center,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(height: 8),
+                      Expanded(
+                        child: CommunityLeaderboardTable(leaders: leaders),
+                      ),
+                    ],
+                  ),
+                ),
+                BounceDialogCloseButton(
+                  tooltip: text('Close', 'Cerrar'),
+                  onPressed: () => Navigator.pop(context),
+                ),
+              ],
+            ),
+          );
+        },
       ),
-      content: SizedBox(
-        width: 360,
-        height: leaders.isEmpty ? 72 : 340,
-        child: CommunityLeaderboardTable(leaders: leaders),
-      ),
-      actions: [
-        WoodPlaqueDialogButton(
-          onPressed: () => Navigator.pop(context),
-          label: text('Close', 'Cerrar'),
-        ),
-      ],
     );
   }
 }

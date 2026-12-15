@@ -5,15 +5,20 @@ import 'package:flutter/material.dart';
 import '../../community/community_completion_dialog.dart';
 import '../../community/community_repository.dart';
 import '../../community/models/community_room.dart';
+import '../../home/domain/home_object_catalog.dart';
 import '../../pets/catalog/pet_catalog.dart';
 import '../../pets/presentation/pet_completion_dialog.dart';
 import '../../../shared/artwork/artwork_panel.dart';
 import '../../../shared/artwork/fruit_palette.dart';
 import '../../../shared/artwork/pixel_art.dart' show Pigment;
 import '../../../shared/widgets/buttons/wood_plaque_button.dart';
+import '../../../shared/widgets/dialogs/completion_celebration.dart';
 import '../../../shared/widgets/factory_chrome.dart';
 import '../../../shared/widgets/wood_plaque.dart';
+import '../../../shared/widgets/wood_plaque_config.dart';
+import '../../../shared/widgets/wood_plaque_snackbar.dart';
 import '../catalog/floor_catalog.dart';
+import '../../scenarios/scenario_catalog.dart';
 
 class LaboratoryPreviewsScreen extends StatefulWidget {
   const LaboratoryPreviewsScreen({super.key});
@@ -75,6 +80,39 @@ class _LaboratoryPreviewsScreenState extends State<LaboratoryPreviewsScreen> {
     }
   });
 
+  Future<void> _showLocalConstructionPreview() => _runPreviewSequence(() async {
+    await loadScenarioCatalog();
+    if (!mounted) return;
+    final constructions = [
+      for (final object in homeUnlockableObjects)
+        if (scenarioAssetById(object.assetId) case final asset?)
+          if (asset.path != null) asset,
+    ];
+    if (constructions.isEmpty) {
+      WoodPlaqueSnackBar.show(
+        context,
+        _text(
+          'No local construction is available for preview.',
+          'No hay una construcción local disponible para previsualizar.',
+        ),
+      );
+      return;
+    }
+
+    for (final construction in _randomPreviewBatch(constructions)) {
+      if (!mounted) return;
+      await CompletionCelebration.show(
+        context,
+        name: construction.name(_spanish),
+        image: Image.asset(
+          construction.path!,
+          fit: BoxFit.contain,
+          filterQuality: FilterQuality.none,
+        ),
+      );
+    }
+  });
+
   Future<void> _showCommunityPreview() => _runPreviewSequence(() async {
     var artworks = _artworks;
     if (artworks.isEmpty) {
@@ -99,14 +137,11 @@ class _LaboratoryPreviewsScreenState extends State<LaboratoryPreviewsScreen> {
     }
     final candidates = [...candidatesById.values];
     if (candidates.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            _text(
-              'No community artwork is available for preview.',
-              'No hay una construcción comunitaria disponible para previsualizar.',
-            ),
-          ),
+      WoodPlaqueSnackBar.show(
+        context,
+        _text(
+          'No community artwork is available for preview.',
+          'No hay una construcción comunitaria disponible para previsualizar.',
         ),
       );
       return;
@@ -159,7 +194,7 @@ class _LaboratoryPreviewsScreenState extends State<LaboratoryPreviewsScreen> {
                     WoodPlaqueButton(
                       onPressed: () => Navigator.of(context).pop(),
                       size: WoodPlaqueSize.medium,
-                      square: true,
+                      variant: WoodPlaqueConfig.editorAction,
                       tooltip: _text('Back', 'Regresar'),
                       child: const Icon(
                         Icons.arrow_back_rounded,
@@ -169,6 +204,7 @@ class _LaboratoryPreviewsScreenState extends State<LaboratoryPreviewsScreen> {
                     Expanded(
                       child: WoodPlaqueTitle(
                         size: WoodPlaqueSize.large,
+                        variant: WoodPlaqueConfig.editorPanel,
                         child: Text(
                           _text('Laboratory previews', 'Vistas previas'),
                           textAlign: TextAlign.center,
@@ -230,6 +266,17 @@ class _LaboratoryPreviewsScreenState extends State<LaboratoryPreviewsScreen> {
                           onPressed: _previewSequenceActive
                               ? null
                               : _showPetPreview,
+                        ),
+                        const SizedBox(height: 16),
+                        _previewButton(
+                          icon: Icons.bed_rounded,
+                          label: _text(
+                            'Local construction',
+                            'Construcción local',
+                          ),
+                          onPressed: _previewSequenceActive
+                              ? null
+                              : _showLocalConstructionPreview,
                         ),
                       ],
                     ),

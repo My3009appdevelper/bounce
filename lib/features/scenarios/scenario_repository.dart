@@ -7,19 +7,36 @@ import 'package:path_provider/path_provider.dart';
 
 import '../../core/config/development_profile.dart';
 import 'scenario_catalog.dart';
+import 'scenario_asset_configuration_repository.dart';
 import 'scenario_definition.dart';
 import 'scenario_generation.dart';
 
 class ScenarioRepository {
-  ScenarioRepository();
+  ScenarioRepository() {
+    _ensureAssetConfigurationListener();
+  }
 
   static final revision = ValueNotifier<int>(0);
   static final Map<String, ScenarioDefinition> _cache = {};
+  static bool _assetConfigurationListenerAdded = false;
+
+  static void _ensureAssetConfigurationListener() {
+    if (_assetConfigurationListenerAdded) return;
+    _assetConfigurationListenerAdded = true;
+    ScenarioAssetConfigurationRepository.revision.addListener(() {
+      _cache.clear();
+      revision.value++;
+    });
+  }
+
+  final _assetConfigurationRepository =
+      ScenarioAssetConfigurationRepository.instance;
 
   Future<ScenarioDefinition> load(String id) async {
     await loadScenarioCatalog();
+    await _assetConfigurationRepository.load();
     final cached = _cache[id];
-    if (cached != null) return cached;
+    if (cached != null) return _assetConfigurationRepository.applyTo(cached);
 
     if (DevelopmentProfile.isLaboratory) {
       final file = await _fileFor(id);
@@ -29,7 +46,7 @@ class ScenarioRepository {
             jsonDecode(await file.readAsString()) as Map<String, dynamic>,
           );
           _cache[id] = scene;
-          return scene;
+          return _assetConfigurationRepository.applyTo(scene);
         } on Object catch (error) {
           debugPrint('[SCENARIO] Ignoring invalid local draft $id: $error');
         }
@@ -43,11 +60,12 @@ class ScenarioRepository {
           as Map<String, dynamic>,
     );
     _cache[id] = scene;
-    return scene;
+    return _assetConfigurationRepository.applyTo(scene);
   }
 
   Future<List<ScenarioDefinition>> loadAvailable() async {
     await loadScenarioCatalog();
+    await _assetConfigurationRepository.load();
     final scenes = <String, ScenarioDefinition>{};
     for (final source in scenarioDefinitions) {
       scenes[source.id] = await load(source.id);
@@ -66,7 +84,7 @@ class ScenarioRepository {
         final scene = ScenarioDefinition.fromJson(
           jsonDecode(await entity.readAsString()) as Map<String, dynamic>,
         );
-        scenes[scene.id] = scene;
+        scenes[scene.id] = _assetConfigurationRepository.applyTo(scene);
         _cache[scene.id] = scene;
       } on Object catch (error) {
         debugPrint('[SCENARIO] Ignoring invalid saved scenario: $error');
@@ -100,11 +118,14 @@ class ScenarioRepository {
 
   Future<ScenarioDefinition> importJson(String source) async {
     await loadScenarioCatalog();
+    await _assetConfigurationRepository.load();
     final decoded = jsonDecode(source);
     if (decoded is! Map<String, dynamic>) {
       throw const FormatException('Scenario JSON must be an object');
     }
-    final scene = ScenarioDefinition.fromJson(decoded);
+    final scene = _assetConfigurationRepository.applyTo(
+      ScenarioDefinition.fromJson(decoded),
+    );
     final issues = ScenarioValidator.validate(scene);
     if (issues.isNotEmpty) throw FormatException(issues.first.messageEn);
     final assetIssues = await validateResources(scene);
@@ -122,7 +143,9 @@ class ScenarioRepository {
     for (final object in scene.objects) {
       final asset = scenarioAssetById(object.assetId);
       if (asset?.path != null) paths.add(asset!.path!);
-      for (final variant in object.variantAssetIds) {
+      for (final variant
+          in scene.assetVariants[object.assetId]?.assetIds ??
+              object.variantAssetIds) {
         final path = scenarioAssetById(variant)?.path;
         if (path != null) paths.add(path);
       }

@@ -7,9 +7,9 @@ import '../../../shared/artwork/artwork_panel.dart'
     show ArtworkDialog, PixelPicture;
 import 'home_bounces.dart' show HomeBounces;
 import 'home_pets.dart';
-import '../../pets/catalog/pet_catalog.dart';
 import '../../pets/presentation/pet_progress_dialog.dart';
 import '../../factory/domain/progress.dart';
+import '../domain/home_floor_catalog.dart';
 import '../domain/home_simulation.dart';
 import '../../../shared/widgets/emblems/fruit_emblem.dart';
 import '../../../shared/widgets/emblems/pet_emblem.dart';
@@ -18,6 +18,7 @@ class FactoryHome extends StatefulWidget {
   const FactoryHome(
     this.progress, {
     required this.active,
+    required this.floor,
     required this.simulation,
     required this.workingCommunityPetIds,
     this.pageAnimation,
@@ -26,6 +27,7 @@ class FactoryHome extends StatefulWidget {
 
   final Progress progress;
   final HomeSimulation simulation;
+  final HomeFloorDefinition floor;
   final ValueListenable<Set<String>> workingCommunityPetIds;
   final bool active;
   final Animation<double>? pageAnimation;
@@ -41,20 +43,20 @@ class _FactoryHomeState extends State<FactoryHome>
 
   static const _petFrameSize = 56.0 * 1.12;
   static const _petRowHeight = _petFrameSize;
-  static const _fruitFrameSize = 54.0;
-  static const _fruitRowHeight = _fruitFrameSize;
+  static const _specialBallFrameSize = 54.0;
+  static const _specialBallRowHeight = _specialBallFrameSize;
   static const double _frameSpacing = 8;
-  static const double _fruitSpacing = 2;
+  static const double _specialBallSpacing = 2;
 
-  List<HomeSpecialBall> get _fruitEmblems {
-    final byFruit = <String, HomeSpecialBall>{};
-    for (final ball in widget.simulation.balls) {
-      final current = byFruit[ball.art.id];
+  List<HomeSpecialBall> get _specialBallEmblems {
+    final byArtwork = <String, HomeSpecialBall>{};
+    for (final ball in widget.simulation.ballsForFloor(widget.floor.id)) {
+      final current = byArtwork[ball.art.id];
       if (current == null || ball.level > current.level) {
-        byFruit[ball.art.id] = ball;
+        byArtwork[ball.art.id] = ball;
       }
     }
-    return byFruit.values.toList(growable: false);
+    return byArtwork.values.toList(growable: false);
   }
 
   Widget _petOptions() => LayoutBuilder(
@@ -72,7 +74,7 @@ class _FactoryHomeState extends State<FactoryHome>
             mainAxisSize: MainAxisSize.min,
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              for (final pet in homePets)
+              for (final pet in widget.floor.pets)
                 Padding(
                   padding: const EdgeInsets.symmetric(
                     horizontal: _frameSpacing / 2,
@@ -93,23 +95,25 @@ class _FactoryHomeState extends State<FactoryHome>
     ),
   );
 
-  Widget _fruitButton(HomeSpecialBall ball) {
+  Widget _specialBallButton(HomeSpecialBall ball) {
     final spanish = Localizations.localeOf(context).languageCode == 'es';
     final name = ball.art.name(spanish);
     return Tooltip(
       message: name,
       child: SizedBox(
-        width: _fruitFrameSize + _fruitSpacing,
-        height: _fruitRowHeight,
+        width: _specialBallFrameSize + _specialBallSpacing,
+        height: _specialBallRowHeight,
         child: Material(
           type: MaterialType.transparency,
           child: InkWell(
-            key: ValueKey('home-fruit-${ball.art.id}'),
+            key: ValueKey(
+              'home-special-ball-${widget.floor.id}-${ball.art.id}',
+            ),
             onTap: () =>
                 ArtworkDialog.showSpecialBall(context, ball.art, ball.level),
-            borderRadius: BorderRadius.circular(_fruitFrameSize / 2),
+            borderRadius: BorderRadius.circular(_specialBallFrameSize / 2),
             child: SizedBox.square(
-              dimension: _fruitFrameSize,
+              dimension: _specialBallFrameSize,
               child: FruitEmblem(
                 fruit: PixelPicture(
                   ball.art,
@@ -125,11 +129,11 @@ class _FactoryHomeState extends State<FactoryHome>
     );
   }
 
-  Widget _fruitOptions() => LayoutBuilder(
+  Widget _specialBallOptions() => LayoutBuilder(
     builder: (context, viewport) {
-      final fruits = _fruitEmblems;
+      final specialBalls = _specialBallEmblems;
       return SizedBox(
-        height: _fruitRowHeight,
+        height: _specialBallRowHeight,
         child: SingleChildScrollView(
           key: const ValueKey('home-fruit-emblems-scroll'),
           scrollDirection: Axis.horizontal,
@@ -142,12 +146,12 @@ class _FactoryHomeState extends State<FactoryHome>
               mainAxisSize: MainAxisSize.min,
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
-                for (final ball in fruits)
+                for (final ball in specialBalls)
                   Padding(
                     padding: const EdgeInsets.symmetric(
-                      horizontal: _fruitSpacing / 2,
+                      horizontal: _specialBallSpacing / 2,
                     ),
-                    child: _fruitButton(ball),
+                    child: _specialBallButton(ball),
                   ),
               ],
             ),
@@ -200,11 +204,9 @@ class _FactoryHomeState extends State<FactoryHome>
                           fit: StackFit.expand,
                           children: [
                             // Marco decorativo del jardín.
-                            const IgnorePointer(
+                            IgnorePointer(
                               child: Image(
-                                image: AssetImage(
-                                  'assets/images/marcos/marco_jardin1.webp',
-                                ),
+                                image: AssetImage(widget.floor.fenceAsset),
                                 fit: BoxFit.contain,
                                 filterQuality: FilterQuality.none,
                               ),
@@ -217,7 +219,10 @@ class _FactoryHomeState extends State<FactoryHome>
                               top: h * (215 / 941),
                               bottom: h * (205 / 941),
                               child: ClipRect(
-                                child: HomeBounces(widget.simulation),
+                                child: HomeBounces(
+                                  widget.simulation,
+                                  floorId: widget.floor.id,
+                                ),
                               ),
                             ),
                           ],
@@ -240,16 +245,15 @@ class _FactoryHomeState extends State<FactoryHome>
               child: Stack(
                 fit: StackFit.expand,
                 children: [
-                  const Image(
-                    image: AssetImage(
-                      'assets/images/backgrounds/cesped-fruteria.webp',
-                    ),
+                  Image(
+                    image: AssetImage(widget.floor.groundAsset),
                     fit: BoxFit.cover,
                     filterQuality: FilterQuality.none,
                   ),
                   ClipRect(
                     child: HomePets(
                       simulation: widget.simulation,
+                      pets: widget.floor.pets,
                       workingCommunityPetIds: widget.workingCommunityPetIds,
                       active: widget.active,
                       pageAnimation: widget.pageAnimation,
@@ -259,7 +263,7 @@ class _FactoryHomeState extends State<FactoryHome>
               ),
             ),
 
-            // Emblemas de fruta arriba de la valla.
+            // Emblemas de bolas especiales arriba de la valla.
             Positioned(
               left: 0,
               right: 0,
@@ -268,12 +272,12 @@ class _FactoryHomeState extends State<FactoryHome>
                 corralHeight / 2 -
                     HomeSimulation.corralFrame(Size(width, height)).height *
                         .42 -
-                    (_fruitRowHeight / 2),
+                    (_specialBallRowHeight / 2),
               ),
               child: Center(
                 child: ValueListenableBuilder<int>(
                   valueListenable: widget.simulation.roster,
-                  builder: (context, _, child) => _fruitOptions(),
+                  builder: (context, _, child) => _specialBallOptions(),
                 ),
               ),
             ),

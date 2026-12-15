@@ -4,34 +4,41 @@ import '../../../shared/artwork/pixel_art.dart';
 import '../domain/home_simulation.dart';
 
 class HomeBounces extends StatelessWidget {
-  const HomeBounces(this.simulation, {super.key});
+  const HomeBounces(this.simulation, {required this.floorId, super.key});
+
   final HomeSimulation simulation;
+  final String floorId;
+
   @override
   Widget build(BuildContext context) => IgnorePointer(
     child: ValueListenableBuilder<int>(
       valueListenable: simulation.roster,
-      builder: (context, _, child) => RepaintBoundary(
-        child: Flow(
-          delegate: _HomeBounceFlow(
-            simulation,
-            List.of(simulation.keys),
-            MediaQuery.disableAnimationsOf(context),
+      builder: (context, _, child) {
+        final balls = simulation.ballsForFloor(floorId);
+        final keys = simulation.keysForFloor(floorId);
+        return RepaintBoundary(
+          child: Flow(
+            delegate: _HomeBounceFlow(
+              simulation,
+              keys,
+              MediaQuery.disableAnimationsOf(context),
+            ),
+            children: [
+              for (final (index, ball) in balls.indexed)
+                RepaintBoundary(
+                  key: ValueKey(keys[index]),
+                  child: SpecialArtworkBall(ball.art),
+                ),
+            ],
           ),
-          children: [
-            for (final (index, ball) in simulation.balls.indexed)
-              RepaintBoundary(
-                key: ValueKey(simulation.keys[index]),
-                child: SpecialFruitBall(ball.art),
-              ),
-          ],
-        ),
-      ),
+        );
+      },
     ),
   );
 }
 
-class SpecialFruitBall extends StatelessWidget {
-  const SpecialFruitBall(this.art);
+class SpecialArtworkBall extends StatelessWidget {
+  const SpecialArtworkBall(this.art, {super.key});
 
   final PixelArt art;
 
@@ -63,13 +70,13 @@ class _HomeBounceFlow extends FlowDelegate {
     : paths = keys.map(HomeSimulation.pathFor).toList(growable: false),
       super(repaint: simulation.repaint);
   final HomeSimulation simulation;
-  final List<(String, int, int)> keys;
+  final List<HomeBallKey> keys;
   final bool reducedMotion;
   final List<({Offset start, Offset velocity})> paths;
   @override
   BoxConstraints getConstraintsForChild(int index, BoxConstraints constraints) {
     final diameter = HomeSimulation.diameterFor(
-      keys[index].$2,
+      keys[index].level,
       Size(constraints.maxWidth, constraints.maxHeight),
     );
     return BoxConstraints.tightFor(width: diameter, height: diameter);

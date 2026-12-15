@@ -1,9 +1,7 @@
 import 'package:bounce_ball/shared/widgets/progress/factory_progress_bar.dart';
 import 'package:flutter/material.dart';
 
-import '../../../shared/widgets/buttons/wood_plaque_button.dart';
 import '../../../shared/widgets/dialogs/bounce_dialog.dart';
-import '../../../shared/widgets/wood_plaque.dart';
 import '../../../shared/artwork/fruit_palette.dart';
 import '../domain/pet_balance.dart';
 import '../../factory/domain/progress.dart';
@@ -69,22 +67,8 @@ void showPetProgress(
                       children: [
                         // Nombre de la mascota.
                         // Cartel rectangular largo de madera.
-                        WoodPlaque(
-                          size: WoodPlaqueSize.large,
-                          fitChild: false,
-                          child: Center(
-                            child: FittedBox(
-                              fit: BoxFit.scaleDown,
-                              child: Text(
-                                name,
-                                textAlign: TextAlign.center,
-                                style: theme.textTheme.titleLarge?.copyWith(
-                                  color: FactoryPalette.plaqueText,
-                                  fontWeight: FontWeight.w800,
-                                ),
-                              ),
-                            ),
-                          ),
+                        BounceDialogTitle(
+                          child: Text(name, textAlign: TextAlign.center),
                         ),
 
                         const SizedBox(height: 8),
@@ -150,28 +134,9 @@ void showPetProgress(
                 ),
               ),
 
-              // Botón cuadrado de madera para cerrar.
-              // Esquina superior derecha.
-              Positioned(
-                top: 8,
-                right: 8,
-                child: Tooltip(
-                  message: es ? 'Cerrar' : 'Close',
-                  child: SizedBox.square(
-                    dimension: 40,
-                    child: WoodPlaqueButton(
-                      onPressed: () => Navigator.pop(context),
-                      size: WoodPlaqueSize.small,
-                      square: true,
-                      fitChild: false,
-                      child: Icon(
-                        Icons.close_rounded,
-                        size: 24,
-                        color: FactoryPalette.plaqueText,
-                      ),
-                    ),
-                  ),
-                ),
+              BounceDialogCloseButton(
+                tooltip: es ? 'Cerrar' : 'Close',
+                onPressed: () => Navigator.pop(context),
               ),
             ],
           ),

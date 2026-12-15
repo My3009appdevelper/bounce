@@ -26,7 +26,7 @@ void main() {
 
       expect(scene.id, 'sakura_garden');
       expect(scene.groundAsset, 'assets/images/backgrounds/cesped_sakura.webp');
-      expect(scene.objects, hasLength(6));
+      expect(scene.objects, hasLength(15));
       expect(ScenarioValidator.validate(scene), isEmpty);
       expect(await ScenarioRepository().validateResources(scene), isEmpty);
       expect(

@@ -4,17 +4,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:bounce_ball/features/community/community_artwork_construction.dart';
 
 void main() {
-  test('builds a public Storage URL with the default community bucket', () {
-    expect(
-      CommunityArtworkSource.publicUrlFor(
-        'community-artworks/sakura.png',
-        baseUrl: 'https://example.supabase.co',
-      ),
-      'https://example.supabase.co/storage/v1/object/public/'
-      'community-artworks/sakura.png',
-    );
-  });
-
   testWidgets('renders a loaded artwork without a missing-image placeholder', (
     tester,
   ) async {

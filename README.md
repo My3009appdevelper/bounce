@@ -78,6 +78,38 @@ Flutter conserva una copia local de las asignaciones por usuario para ocultar
 las mascotas en Hogar sin conexión y la reconcilia con Supabase al recuperar la
 conexión y periódicamente mientras haya mascotas trabajando.
 
+### Cuenta y perfil social
+
+El juego inicia con una cuenta anónima de Supabase. Desde **Perfil**, el jugador
+puede vincular Google con `linkIdentity`, conservando el mismo identificador y
+la partida asociada. El nombre público se guarda en `public.profiles.username`
+y es el que consulta la clasificación de Comunidad; cambiar el nombre no publica
+el correo electrónico.
+
+Para habilitar Google, configura el proveedor en **Supabase → Authentication →
+Sign In / Providers**, activa el enlace manual de identidades y agrega
+`bouncefactory://auth-callback/` a las URL de redirección permitidas de Auth.
+En Google Cloud, registra como URI de redirección autorizada la callback de
+Supabase `https://<project-ref>.supabase.co/auth/v1/callback`. El cliente y el
+secreto OAuth de Google se guardan en Supabase; no deben agregarse a Flutter.
+Android declara el esquema `bouncefactory` en su manifiesto. Si se cambia la
+callback, define `AUTH_REDIRECT_URL` al compilar y registra esa misma URL en
+Supabase. El repositorio actual no contiene un target iOS.
+
+### Home y distribuciones
+
+La navegación principal incluye **Edificio**, **Mascotas**, **Home** y
+**Comunidad**. Home reutiliza el editor de escenarios con un lienzo fijo de
+2560 × 2560 y tres distribuciones guardadas por perfil. Cada distribución
+conserva su terreno, objetos y posiciones; el selector recuerda cuál quedó
+activa. La cámara inicia en zoom 1 y permite de 0.5 a 1.5. La configuración
+solo cambia el fondo. El constructor ofrece las construcciones comunitarias
+que el jugador ya desbloqueó; los diseños se guardan localmente junto al perfil
+de partida, con almacenamiento independiente para el laboratorio.
+El contrato versionado del respaldo de progreso está en
+[`docs/guardado-nube.md`](docs/guardado-nube.md); la sincronización remota aún
+espera permisos de escritura por jugador en Supabase.
+
 ## Agregar imágenes
 
 1. Conserva las fuentes editables dentro de `artwork/` y coloca la imagen WebP final en `assets/images/fruits/`.

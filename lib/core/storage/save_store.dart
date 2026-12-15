@@ -6,7 +6,7 @@ import '../../features/factory/domain/progress.dart';
 class SaveStore {
   SaveStore(this.directory);
 
-  static const _version = 27;
+  static const currentVersion = 28;
   final Directory directory;
   int _revision = 0;
   Future<void> _tail = Future.value();
@@ -32,7 +32,9 @@ class SaveStore {
         final json = jsonDecode(text);
         if (json is! Map<String, dynamic>) continue;
         final version = json['version'];
-        if (version is! int || version < 1 || version > _version) continue;
+        if (version is! int || version < 1 || version > currentVersion) {
+          continue;
+        }
         final revision = json['revision'];
         final data = json['progress'];
         if (revision is! int ||
@@ -73,7 +75,7 @@ class SaveStore {
     final temporary = File('${target.path}.tmp');
     await temporary.writeAsString(
       jsonEncode({
-        'version': _version,
+        'version': currentVersion,
         'revision': revision,
         'progress': snapshot,
       }),

@@ -5,6 +5,9 @@ import 'package:flutter/material.dart';
 import '../../../shared/widgets/buttons/wood_plaque_button.dart';
 import '../../../shared/widgets/dialogs/bounce_dialog.dart';
 import '../../../shared/widgets/wood_plaque.dart';
+import '../../../shared/widgets/wood_plaque_config.dart';
+import '../../../shared/widgets/wood_plaque_text.dart';
+import '../../../shared/widgets/wood_plaque_text_form_field.dart';
 import '../../../shared/widgets/factory_chrome.dart'
     show FactoryGrass, factoryPlaqueText;
 import '../../../shared/artwork/fruit_palette.dart';
@@ -40,6 +43,8 @@ class _BalanceEditorState extends State<BalanceEditor> {
     BalanceField.fruitSaleMilestoneStep,
     BalanceField.colorPrice,
     BalanceField.colorPriceGrowth,
+    BalanceField.homeLandExpansionPriceBase,
+    BalanceField.homeLandExpansionPriceGrowth,
     BalanceField.productPriceGrowth,
     BalanceField.orderDemandMinFactor,
     BalanceField.orderDemandMaxFactor,
@@ -178,6 +183,7 @@ class _BalanceEditorState extends State<BalanceEditor> {
             constraints: const BoxConstraints(maxWidth: 190, maxHeight: 56),
             child: WoodPlaque(
               size: WoodPlaqueSize.medium,
+              variant: WoodPlaqueConfig.gameSettingsPanel,
               child: Text(
                 _text('Game settings', 'Ajustes del juego'),
                 style: titleStyle,
@@ -263,75 +269,26 @@ class _BalanceEditorState extends State<BalanceEditor> {
 
   Widget _parameterField(BalanceField field) {
     final inputTheme = Theme.of(context);
-    final border = OutlineInputBorder(
-      borderRadius: BorderRadius.circular(7),
-      borderSide: BorderSide(
-        color: FactoryPalette.plaqueMuted.withValues(alpha: .68),
-      ),
-    );
     return Padding(
       padding: const EdgeInsets.only(bottom: 9),
-      child: DecoratedBox(
-        decoration: BoxDecoration(
-          color: FactoryPalette.woodShadow.withValues(alpha: .78),
-          borderRadius: BorderRadius.circular(9),
-          border: Border.all(
-            color: FactoryPalette.plaqueMuted.withValues(alpha: .45),
-          ),
-          boxShadow: const [
-            BoxShadow(
-              color: Color(0x55000000),
-              blurRadius: 3,
-              offset: Offset(0, 2),
-            ),
-          ],
+      child: WoodPlaqueTextFormField(
+        plaqueType: WoodPlaqueTextFormFieldType.longRectangle,
+        controller: _fields[field],
+        style: inputTheme.textTheme.bodyLarge?.copyWith(
+          color: Colors.white,
+          fontFeatures: const [FontFeature.tabularFigures()],
         ),
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(9, 8, 9, 8),
-          child: TextFormField(
-            controller: _fields[field],
-            style: inputTheme.textTheme.bodyLarge?.copyWith(
-              color: Colors.white,
-              fontFeatures: const [FontFeature.tabularFigures()],
-            ),
-            decoration: InputDecoration(
-              labelText: _text(field.english, field.spanish),
-              labelStyle: const TextStyle(color: FactoryPalette.plaqueText),
-              helperText: _help(field),
-              helperStyle: const TextStyle(color: FactoryPalette.plaqueMuted),
-              helperMaxLines: 2,
-              filled: true,
-              fillColor: Colors.black.withValues(alpha: .18),
-              contentPadding: const EdgeInsets.symmetric(
-                horizontal: 12,
-                vertical: 10,
-              ),
-              enabledBorder: border,
-              border: border,
-              focusedBorder: border.copyWith(
-                borderSide: const BorderSide(
-                  color: FactoryPalette.plaqueText,
-                  width: 2,
-                ),
-              ),
-              errorBorder: border.copyWith(
-                borderSide: const BorderSide(color: Color(0xffffb4ab)),
-              ),
-              focusedErrorBorder: border.copyWith(
-                borderSide: const BorderSide(
-                  color: Color(0xffffb4ab),
-                  width: 2,
-                ),
-              ),
-              errorStyle: const TextStyle(color: Color(0xffffd9d3)),
-            ),
-            keyboardType: TextInputType.numberWithOptions(
-              decimal: !field.whole,
-            ),
-            onChanged: (_) => setState(() {}),
-            validator: (_) => _validate(field),
-          ),
+        decoration: InputDecoration(
+          labelText: _text(field.english, field.spanish),
+          labelStyle: const TextStyle(color: FactoryPalette.plaqueText),
+          helperText: _help(field),
+          helperStyle: const TextStyle(color: FactoryPalette.plaqueMuted),
+          helperMaxLines: 2,
+          errorStyle: const TextStyle(color: Color(0xffffd9d3)),
         ),
+        keyboardType: TextInputType.numberWithOptions(decimal: !field.whole),
+        onChanged: (_) => setState(() {}),
+        validator: (_) => _validate(field),
       ),
     );
   }
@@ -342,8 +299,10 @@ class _BalanceEditorState extends State<BalanceEditor> {
     child: WoodPlaqueButton(
       onPressed: onTap,
       size: WoodPlaqueSize.medium,
-      child: Text(
-        label,
+      variant: WoodPlaqueConfig.gameSettingsAction,
+      child: WoodPlaqueText.content(
+        type: WoodPlaqueTextType.primaryTitle,
+        text: label,
         textAlign: TextAlign.center,
         style: Theme.of(context).textTheme.titleSmall?.copyWith(
           color: factoryPlaqueText,
@@ -377,10 +336,6 @@ class _BalanceEditorState extends State<BalanceEditor> {
       'Added at each milestone. With +5, ×20 becomes ×25, then ×30.',
       'Se suma en cada hito. Con +5, ×20 pasa a ×25 y luego a ×30.',
     ),
-    BalanceField.whitePriceMultiplier => _text(
-      'With ×10 and a starting price of 200, the next prices are 2,000 and 20,000.',
-      'Con ×10 y un precio inicial de 200, los siguientes cuestan 2,000 y 20,000.',
-    ),
     BalanceField.customerWholesaleMin => _text(
       'Trucks consider stock and two minutes of estimated harvest.',
       'Los camiones consideran el inventario y dos minutos de cosecha estimada.',
@@ -405,6 +360,14 @@ class _BalanceEditorState extends State<BalanceEditor> {
       'Multiplies each next advanced vehicle improvement price.',
       'Multiplica el precio de cada siguiente mejora avanzada.',
     ),
+    BalanceField.homeLandExpansionPriceBase => _text(
+      'Price of the first Home land expansion. Later expansions use the multiplier below.',
+      'Precio de la primera expansión del terreno de Home. Las siguientes usan el multiplicador de abajo.',
+    ),
+    BalanceField.homeLandExpansionPriceGrowth => _text(
+      'Multiplies the price after each purchased land expansion.',
+      'Multiplica el precio después de cada expansión comprada.',
+    ),
     BalanceField.rocketUpgradePriceBase => _text(
       'Lower this value to make the rocket more accessible.',
       'Baja este valor para que el cohete sea más accesible.',
@@ -425,6 +388,10 @@ class _BalanceEditorState extends State<BalanceEditor> {
     BalanceField.reward => _text('Economy and gold', 'Economía y oro'),
     BalanceField.fruitSaleMultiplier => _text('Fruit sales', 'Venta de frutas'),
     BalanceField.colorPrice => _text('Ball prices', 'Precios de bolas'),
+    BalanceField.homeLandExpansionPriceBase => _text(
+      'Home land',
+      'Terreno de Home',
+    ),
     _ => null,
   };
 
@@ -435,6 +402,7 @@ class _BalanceEditorState extends State<BalanceEditor> {
         constraints: const BoxConstraints(maxWidth: 250, maxHeight: 56),
         child: WoodPlaque(
           size: WoodPlaqueSize.medium,
+          variant: WoodPlaqueConfig.gameSettingsPanel,
           child: Text(
             title,
             textAlign: TextAlign.center,
@@ -501,18 +469,6 @@ class _MarketParameterDialogState extends State<_MarketParameterDialog> {
 
   @override
   Widget build(BuildContext context) {
-    final titleStyle = Theme.of(context).textTheme.titleMedium?.copyWith(
-      color: factoryPlaqueText,
-      fontWeight: FontWeight.w800,
-      shadows: const [
-        Shadow(
-          color: FactoryPalette.woodShadow,
-          blurRadius: 2,
-          offset: Offset(0, 1),
-        ),
-      ],
-    );
-
     return BounceDialog(
       maxWidth: 520,
       maxHeightFactor: .82,
@@ -523,80 +479,78 @@ class _MarketParameterDialogState extends State<_MarketParameterDialog> {
           maxWidth: 520,
           maxHeight: MediaQuery.sizeOf(context).height * .82,
         ),
-        child: Form(
-          key: _form,
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.fromLTRB(14, 14, 14, 12),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                ConstrainedBox(
-                  constraints: const BoxConstraints(maxHeight: 56),
-                  child: WoodPlaque(
-                    size: WoodPlaqueSize.medium,
-                    child: Text(
-                      _text('Edit ${widget.title}', 'Editar ${widget.title}'),
-                      textAlign: TextAlign.center,
-                      style: titleStyle,
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 10),
-                Text(
-                  _text(
-                    'Tap Save to apply these values to this vehicle family.',
-                    'Pulsa Guardar para aplicar estos valores a esta familia de mercado.',
-                  ),
-                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                    color: FactoryPalette.plaqueMuted,
-                  ),
-                  textAlign: TextAlign.center,
-                ),
-                const SizedBox(height: 10),
-                for (final field in widget.fields) _field(context, field),
-                const SizedBox(height: 4),
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.center,
+        child: Stack(
+          children: [
+            Form(
+              key: _form,
+              child: SingleChildScrollView(
+                padding: const EdgeInsets.fromLTRB(14, 44, 14, 12),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    SizedBox(
-                      width: 132,
-                      height: 56,
-                      child: _woodAction(
-                        _text('Cancel', 'Cancelar'),
-                        () => Navigator.of(context).pop(),
+                    BounceDialogTitle(
+                      child: Text(
+                        _text('Edit ${widget.title}', 'Editar ${widget.title}'),
+                        textAlign: TextAlign.center,
                       ),
                     ),
-                    const SizedBox(width: 10),
-                    SizedBox(
-                      width: 132,
-                      height: 56,
-                      child: _woodAction(_text('Save', 'Guardar'), () {
-                        if (_form.currentState!.validate()) {
-                          Navigator.of(context).pop(_values);
-                        }
-                      }),
+                    const SizedBox(height: 10),
+                    Text(
+                      _text(
+                        'Tap Save to apply these values to this vehicle family.',
+                        'Pulsa Guardar para aplicar estos valores a esta familia de mercado.',
+                      ),
+                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                        color: FactoryPalette.plaqueMuted,
+                      ),
+                      textAlign: TextAlign.center,
+                    ),
+                    const SizedBox(height: 10),
+                    for (final field in widget.fields) _field(context, field),
+                    const SizedBox(height: 4),
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        SizedBox(
+                          width: 132,
+                          height: 56,
+                          child: _woodAction(
+                            _text('Cancel', 'Cancelar'),
+                            () => Navigator.of(context).pop(),
+                          ),
+                        ),
+                        const SizedBox(width: 10),
+                        SizedBox(
+                          width: 132,
+                          height: 56,
+                          child: _woodAction(_text('Save', 'Guardar'), () {
+                            if (_form.currentState!.validate()) {
+                              Navigator.of(context).pop(_values);
+                            }
+                          }),
+                        ),
+                      ],
                     ),
                   ],
                 ),
-              ],
+              ),
             ),
-          ),
+            BounceDialogCloseButton(
+              tooltip: _text('Close', 'Cerrar'),
+              onPressed: () => Navigator.of(context).pop(),
+            ),
+          ],
         ),
       ),
     );
   }
 
   Widget _field(BuildContext context, BalanceField field) {
-    final border = OutlineInputBorder(
-      borderRadius: BorderRadius.circular(7),
-      borderSide: BorderSide(
-        color: FactoryPalette.plaqueMuted.withValues(alpha: .68),
-      ),
-    );
     return Padding(
       padding: const EdgeInsets.only(bottom: 9),
-      child: TextFormField(
-        key: ValueKey('market-edit-${field.name}'),
+      child: WoodPlaqueTextFormField(
+        fieldKey: ValueKey('market-edit-${field.name}'),
+        plaqueType: WoodPlaqueTextFormFieldType.longRectangle,
         controller: _controllers[field],
         style: Theme.of(context).textTheme.bodyLarge?.copyWith(
           color: Colors.white,
@@ -608,26 +562,6 @@ class _MarketParameterDialogState extends State<_MarketParameterDialog> {
           helperText: widget.helpText(field),
           helperStyle: const TextStyle(color: FactoryPalette.plaqueMuted),
           helperMaxLines: 2,
-          filled: true,
-          fillColor: Colors.black.withValues(alpha: .18),
-          contentPadding: const EdgeInsets.symmetric(
-            horizontal: 12,
-            vertical: 10,
-          ),
-          enabledBorder: border,
-          border: border,
-          focusedBorder: border.copyWith(
-            borderSide: const BorderSide(
-              color: FactoryPalette.plaqueText,
-              width: 2,
-            ),
-          ),
-          errorBorder: border.copyWith(
-            borderSide: const BorderSide(color: Color(0xffffb4ab)),
-          ),
-          focusedErrorBorder: border.copyWith(
-            borderSide: const BorderSide(color: Color(0xffffb4ab), width: 2),
-          ),
           errorStyle: const TextStyle(color: Color(0xffffd9d3)),
         ),
         keyboardType: TextInputType.numberWithOptions(decimal: !field.whole),
@@ -642,6 +576,7 @@ class _MarketParameterDialogState extends State<_MarketParameterDialog> {
     child: WoodPlaqueButton(
       onPressed: onTap,
       size: WoodPlaqueSize.medium,
+      variant: WoodPlaqueConfig.gameSettingsAction,
       child: Text(
         label,
         textAlign: TextAlign.center,

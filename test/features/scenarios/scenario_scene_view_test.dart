@@ -54,7 +54,7 @@ void main() {
       MaterialApp(
         home: Scaffold(
           body: ScenarioSceneView(
-            definition: scene.copyWith(repeatGround: true),
+            definition: scene,
             pets: const [whiteHamster],
             active: false,
             simulate: false,

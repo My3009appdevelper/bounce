@@ -13,6 +13,7 @@ dependencies:
     sdk: flutter
   flame: ^1.38.2
   path_provider: ^2.1.5
+  crypto: ^3.0.7
   supabase_flutter: ^2.18.5
   uuid: ^4.7.0
 
@@ -27,9 +28,12 @@ flutter:
     - assets/scenarios/
     - assets/scenarios/resources/
     - assets/images/trees/
+    - assets/images/houses/
+    - assets/images/beds/
     - assets/images/rocks/
     - assets/images/lanterns/
     - assets/images/fruits/
+    - assets/images/floors/
     - assets/images/vehicles/
     - assets/images/pets/hamster/white/
     - assets/images/pets/hamster/cappuccino/

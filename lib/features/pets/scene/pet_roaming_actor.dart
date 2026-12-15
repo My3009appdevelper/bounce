@@ -58,13 +58,15 @@ class PetRoamingActor {
     Size bounds, {
     List<Rect> obstacles = const [],
     List<Rect> occupied = const [],
+    Rect? walkableBounds,
   }) {
     final size = renderSize(bounds);
+    final allowed = _worldArea(bounds, walkableBounds);
     final area = Rect.fromLTRB(
-      0,
-      0,
-      math.max(0.0, bounds.width - size),
-      math.max(0.0, bounds.height - size),
+      allowed.left,
+      allowed.top,
+      math.max(allowed.left, allowed.right - size),
+      math.max(allowed.top, allowed.bottom - size),
     );
     final position = _findSafePosition(
       area,
@@ -84,13 +86,18 @@ class PetRoamingActor {
     List<Rect> obstacles = const [],
     List<Rect> occupied = const [],
     double maxStartDelay = 0,
+    Rect? walkableBounds,
   }) {
     final size = renderSize(bounds);
+    final region = _worldArea(bounds, walkableBounds);
+    final inset = walkableBounds == null
+        ? 0.0
+        : math.min(size, math.min(region.width, region.height) / 4);
     final targetArea = Rect.fromLTRB(
-      0,
-      0,
-      math.max(0.0, bounds.width - size),
-      math.max(0.0, bounds.height - size),
+      region.left + inset,
+      region.top + inset,
+      math.max(region.left + inset, region.right - size - inset),
+      math.max(region.top + inset, region.bottom - size - inset),
     );
     final target = _findSafePosition(
       targetArea,
@@ -102,17 +109,17 @@ class PetRoamingActor {
     const edges = [0, 1, 2, 3];
     switch (edges[_random.nextInt(edges.length)]) {
       case 0:
-        x = -size;
-        y = _randomBetween(0, bounds.height - size);
+        x = walkableBounds == null ? -size : region.left;
+        y = _randomBetween(region.top, region.bottom - size);
       case 1:
-        x = bounds.width;
-        y = _randomBetween(0, bounds.height - size);
+        x = walkableBounds == null ? bounds.width : region.right - size;
+        y = _randomBetween(region.top, region.bottom - size);
       case 2:
-        x = _randomBetween(0, bounds.width - size);
-        y = -size;
+        x = _randomBetween(region.left, region.right - size);
+        y = walkableBounds == null ? -size : region.top;
       default:
-        x = _randomBetween(0, bounds.width - size);
-        y = bounds.height;
+        x = _randomBetween(region.left, region.right - size);
+        y = walkableBounds == null ? bounds.height : region.bottom - size;
     }
     final direction = target - Offset(x, y);
     final distance = direction.distance;
@@ -165,7 +172,12 @@ class PetRoamingActor {
     y = oldLimitY == 0 ? 0 : y / oldLimitY * newLimitY;
   }
 
-  void update(double dt, Size bounds, {List<Rect> obstacles = const []}) {
+  void update(
+    double dt,
+    Size bounds, {
+    List<Rect> obstacles = const [],
+    Rect? walkableBounds,
+  }) {
     if (_entryDelay > 0) {
       _entryDelay = math.max(0.0, _entryDelay - dt);
       if (_entryDelay > 0) return;
@@ -173,25 +185,28 @@ class PetRoamingActor {
     elapsed += dt;
     if (action == PetAction.walk) {
       final size = renderSize(bounds);
-      final limitX = math.max(0.0, bounds.width - size);
-      final limitY = math.max(0.0, bounds.height - size);
+      final allowed = _worldArea(bounds, walkableBounds);
+      final minimumX = allowed.left;
+      final minimumY = allowed.top;
+      final limitX = math.max(minimumX, allowed.right - size);
+      final limitY = math.max(minimumY, allowed.bottom - size);
       final distance = pet.speed * dt;
       var nextX = x + directionX * distance;
       var nextY = y + directionY * distance;
 
-      if (!_entering) {
+      if (!_entering || walkableBounds != null) {
         if (nextX >= limitX) {
           nextX = limitX;
           directionX = -directionX.abs();
-        } else if (nextX <= 0) {
-          nextX = 0;
+        } else if (nextX <= minimumX) {
+          nextX = minimumX;
           directionX = directionX.abs();
         }
         if (nextY >= limitY) {
           nextY = limitY;
           directionY = -directionY.abs();
-        } else if (nextY <= 0) {
-          nextY = 0;
+        } else if (nextY <= minimumY) {
+          nextY = minimumY;
           directionY = directionY.abs();
         }
       }
@@ -304,5 +319,15 @@ class PetRoamingActor {
     action = next;
     elapsed = 0;
     duration = nextDuration;
+  }
+
+  Rect _worldArea(Size bounds, Rect? allowed) {
+    final world = Offset.zero & bounds;
+    if (allowed == null) return world;
+    final intersection = allowed.intersect(world);
+    if (intersection.isEmpty) {
+      return Rect.fromLTWH(world.center.dx, world.center.dy, 0, 0);
+    }
+    return intersection;
   }
 }
