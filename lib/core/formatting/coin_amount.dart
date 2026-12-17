@@ -1,5 +1,27 @@
 import 'package:flutter/material.dart';
 
+/// Moneda de oro del juego (`assets/images/materials/moneda_oro.webp`, 128×128).
+class GoldCoinIcon extends StatelessWidget {
+  const GoldCoinIcon({this.size = 13, this.muted = false, super.key});
+
+  static const asset = 'assets/images/materials/moneda_oro.webp';
+
+  final double size;
+  final bool muted;
+
+  @override
+  Widget build(BuildContext context) {
+    final coin = Image.asset(
+      asset,
+      width: size,
+      height: size,
+      filterQuality: FilterQuality.medium,
+      excludeFromSemantics: true,
+    );
+    return muted ? Opacity(opacity: .55, child: coin) : coin;
+  }
+}
+
 class CoinAmount extends StatelessWidget {
   const CoinAmount(
     this.amount, {
@@ -20,18 +42,13 @@ class CoinAmount extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final spanish = Localizations.localeOf(context).languageCode == 'es';
-    final gold = color ?? theme.colorScheme.tertiary;
     return Semantics(
       label: spanish ? '$amount de oro' : '$amount gold',
       excludeSemantics: true,
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(
-            Icons.monetization_on_rounded,
-            size: iconSize,
-            color: gold.withValues(alpha: muted ? .55 : 1),
-          ),
+          GoldCoinIcon(size: iconSize, muted: muted),
           const SizedBox(width: 4),
           Text(
             amount,

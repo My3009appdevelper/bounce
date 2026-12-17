@@ -1,10 +1,10 @@
-import 'package:bounce_ball/shared/widgets/progress/factory_progress_bar.dart';
+import '../../../shared/widgets/progress/pixel_progress.dart';
 import 'package:flutter/material.dart';
 
 import '../../../shared/widgets/dialogs/bounce_dialog.dart';
 import '../../../shared/artwork/fruit_palette.dart';
+import '../../gacha/presentation/pet_stat_plaques.dart';
 import '../domain/pet_balance.dart';
-import '../../factory/domain/progress.dart';
 import '../catalog/pet_catalog.dart';
 import '../../home/domain/home_simulation.dart';
 
@@ -58,77 +58,66 @@ void showPetProgress(
                                 ))
                             .clamp(0, required);
 
-                    final fraction = required > 0
-                        ? (done / required).clamp(0.0, 1.0).toDouble()
-                        : 0.0;
-
-                    return Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        // Nombre de la mascota.
-                        // Cartel rectangular largo de madera.
-                        BounceDialogTitle(
-                          child: Text(name, textAlign: TextAlign.center),
-                        ),
-
-                        const SizedBox(height: 8),
-
-                        // Imagen transparente de la mascota.
-                        SizedBox(
-                          width: 144,
-                          height: 144,
-                          child: Image.asset(
-                            pet.constructionAsset,
-                            fit: BoxFit.contain,
-                            filterQuality: FilterQuality.none,
+                    return SingleChildScrollView(
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          // Nombre de la mascota.
+                          // Cartel rectangular largo de madera.
+                          BounceDialogTitle(
+                            child: Text(name, textAlign: TextAlign.center),
                           ),
-                        ),
 
-                        const SizedBox(height: 16),
+                          const SizedBox(height: 8),
 
-                        // Nivel actual y siguiente nivel.
-                        Text(
-                          '${es ? 'Nivel' : 'Level'} '
-                          '$level → ${level + 1}',
-                          textAlign: TextAlign.center,
-                          style: textStyle?.copyWith(
-                            fontSize: 16,
-                            fontWeight: FontWeight.w800,
+                          // Imagen transparente de la mascota.
+                          SizedBox(
+                            width: 144,
+                            height: 144,
+                            child: Image.asset(
+                              pet.constructionAsset,
+                              key: const ValueKey('pet-progress-image'),
+                              fit: BoxFit.contain,
+                              filterQuality: FilterQuality.none,
+                            ),
                           ),
-                        ),
 
-                        const SizedBox(height: 8),
+                          const SizedBox(height: 12),
 
-                        // Barra de progreso y píxeles construidos.
-                        Row(
-                          children: [
-                            Expanded(
-                              flex: 6,
-                              child: FactoryProgressBar(
-                                value: fraction,
-                                height: 20,
-                              ),
+                          // Nivel actual.
+                          Text(
+                            '${es ? 'Nivel' : 'Level'} $level',
+                            key: const ValueKey('pet-progress-level'),
+                            textAlign: TextAlign.center,
+                            style: textStyle?.copyWith(
+                              fontSize: 18,
+                              fontWeight: FontWeight.w800,
                             ),
+                          ),
 
-                            const SizedBox(width: 10),
+                          const SizedBox(height: 8),
 
-                            // Píxeles hechos / requeridos.
-                            Expanded(
-                              flex: 4,
-                              child: FittedBox(
-                                fit: BoxFit.scaleDown,
-                                child: Text(
-                                  '${formatWholeNumber(done.toInt())} / ${formatWholeNumber(required.toInt())} px',
-                                  textAlign: TextAlign.center,
-                                  style: textStyle?.copyWith(fontSize: 12),
-                                ),
-                              ),
-                            ),
-                          ],
-                        ),
+                          // "Nivel N:" a la izquierda, la barra a la derecha y
+                          // los píxeles debajo (igual que en las construcciones).
+                          PixelProgress(
+                            done: done.toInt(),
+                            required: required.toInt(),
+                            label: '${es ? 'Nivel' : 'Level'} ${level + 1}:',
+                            labelKey: const ValueKey('pet-progress-next-level'),
+                            barKey: const ValueKey('pet-progress-bar'),
+                            pixelsKey: const ValueKey('pet-progress-pixels'),
+                          ),
 
-                        const SizedBox(height: 4),
-                      ],
+                          const SizedBox(height: 14),
+
+                          // Pedazos, estrellas y px/s en cuadrados de madera.
+                          PetStatPlaques(
+                            progress: simulation.progress,
+                            pet: pet,
+                            level: level,
+                          ),
+                        ],
+                      ),
                     );
                   },
                 ),

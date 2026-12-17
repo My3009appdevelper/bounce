@@ -18,10 +18,19 @@ enum PlayerSaveSyncAction {
 }
 
 class PlayerSaveSyncResult {
-  const PlayerSaveSyncResult(this.action, {this.remoteSave});
+  const PlayerSaveSyncResult(
+    this.action, {
+    this.remoteSave,
+    this.knownAccount = false,
+  });
 
   final PlayerSaveSyncAction action;
   final RemotePlayerSave? remoteSave;
+
+  /// En un conflicto: este dispositivo ya había sincronizado esta cuenta antes,
+  /// así que ambos lados son versiones de la misma partida. Si es false (por
+  /// ejemplo, un invitado frente a una cuenta existente) decide el jugador.
+  final bool knownAccount;
 }
 
 class PlayerSaveSyncMetadata {
@@ -97,6 +106,10 @@ class FilePlayerSaveSyncMetadataRepository
     }
   }
 
+  Future<void> clear() async {
+    if (await _file.exists()) await _file.delete();
+  }
+
   @override
   Future<void> save(PlayerSaveSyncMetadata metadata) async {
     await _file.parent.create(recursive: true);
@@ -150,7 +163,9 @@ class PlayerSaveSyncCoordinator {
         continue;
       }
 
-      if (!hasLocalState) {
+      // Si este dispositivo no había sincronizado esta cuenta, se pregunta aunque
+      // esté vacío: al entrar con una cuenta existente el jugador decide.
+      if (!hasLocalState && metadata?.userId == userId) {
         return PlayerSaveSyncResult(
           PlayerSaveSyncAction.restoreCloud,
           remoteSave: remoteSave,
@@ -194,15 +209,18 @@ class PlayerSaveSyncCoordinator {
       return PlayerSaveSyncResult(
         PlayerSaveSyncAction.conflict,
         remoteSave: remoteSave,
+        knownAccount: metadata?.userId == userId,
       );
     }
 
     final latest = await _backend.loadOwnSave();
+    final latestMetadata = await _metadataRepository.load();
     return PlayerSaveSyncResult(
       latest == null
           ? PlayerSaveSyncAction.noLocalOrCloudSave
           : PlayerSaveSyncAction.conflict,
       remoteSave: latest,
+      knownAccount: latestMetadata?.userId == userId,
     );
   }
 
@@ -257,6 +275,8 @@ class PlayerSaveSyncCoordinator {
     final data = snapshot.toJson();
     final progress = Map<String, dynamic>.from(data['progress'] as Map);
     progress.remove('community_unlocks');
+    // Que pase el tiempo no es un cambio de partida.
+    progress.remove('last_seen_ms');
     if (progress['home_land_expansion_level'] == 0) {
       progress.remove('home_land_expansion_level');
     }

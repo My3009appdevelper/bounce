@@ -15,10 +15,15 @@ class WoodPlaqueButton extends StatelessWidget {
     this.fitChild = true,
     this.tooltip,
     this.disabledOpacity = .5,
+    this.onLongPress,
   });
 
   final Widget child;
   final VoidCallback? onPressed;
+
+  /// Acción al mantener pulsado. Con ella, el nombre emergente ya no usa ese
+  /// gesto.
+  final VoidCallback? onLongPress;
   final WoodPlaqueSize size;
   final WoodPlaqueVariant? variant;
   final Size? dimensions;
@@ -36,6 +41,7 @@ class WoodPlaqueButton extends StatelessWidget {
         opacity: onPressed == null ? disabledOpacity : 1,
         child: InkWell(
           onTap: onPressed,
+          onLongPress: onLongPress,
           child: WoodPlaque(
             size: size,
             variant: variant,
@@ -49,7 +55,11 @@ class WoodPlaqueButton extends StatelessWidget {
     );
 
     if (tooltip case final value?) {
-      button = Tooltip(message: value, child: button);
+      button = Tooltip(
+        message: value,
+        triggerMode: onLongPress == null ? null : TooltipTriggerMode.manual,
+        child: button,
+      );
     }
     return button;
   }

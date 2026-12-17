@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
@@ -5,7 +7,51 @@ import '../config/supabase_config.dart';
 import 'supabase_service.dart';
 
 class AuthService {
+  // Google muestra siempre el selector de cuentas. Sin esto, el navegador del
+  // teléfono reutiliza la cuenta activa y no deja elegir otra.
+  static const Map<String, String> _googleAccountChooser = {
+    'prompt': 'select_account',
+  };
   static Future<void>? _pending;
+  static StreamSubscription<AuthState>? _linkWatch;
+  static bool _linkAttemptPending = false;
+  // La pantalla guarda la clave de salida del invitado antes de entrar a otra
+  // cuenta. No cambia las mascotas: eso pasa al elegir Progreso de la nube.
+  static Future<void> Function()? beforeEnteringExistingAccount;
+
+  /// Botón único "Ingreso Google". Si la cuenta de Google es nueva, se
+  /// vincula al jugador actual. Si ya pertenece a otro jugador, Supabase
+  /// devuelve identity_already_exists y se entra con esa cuenta sin preguntar.
+  static Future<bool> continueWithGoogle() async {
+    await ensureSession();
+    _linkWatch ??= SupabaseService.client.auth.onAuthStateChange.listen(
+      (state) {
+        final user = state.session?.user;
+        if (user != null && !user.isAnonymous) _linkAttemptPending = false;
+      },
+      onError: (Object error) {
+        if (!_linkAttemptPending || !isIdentityAlreadyExists(error)) return;
+        _linkAttemptPending = false;
+        unawaited(_signInAfterFailedLink());
+      },
+    );
+    _linkAttemptPending = true;
+    return linkGoogleIdentity();
+  }
+
+  static Future<void> _signInAfterFailedLink() async {
+    try {
+      await signInWithGoogle();
+    } on Object catch (error, stackTrace) {
+      debugPrint('[AUTH][GOOGLE_SIGN_IN] $error');
+      debugPrintStack(stackTrace: stackTrace);
+    }
+  }
+
+  /// Supabase informa identity_already_exists cuando la cuenta de Google ya
+  /// pertenece a otro jugador y no se puede vincular.
+  static bool isIdentityAlreadyExists(Object error) =>
+      error is AuthException && error.statusCode == 'identity_already_exists';
 
   static Future<void> ensureSession() async {
     debugPrint('[AUTH] Session requested');
@@ -38,6 +84,7 @@ class AuthService {
     return auth.linkIdentity(
       OAuthProvider.google,
       redirectTo: SupabaseConfig.authRedirectUrl,
+      queryParams: _googleAccountChooser,
     );
   }
 
@@ -47,9 +94,11 @@ class AuthService {
   /// are not merged.
   static Future<bool> signInWithGoogle() async {
     await SupabaseService.initialize();
+    await beforeEnteringExistingAccount?.call();
     return SupabaseService.client.auth.signInWithOAuth(
       OAuthProvider.google,
       redirectTo: SupabaseConfig.authRedirectUrl,
+      queryParams: _googleAccountChooser,
     );
   }
 

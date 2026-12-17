@@ -845,6 +845,286 @@
         "height": 0.008
       },
       "blocks_movement": true
+    },
+    "ramas_tronco_hueco": {
+      "kind": "decoration",
+      "scale": 1.0,
+      "anchor": { "x": 0.5, "y": 1.0 },
+      "depth": "y",
+      "depth_offset": 0.0,
+      "collision_offset": {
+        "x": -0.011,
+        "y": -0.008,
+        "width": 0.022,
+        "height": 0.008
+      },
+      "blocks_movement": true
+    },
+    "ramas_arbol": {
+      "kind": "decoration",
+      "scale": 1.0,
+      "anchor": { "x": 0.5, "y": 1.0 },
+      "depth": "y",
+      "depth_offset": 0.0,
+      "collision_offset": {
+        "x": -0.011,
+        "y": -0.008,
+        "width": 0.022,
+        "height": 0.008
+      },
+      "blocks_movement": true
+    },
+    "ramas_caja": {
+      "kind": "decoration",
+      "scale": 1.0,
+      "anchor": { "x": 0.5, "y": 1.0 },
+      "depth": "y",
+      "depth_offset": 0.0,
+      "collision_offset": {
+        "x": -0.011,
+        "y": -0.008,
+        "width": 0.022,
+        "height": 0.008
+      },
+      "blocks_movement": true
+    },
+    "hojas_arbusto_otono": {
+      "kind": "decoration",
+      "scale": 1.0,
+      "anchor": { "x": 0.5, "y": 1.0 },
+      "depth": "y",
+      "depth_offset": 0.0,
+      "collision_offset": {
+        "x": -0.011,
+        "y": -0.008,
+        "width": 0.022,
+        "height": 0.008
+      },
+      "blocks_movement": true
+    },
+    "hojas_refugio": {
+      "kind": "decoration",
+      "scale": 1.0,
+      "anchor": { "x": 0.5, "y": 1.0 },
+      "depth": "y",
+      "depth_offset": 0.0,
+      "collision_offset": {
+        "x": -0.011,
+        "y": -0.008,
+        "width": 0.022,
+        "height": 0.008
+      },
+      "blocks_movement": true
+    },
+    "madera_tocones": {
+      "kind": "decoration",
+      "scale": 1.0,
+      "anchor": { "x": 0.5, "y": 1.0 },
+      "depth": "y",
+      "depth_offset": 0.0,
+      "collision_offset": {
+        "x": -0.011,
+        "y": -0.008,
+        "width": 0.022,
+        "height": 0.008
+      },
+      "blocks_movement": true
+    },
+    "madera_almacen": {
+      "kind": "decoration",
+      "scale": 1.0,
+      "anchor": { "x": 0.5, "y": 1.0 },
+      "depth": "y",
+      "depth_offset": 0.0,
+      "collision_offset": {
+        "x": -0.011,
+        "y": -0.008,
+        "width": 0.022,
+        "height": 0.008
+      },
+      "blocks_movement": true
+    },
+    "piedra_madriguera": {
+      "kind": "decoration",
+      "scale": 1.0,
+      "anchor": { "x": 0.5, "y": 1.0 },
+      "depth": "y",
+      "depth_offset": 0.0,
+      "collision_offset": {
+        "x": -0.011,
+        "y": -0.008,
+        "width": 0.022,
+        "height": 0.008
+      },
+      "blocks_movement": true
+    },
+    "piedra_rocas_musgo": {
+      "kind": "decoration",
+      "scale": 1.0,
+      "anchor": { "x": 0.5, "y": 1.0 },
+      "depth": "y",
+      "depth_offset": 0.0,
+      "collision_offset": {
+        "x": -0.011,
+        "y": -0.008,
+        "width": 0.022,
+        "height": 0.008
+      },
+      "blocks_movement": true
+    },
+    "mineral_mina": {
+      "kind": "decoration",
+      "scale": 1.0,
+      "anchor": { "x": 0.5, "y": 1.0 },
+      "depth": "y",
+      "depth_offset": 0.0,
+      "collision_offset": {
+        "x": -0.011,
+        "y": -0.008,
+        "width": 0.022,
+        "height": 0.008
+      },
+      "blocks_movement": true
+    },
+    "cerca_ramas": {
+      "kind": "decoration",
+      "scale": 1.0,
+      "anchor": { "x": 0.5, "y": 1.0 },
+      "depth": "y",
+      "depth_offset": 0.0,
+      "collision_offset": {
+        "x": -0.011,
+        "y": -0.008,
+        "width": 0.022,
+        "height": 0.008
+      },
+      "blocks_movement": true
+    },
+    "banco_rustico": {
+      "kind": "decoration",
+      "scale": 1.0,
+      "anchor": { "x": 0.5, "y": 1.0 },
+      "depth": "y",
+      "depth_offset": 0.0,
+      "collision_offset": {
+        "x": -0.011,
+        "y": -0.008,
+        "width": 0.022,
+        "height": 0.008
+      },
+      "blocks_movement": true
+    },
+    "arco_bosque": {
+      "kind": "decoration",
+      "scale": 1.0,
+      "anchor": { "x": 0.5, "y": 1.0 },
+      "depth": "y",
+      "depth_offset": 0.0,
+      "collision_offset": {
+        "x": -0.011,
+        "y": -0.008,
+        "width": 0.022,
+        "height": 0.008
+      },
+      "blocks_movement": false
+    },
+    "refugio_palitos": {
+      "kind": "decoration",
+      "scale": 1.0,
+      "anchor": { "x": 0.5, "y": 1.0 },
+      "depth": "y",
+      "depth_offset": 0.0,
+      "collision_offset": {
+        "x": -0.011,
+        "y": -0.008,
+        "width": 0.022,
+        "height": 0.008
+      },
+      "blocks_movement": true
+    },
+    "pabellon_bosque": {
+      "kind": "decoration",
+      "scale": 1.0,
+      "anchor": { "x": 0.5, "y": 1.0 },
+      "depth": "y",
+      "depth_offset": 0.0,
+      "collision_offset": {
+        "x": -0.011,
+        "y": -0.008,
+        "width": 0.022,
+        "height": 0.008
+      },
+      "blocks_movement": true
+    },
+    "refugio_hojas": {
+      "kind": "decoration",
+      "scale": 1.0,
+      "anchor": { "x": 0.5, "y": 1.0 },
+      "depth": "y",
+      "depth_offset": 0.0,
+      "collision_offset": {
+        "x": -0.011,
+        "y": -0.008,
+        "width": 0.022,
+        "height": 0.008
+      },
+      "blocks_movement": true
+    },
+    "columpio_bosque": {
+      "kind": "decoration",
+      "scale": 1.0,
+      "anchor": { "x": 0.5, "y": 1.0 },
+      "depth": "y",
+      "depth_offset": 0.0,
+      "collision_offset": {
+        "x": -0.011,
+        "y": -0.008,
+        "width": 0.022,
+        "height": 0.008
+      },
+      "blocks_movement": true
+    },
+    "arco_vegetal": {
+      "kind": "decoration",
+      "scale": 1.0,
+      "anchor": { "x": 0.5, "y": 1.0 },
+      "depth": "y",
+      "depth_offset": 0.0,
+      "collision_offset": {
+        "x": -0.011,
+        "y": -0.008,
+        "width": 0.022,
+        "height": 0.008
+      },
+      "blocks_movement": false
+    },
+    "mirador_elevado": {
+      "kind": "decoration",
+      "scale": 1.0,
+      "anchor": { "x": 0.5, "y": 1.0 },
+      "depth": "y",
+      "depth_offset": 0.0,
+      "collision_offset": {
+        "x": -0.011,
+        "y": -0.008,
+        "width": 0.022,
+        "height": 0.008
+      },
+      "blocks_movement": true
+    },
+    "santuario_bosque": {
+      "kind": "decoration",
+      "scale": 1.0,
+      "anchor": { "x": 0.5, "y": 1.0 },
+      "depth": "y",
+      "depth_offset": 0.0,
+      "collision_offset": {
+        "x": -0.011,
+        "y": -0.008,
+        "width": 0.022,
+        "height": 0.008
+      },
+      "blocks_movement": true
     }
   }
 }

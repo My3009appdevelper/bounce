@@ -4,4 +4,11 @@
          to allow setting breakpoints, to provide hot reload, etc.
     -->
     <uses-permission android:name="android.permission.INTERNET"/>
+    <application>
+        <!-- MuMu/Android 15: evitar la ruta Vulkan y usar Impeller con OpenGL.
+             Solo en desarrollo: la app publicada usa lo que Flutter elija. -->
+        <meta-data
+            android:name="io.flutter.embedding.android.ImpellerBackend"
+            android:value="opengles" />
+    </application>
 </manifest>

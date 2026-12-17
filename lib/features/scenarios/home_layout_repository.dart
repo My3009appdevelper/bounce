@@ -64,6 +64,16 @@ class HomeLayoutRepository {
     await file.writeAsString(id);
   }
 
+  /// Borra las distribuciones de Home de este dispositivo y la selección. Se usa
+  /// al reiniciar la partida y al cerrar sesión, para que el siguiente jugador no
+  /// herede el acomodo anterior.
+  Future<void> clearLocalLayouts() async {
+    final directory = Directory(
+      '${profileDirectory.path}${Platform.pathSeparator}home-layouts',
+    );
+    if (await directory.exists()) await directory.delete(recursive: true);
+  }
+
   /// Exports the three fixed Home layouts as one player-save section.
   ///
   /// The global object-physics configuration stays outside the layouts, as it
@@ -106,6 +116,26 @@ class HomeLayoutRepository {
     }
 
     return {'selected_id': await loadSelectedLayoutId(), 'layouts': layouts};
+  }
+
+  /// Ids de los objetos que hay colocados en las distribuciones guardadas de
+  /// Home (las tres). Los archivos ilegibles se ignoran.
+  Future<Set<String>> placedAssetIds() async {
+    final ids = <String>{};
+    for (final id in _layoutIds) {
+      final file = await _fileFor(id);
+      if (!await file.exists()) continue;
+      try {
+        final decoded = jsonDecode(await file.readAsString());
+        if (decoded is! Map<String, dynamic>) continue;
+        for (final object in ScenarioDefinition.fromJson(decoded).objects) {
+          ids.add(object.assetId);
+        }
+      } on Object {
+        continue;
+      }
+    }
+    return ids;
   }
 
   /// Reports whether this profile has Home edits beyond its empty defaults.
@@ -243,7 +273,7 @@ class HomeLayoutRepository {
         ),
       );
 
-  ScenarioDefinition _normalize(
+  static ScenarioDefinition _normalize(
     ScenarioDefinition scene, {
     required int index,
     required Set<String> allowedAssetIds,
@@ -254,7 +284,7 @@ class HomeLayoutRepository {
         )
         ? scene.groundAsset
         : scenarioEnvironments.first.groundAsset;
-    return _assetConfigurationRepository.applyTo(
+    return ScenarioAssetConfigurationRepository.instance.applyTo(
       scene.copyWith(
         id: _layoutIds[index],
         name: 'Home ${index + 1}',
@@ -269,6 +299,25 @@ class HomeLayoutRepository {
         ],
         assetVariants: const {},
       ),
+    );
+  }
+
+  /// Distribución de otro jugador, lista para dibujar (solo mirar). Se quitan
+  /// los objetos que esta versión del juego no conoce. No toca archivos.
+  static Future<ScenarioDefinition> visitLayout(
+    Map<String, dynamic> raw,
+  ) async {
+    await loadScenarioCatalog();
+    await ScenarioAssetConfigurationRepository.instance.load();
+    final scene = ScenarioDefinition.fromJson(raw);
+    final index = _layoutIds.indexOf(scene.id);
+    return _normalize(
+      scene,
+      index: index < 0 ? 0 : index,
+      allowedAssetIds: {
+        for (final object in scene.objects)
+          if (scenarioAssetById(object.assetId) != null) object.assetId,
+      },
     );
   }
 

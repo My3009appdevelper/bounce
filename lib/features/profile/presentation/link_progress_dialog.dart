@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../../../core/services/auth_service.dart';
 import '../../../shared/widgets/dialogs/bounce_dialog.dart';
+import 'google_login_button.dart';
 
 /// Invitación única por sesión a vincular Google después del primer arte.
 ///
@@ -36,7 +37,7 @@ class _LinkProgressDialogState extends State<LinkProgressDialog> {
       _error = null;
     });
     try {
-      final launched = await AuthService.linkGoogleIdentity();
+      final launched = await AuthService.continueWithGoogle();
       if (!mounted) return;
       if (launched) {
         // Google se abrió en el navegador; el progreso se sincroniza al volver.
@@ -54,21 +55,12 @@ class _LinkProgressDialogState extends State<LinkProgressDialog> {
       debugPrint('[LINK PROMPT][GOOGLE] $error');
       debugPrintStack(stackTrace: stackTrace);
       if (!mounted) return;
-      final message = error.toString().toLowerCase();
-      final alreadyUsed =
-          message.contains('already linked') ||
-          message.contains('identity is already');
       setState(() {
         _linking = false;
-        _error = alreadyUsed
-            ? _text(
-                'This Google account already belongs to another player. Use Profile → Sign in with Google to open it. The accounts are not merged.',
-                'Esta cuenta de Google ya pertenece a otro jugador. Usa Perfil → Ingresar con Google para entrar a ella. Las cuentas no se combinan.',
-              )
-            : _text(
-                'Google could not be linked. Check your connection and try again.',
-                'No se pudo vincular Google. Revisa tu conexión e inténtalo de nuevo.',
-              );
+        _error = _text(
+          'Google could not be linked. Check your connection and try again.',
+          'No se pudo vincular Google. Revisa tu conexión e inténtalo de nuevo.',
+        );
       });
     }
   }
@@ -110,16 +102,7 @@ class _LinkProgressDialogState extends State<LinkProgressDialog> {
         ],
       ),
       actions: [
-        WoodPlaqueDialogButton(
-          label: _text('Later', 'Más tarde'),
-          onPressed: _linking ? null : () => Navigator.pop(context),
-        ),
-        WoodPlaqueDialogButton(
-          label: _linking
-              ? _text('Opening Google…', 'Abriendo Google…')
-              : _text('Link Google', 'Vincular Google'),
-          onPressed: _linking ? null : _link,
-        ),
+        GoogleLoginButton(busy: _linking, onPressed: _linking ? null : _link),
       ],
     );
   }

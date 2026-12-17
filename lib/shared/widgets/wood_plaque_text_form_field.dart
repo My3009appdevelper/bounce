@@ -98,7 +98,7 @@ class WoodPlaqueTextFormField extends StatelessWidget {
                   crossAxisAlignment: WrapCrossAlignment.center,
                   spacing: 6,
                   children: [
-                    if (decoration.prefixIcon case final icon?) icon,
+                    ?decoration.prefixIcon,
                     if (title case final titleWidget?)
                       DefaultTextStyle(
                         style: titleStyle ?? const TextStyle(),

@@ -1,0 +1,315 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
+<title>Duelo de Huellas (prueba)</title>
+<style>
+  body { margin: 0; background: #2f3d22; color: #fff6e0; font: 700 14px system-ui, sans-serif;
+         display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 8px; }
+  h1 { margin: 0; font-size: 18px; }
+  #marcador { display: flex; width: 360px; max-width: 100%; height: 22px; border-radius: 6px;
+              overflow: hidden; background: #5a4a32; }
+  #marcador div { display: flex; align-items: center; justify-content: center; white-space: nowrap;
+                  overflow: hidden; font-size: 12px; color: #2b1d10; }
+  canvas { touch-action: none; border-radius: 10px; max-width: 100%; height: auto; max-height: 68vh; }
+  #estado { min-height: 34px; text-align: center; max-width: 360px; }
+  .fila { display: flex; gap: 6px; flex-wrap: wrap; justify-content: center; }
+  button { font: inherit; background: #7a5230; color: #fff6e0; border: 2px solid #3b2a18;
+           border-radius: 8px; padding: 7px 10px; cursor: pointer; }
+  button.elegido { background: #c98a3c; outline: 2px solid #fff6e0; }
+  button:disabled { opacity: .45; cursor: default; }
+  small { opacity: .75; max-width: 360px; text-align: center; font-weight: 500; }
+</style>
+</head>
+<body>
+<h1>Duelo de Huellas <small>(prueba desechable)</small></h1>
+<div id="marcador"></div>
+<canvas id="arena" width="720" height="1040"></canvas>
+<div id="estado"></div>
+<div class="fila" id="especies"></div>
+<div class="fila">
+  <button id="accion">¡Disparar!</button>
+  <button id="quitar">Quitar mascotas</button>
+  <button id="dificultad"></button>
+</div>
+<small id="record"></small>
+
+<script src="juego.js"></script>
+<script>
+const lienzo = document.getElementById('arena');
+const ctx = lienzo.getContext('2d');
+const COLORES = ['#4ab3ff', '#ff6b6b', '#ffd23f', '#b98cff'];
+const NOMBRES = ['Tú', 'Rojo', 'Oro', 'Lila'];
+
+// Tus dibujos, directo de la carpeta del juego (tiras de cuadros de 128).
+const RUTAS = { hamster: 'hamster/white', conejo: 'rabbit/white', huron: 'ferret/sable', gato: 'cat/black' };
+const dibujos = {};
+for (const [especie, ruta] of Object.entries(RUTAS)) {
+  dibujos[especie] = {};
+  for (const accion of ['idle', 'happy']) {
+    const imagen = new Image();
+    imagen.src = `../../assets/images/pets/${ruta}/${accion}.webp`;
+    dibujos[especie][accion] = imagen;
+  }
+}
+
+let partida, especie = 'hamster', fuertes = false, fase = 'preparar';
+let ganadas = 0, jugadas = 0, anterior = null;
+
+function nueva() {
+  partida = crearPartida({ rivalesFuertes: fuertes });
+  fase = 'preparar';
+  refrescar();
+}
+
+function refrescar() {
+  const mias = partida.jugadores[0].mascotas;
+  const estado = document.getElementById('estado');
+  if (fase === 'preparar') {
+    estado.textContent = mias.length < 3
+      ? `Toca la arena para colocar tus mascotas (${mias.length}/3). ${ESPECIES[especie].nombre}: ${ESPECIES[especie].grito}.`
+      : 'Arrastra en la arena para apuntar tu cañón y dispara.';
+  } else if (fase === 'jugando') {
+    estado.textContent = partida.jugadores[0].grito
+      ? 'Ya usaste tu grito. ¡A ver quién gana!'
+      : 'UN SOLO GRITO: toca una mascota tuya en el momento justo.';
+  }
+  const accion = document.getElementById('accion');
+  accion.textContent = fase === 'fin' ? 'Otra vez' : '¡Disparar!';
+  accion.disabled = fase === 'jugando' || (fase === 'preparar' && mias.length < 3);
+  document.getElementById('quitar').disabled = fase !== 'preparar' || !mias.length;
+  const dif = document.getElementById('dificultad');
+  dif.textContent = fuertes ? 'Rivales: 30% más fuertes' : 'Rivales: de tu nivel';
+  dif.disabled = fase === 'jugando';
+  for (const boton of document.querySelectorAll('#especies button')) {
+    boton.classList.toggle('elegido', boton.dataset.especie === especie);
+    boton.disabled = fase !== 'preparar';
+  }
+  document.getElementById('record').textContent =
+    jugadas ? `Has ganado ${ganadas} de ${jugadas} duelos.` : 'Los rivales colocan sus mascotas en secreto.';
+}
+
+for (const [clave, datos] of Object.entries(ESPECIES)) {
+  const boton = document.createElement('button');
+  boton.textContent = datos.nombre;
+  boton.title = datos.grito;
+  boton.dataset.especie = clave;
+  boton.onclick = () => { especie = clave; refrescar(); };
+  document.getElementById('especies').appendChild(boton);
+}
+document.getElementById('accion').onclick = () => {
+  if (fase === 'fin') return nueva();
+  disparar(partida);
+  fase = 'jugando';
+  refrescar();
+};
+document.getElementById('quitar').onclick = () => { partida.jugadores[0].mascotas = []; refrescar(); };
+document.getElementById('dificultad').onclick = () => {
+  fuertes = !fuertes;
+  ganadas = jugadas = 0;
+  nueva();
+};
+
+function punto(evento) {
+  const marco = lienzo.getBoundingClientRect();
+  return { x: (evento.clientX - marco.left) * 360 / marco.width,
+           y: (evento.clientY - marco.top) * 520 / marco.height };
+}
+let apuntando = false;
+function apuntar(p) {
+  const yo = partida.jugadores[0];
+  yo.angulo = Math.atan2(p.y - yo.canon.y, p.x - yo.canon.x);
+}
+lienzo.onpointerdown = evento => {
+  const p = punto(evento);
+  const mias = partida.jugadores[0].mascotas;
+  if (fase === 'preparar') {
+    if (mias.length < 3) {
+      ponerMascota(partida, 0, especie, p.x, p.y);
+      refrescar();
+    } else {
+      apuntando = true;
+      apuntar(p);
+    }
+  } else if (fase === 'jugando') {
+    const i = mias.findIndex(m => Math.hypot(m.x - p.x, m.y - p.y) < 28);
+    if (i >= 0 && gritar(partida, 0, i)) refrescar();
+  }
+};
+lienzo.onpointermove = evento => { if (apuntando) apuntar(punto(evento)); };
+onpointerup = () => { apuntando = false; };
+
+function circulo(x, y, r, color) {
+  ctx.fillStyle = color;
+  ctx.beginPath();
+  ctx.arc(x, y, r, 0, Math.PI * 2);
+  ctx.fill();
+}
+
+function dibujar(reloj) {
+  ctx.setTransform(2, 0, 0, 2, 0, 0);
+  ctx.imageSmoothingEnabled = false;
+  ctx.fillStyle = '#87a85c';
+  ctx.fillRect(0, 0, 360, 520);
+
+  // Borde de la fruta.
+  ctx.fillStyle = '#4a3218';
+  partida.celdas.forEach((dueno, i) => {
+    if (dueno !== -2) {
+      ctx.fillRect((i % COLUMNAS) * CELDA - 3, Math.floor(i / COLUMNAS) * CELDA - 3, CELDA + 6, CELDA + 6);
+    }
+  });
+  partida.celdas.forEach((dueno, i) => {
+    if (dueno === -2) return;
+    ctx.fillStyle = dueno === -1 ? '#fbeccb' : COLORES[dueno];
+    ctx.fillRect((i % COLUMNAS) * CELDA, Math.floor(i / COLUMNAS) * CELDA, CELDA - .5, CELDA - .5);
+  });
+
+  for (const r of partida.rocas) {
+    circulo(r.x, r.y + 2, r.r, '#4d4a55');
+    circulo(r.x, r.y - 1, r.r - 2, '#8e8b94');
+  }
+
+  partida.jugadores.forEach((j, i) => {
+    circulo(j.canon.x, j.canon.y, 17, '#3b2a18');
+    circulo(j.canon.x, j.canon.y, 13, COLORES[i]);
+    ctx.strokeStyle = '#3b2a18';
+    ctx.lineWidth = 9;
+    ctx.beginPath();
+    ctx.moveTo(j.canon.x, j.canon.y);
+    ctx.lineTo(j.canon.x + Math.cos(j.angulo) * 28, j.canon.y + Math.sin(j.angulo) * 28);
+    if (i === 0 || fase !== 'preparar') ctx.stroke();
+
+    // En preparar solo se ven mis mascotas: las rivales son secretas.
+    if (i > 0 && fase === 'preparar') return;
+    for (const m of j.mascotas) {
+      ctx.globalAlpha = .75;
+      circulo(m.x, m.y + 10, 15, COLORES[i]);
+      ctx.globalAlpha = 1;
+      const accion = m.feliz > 0 ? 'happy' : 'idle';
+      const imagen = dibujos[m.especie][accion];
+      const cuadros = accion === 'happy' ? 6 : 4;
+      const cuadro = Math.floor(reloj / 160) % cuadros;
+      if (imagen.complete && imagen.naturalWidth) {
+        const tam = m.feliz > 0 ? 50 : 40;
+        ctx.drawImage(imagen, cuadro * 128, 0, 128, 128, m.x - tam / 2, m.y - tam / 2 - 4, tam, tam);
+      } else {
+        ctx.fillStyle = '#2b1d10';
+        ctx.fillText(ESPECIES[m.especie].nombre, m.x - 18, m.y);
+      }
+    }
+  });
+
+  const yo = partida.jugadores[0];
+  if (fase === 'preparar' && yo.mascotas.length === 3) {
+    ctx.strokeStyle = '#1c6fb5';
+    ctx.lineWidth = 3;
+    ctx.setLineDash([7, 7]);
+    ctx.beginPath();
+    let x = yo.canon.x, y = yo.canon.y, dx = Math.cos(yo.angulo), dy = Math.sin(yo.angulo);
+    ctx.moveTo(x, y);
+    for (let n = 0, rebotes = 0; n < 150 && rebotes < 2; n++) {
+      x += dx * 4; y += dy * 4;
+      if (x < 9 || x > 351) { dx = -dx; rebotes++; }
+      if (y < 9 || y > 511) { dy = -dy; rebotes++; }
+      ctx.lineTo(x, y);
+    }
+    ctx.stroke();
+    ctx.setLineDash([]);
+  }
+
+  if (fase !== 'preparar') {
+    partida.jugadores.forEach((j, i) => {
+      const p = j.pelota;
+      ctx.globalAlpha = p.seca > 0 ? .55 : 1; // apagada: no está pintando
+      if (p.turbo > 0) circulo(p.x, p.y, 14, '#ffffff88');
+      circulo(p.x, p.y, 10.5, '#3b2a18');
+      circulo(p.x, p.y, 8.5, COLORES[i]);
+      circulo(p.x - 3, p.y - 3, 2.5, '#fff');
+      ctx.globalAlpha = 1;
+    });
+  }
+
+  ctx.textAlign = 'center';
+  for (const a of partida.avisos) {
+    ctx.font = '900 16px system-ui';
+    ctx.lineWidth = 4;
+    ctx.strokeStyle = '#3b2a18';
+    ctx.strokeText(a.texto, a.x, a.y - 26 - (1.2 - a.t) * 14);
+    ctx.fillStyle = COLORES[a.jugador];
+    ctx.fillText(a.texto, a.x, a.y - 26 - (1.2 - a.t) * 14);
+  }
+  if (fase === 'jugando') {
+    ctx.font = '900 20px system-ui';
+    ctx.lineWidth = 4;
+    ctx.strokeStyle = '#3b2a18';
+    const resto = Math.ceil(DURACION - partida.tiempo) + ' s';
+    ctx.strokeText(resto, 180, 24);
+    ctx.fillStyle = '#fff6e0';
+    ctx.fillText(resto, 180, 24);
+  }
+  ctx.textAlign = 'left';
+
+  if (fase === 'fin') {
+    const orden = puntos(partida).map((p, i) => ({ p, i })).sort((a, b) => b.p - a.p);
+    ctx.fillStyle = '#000a';
+    ctx.fillRect(0, 0, 360, 520);
+    ctx.textAlign = 'center';
+    ctx.fillStyle = '#fff6e0';
+    ctx.font = '900 26px system-ui';
+    ctx.fillText(orden[0].i === 0 ? '¡Ganaste!' : `Ganó ${NOMBRES[orden[0].i]}`, 180, 180);
+    ctx.font = '800 18px system-ui';
+    orden.forEach((o, n) => {
+      ctx.fillStyle = COLORES[o.i];
+      ctx.fillText(`${n + 1}. ${NOMBRES[o.i]} — ${Math.round(o.p * 100)}%`, 180, 225 + n * 30);
+    });
+    ctx.textAlign = 'left';
+  }
+}
+
+function marcador() {
+  const barra = document.getElementById('marcador');
+  const valores = puntos(partida);
+  while (barra.children.length < 4) barra.appendChild(document.createElement('div'));
+  valores.forEach((v, i) => {
+    const parte = barra.children[i];
+    parte.style.background = COLORES[i];
+    parte.style.width = v * 100 + '%';
+    parte.textContent = v > .15 ? `${NOMBRES[i]} ${Math.round(v * 100)}%` : '';
+  });
+}
+
+function ciclo(reloj) {
+  const dt = anterior === null ? 0 : Math.min(.05, (reloj - anterior) / 1000);
+  anterior = reloj;
+  if (fase === 'jugando') {
+    avanzar(partida, dt);
+    if (!partida.corriendo) {
+      fase = 'fin';
+      jugadas++;
+      const v = puntos(partida);
+      if (v[0] === Math.max(...v)) ganadas++;
+      refrescar();
+    }
+  }
+  dibujar(reloj);
+  marcador();
+  requestAnimationFrame(ciclo);
+}
+
+nueva();
+// ?demo deja una partida corriendo sola (para revisar el dibujo).
+if (location.search.includes('demo')) {
+  [['hamster', 100, 400], ['gato', 250, 330], ['conejo', 130, 180]]
+    .forEach(([e, x, y]) => ponerMascota(partida, 0, e, x, y));
+  disparar(partida);
+  fase = 'jugando';
+  for (let i = 0; i < 60 * 14; i++) avanzar(partida, 1 / 60);
+  gritar(partida, 0, 0);
+  refrescar();
+}
+requestAnimationFrame(ciclo);
+</script>
+</body>
+</html>

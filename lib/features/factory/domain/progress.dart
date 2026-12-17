@@ -3,6 +3,11 @@ import 'dart:math' as math;
 
 import '../../../core/formatting/economy_amount.dart';
 import '../catalog/floor_catalog.dart';
+import '../../materials/domain/home_material.dart';
+import '../../gacha/domain/gacha.dart';
+import '../../missions/domain/mission.dart';
+import '../../pets/catalog/pet_catalog.dart';
+import '../../shop/domain/building_shop_catalog.dart';
 import '../../settings/domain/game_balance.dart';
 import '../../../shared/artwork/pixel_art.dart';
 
@@ -20,7 +25,18 @@ final _thousandsSeparator = RegExp(r'\B(?=(\d{3})+(?!\d))');
 String formatWholeNumber(Object value) =>
     value.toString().replaceAll(_thousandsSeparator, ',');
 
-const _moneySuffixes = ['', 'k', 'm', 'b', 't', 'qa', 'qi'];
+const _namedSuffixes = ['', 'k', 'm', 'b', 't', 'qa', 'qi'];
+
+/// Después de los nombres van pares de letras (aa, ab… zz), sin repetir los
+/// que ya se usaron.
+final _moneySuffixes = <String>[
+  ..._namedSuffixes,
+  for (var first = 0; first < 26; first++)
+    for (var second = 0; second < 26; second++)
+      if (String.fromCharCodes([97 + first, 97 + second]) case final pair
+          when !_namedSuffixes.contains(pair))
+        pair,
+];
 
 String formatCompactMoney(Object wholeCoins) {
   final value = requireGameAmount(wholeCoins);
@@ -138,6 +154,9 @@ class FruitStand {
   int valueLevel;
   int? _productionPixels;
   BigInt? _openingReference;
+
+  /// Medio píxel que le sobró al bono de la cosecha (no se guarda).
+  int _halfPixel = 0;
   int _milestonePurchaseCount = -1;
   int _pigmentMultiplier = 1;
   int _catalogPriceRevision = -1;
@@ -171,22 +190,20 @@ class FruitStand {
     final purchases = coloredBalls.length;
     if (purchases == _milestonePurchaseCount) return _pigmentMultiplier;
     final count = ballCount;
+    // Hitos: 10, 25, 50, 100, 200, 500, 1000 y luego 2500, 5000, 10000…
     var bonus = const [
-      5,
       10,
-      15,
       25,
       50,
-      75,
       100,
+      200,
+      500,
+      1000,
     ].where((goal) => count >= goal).length;
-    bonus += const [200, 300, 500, 1000].where((goal) => count >= goal).length;
     for (var scale = 1000; scale < count; scale *= 10) {
       bonus += const [
-        15,
         25,
         50,
-        75,
         100,
       ].where((goal) => count >= scale * goal ~/ 10).length;
     }
@@ -245,6 +262,7 @@ typedef MarketTicket = ({
   String? priorityArtId,
   int failedAttempts,
   BigInt payout,
+  bool express,
 });
 
 const maxWholesaleTrucks = 4;
@@ -271,6 +289,72 @@ class Progress {
 
   final Map<String, int> _homeConstruction = {};
   final Map<String, int> _homeObjectConstruction = {};
+
+  /// Diamantes (por `HomeMaterial.id`).
+  final Map<String, int> _materials = {};
+
+  int material(HomeMaterial material) => _materials[material.id] ?? 0;
+
+  /// Copias compradas de cada construcción de la Tienda (por id de catálogo).
+  final Map<String, int> _boughtBuildings = {};
+
+  Map<String, int> get boughtBuildings => Map.unmodifiable(_boughtBuildings);
+
+  int get diamonds => material(HomeMaterial.diamante);
+
+  set diamonds(int value) =>
+      _materials[HomeMaterial.diamante.id] = math.max(0, value);
+
+  bool canAfford(ShopBuilding building) => diamonds >= building.cost;
+
+  /// Paga con diamantes y suma una copia. Devuelve `false`, sin cobrar nada,
+  /// si no alcanza.
+  bool buyBuilding(ShopBuilding building) {
+    if (!canAfford(building)) return false;
+    _materials[HomeMaterial.diamante.id] = diamonds - building.cost;
+    _boughtBuildings[building.assetId] =
+        (_boughtBuildings[building.assetId] ?? 0) + 1;
+    return true;
+  }
+
+  /// Segundos que le faltan a cada mascota u objeto de Home para dejar listo su
+  /// siguiente material. Se guardan para que cerrar el juego no reinicie la
+  /// cuenta.
+  final Map<String, double> _materialTimers = {};
+
+  double? materialTimer(String sourceId) => _materialTimers[sourceId];
+
+  void setMaterialTimer(String sourceId, double? seconds) {
+    if (seconds == null) {
+      _materialTimers.remove(sourceId);
+    } else {
+      _materialTimers[sourceId] = seconds;
+    }
+  }
+
+  void removeMaterialTimersWhere(bool Function(String sourceId) test) =>
+      _materialTimers.removeWhere((id, _) => test(id));
+
+  /// Material que cada mascota (por id) tiene listo para recoger en Home.
+  final Map<String, PendingMaterial> _pendingMaterials = {};
+
+  Map<String, PendingMaterial> get pendingMaterials =>
+      Map.unmodifiable(_pendingMaterials);
+
+  PendingMaterial? pendingMaterial(String petId) => _pendingMaterials[petId];
+
+  void setPendingMaterial(String petId, PendingMaterial? pending) {
+    if (pending == null) {
+      _pendingMaterials.remove(petId);
+    } else {
+      _pendingMaterials[petId] = pending;
+    }
+  }
+
+  void addMaterial(HomeMaterial material, int amount) {
+    if (amount <= 0) return;
+    _materials[material.id] = this.material(material) + amount;
+  }
 
   int homeConstruction(String id) => _homeConstruction[id] ?? 0;
 
@@ -347,8 +431,9 @@ class Progress {
     }
   }
 
-  static const maxSpeed = 20.0;
-  static const _cargoPricingVersion = 4;
+  /// Tope tranquilo: se alcanza con unas 360 compras y cuida el teléfono.
+  static const maxSpeed = 2.0;
+  static const _cargoPricingVersion = 6;
   static const _maxMarketOrderQuantity = 9007199254740991;
   static const _maxOpeningMultiplier = 12;
   final FloorCatalog catalog;
@@ -357,6 +442,228 @@ class Progress {
   // Currency uses exact integer tenths. Saves store these values as strings.
   int incomeMultiplier = 1;
   double productiveSpeedMultiplier = 1;
+
+  /// Estado guardado de los boosts (`BoostManager.toJson`). Es local del
+  /// dispositivo: no forma parte del guardado en la nube.
+  Map<String, Object>? boostState;
+
+  /// Última vez que se jugó, para las ganancias sin estar.
+  int? lastSeenMs;
+
+  /// Misiones reclamadas en cada piso (van en orden).
+  final missionClaims = <String, int>{};
+
+  /// Boletos de gacha guardados.
+  int gachaTickets = 0;
+
+  /// Pedazos juntados de cada mascota (por id), de los boletos.
+  final petShards = <String, int>{};
+
+  /// Boletos de frutas ya gastados.
+  int fruitTicketsUsed = 0;
+
+  /// Cosechas nuevas hechas.
+  int harvests = 0;
+
+  /// El bono en medios puntos. Cada piso abierto encima lo triplica; las
+  /// cosechas que ya no abren piso suman medio a lo que se tenga.
+  int _harvestHalves(FloorDefinition floor, int count) {
+    final open = catalog.floors
+        .where((other) => other.requiredHarvests <= count)
+        .length;
+    final int extra = math.max(0, count - (open - 1));
+    var halves = 2 + extra;
+    for (var i = catalog.floors.indexOf(floor); i < open - 1; i++) {
+      halves *= 3;
+    }
+    return halves;
+  }
+
+  /// Por cuánto se multiplican el oro y los píxeles de [floor], hoy o tras
+  /// [count] cosechas. El piso más nuevo no tiene bono.
+  double harvestMultiplier(FloorDefinition floor, {int? count}) =>
+      _harvestHalves(floor, count ?? harvests) / 2;
+
+  /// El piso más alto que ya se puede alcanzar.
+  FloorDefinition get topFloor =>
+      catalog.floors.lastWhere((floor) => floor.requiredHarvests <= harvests);
+
+  BigInt _withHarvestBonus(BigInt gold, FruitStand stand) =>
+      gold *
+      BigInt.from(_harvestHalves(catalog.floorOf(stand.art), harvests)) ~/
+      BigInt.two;
+
+  int _harvestPixels(FruitStand stand, int pixels) {
+    final halves =
+        pixels * _harvestHalves(catalog.floorOf(stand.art), harvests) +
+        stand._halfPixel;
+    stand._halfPixel = halves % 2;
+    return halves ~/ 2;
+  }
+
+  /// Si [floor] ya se recorrió antes de la última cosecha.
+  bool isReplay(FloorDefinition floor) =>
+      catalog.floors.indexOf(floor) < harvests;
+
+  /// Las misiones que tocan hoy en [floor].
+  List<Mission> missionsAt(FloorDefinition floor) {
+    final missions = missionsFor(floor.id);
+    if (missions.isEmpty || harvests == 0) return missions;
+    return isReplay(floor) ? replayMissions : missions;
+  }
+
+  /// Se puede al reclamar todas las misiones del piso más alto.
+  bool canStartNewHarvest(FloorDefinition floor) =>
+      floor == topFloor &&
+      missionsAt(floor).isNotEmpty &&
+      currentMission(floor) == null;
+
+  /// Nueva cosecha: la fábrica vuelve a empezar (oro, bolas, frutas, clientes,
+  /// vehículos y misiones) y queda un bono. Lo de mascotas y Home no se toca.
+  bool startNewHarvest(FloorDefinition floor) {
+    if (!canStartNewHarvest(floor)) return false;
+    // Las bolas especiales se quedan.
+    for (final art in artworks) {
+      final units = _currentUnits(art);
+      if (units > 0) specialUnits[art.id] = (specialUnits[art.id] ?? 0) + units;
+    }
+    // Los boletos de frutas sin usar se guardan antes de borrar las frutas.
+    gachaTickets += fruitTickets;
+    fruitTicketsUsed = 0;
+    harvests++;
+
+    coins = 0;
+    normalIncomeCounter = BigInt.zero;
+    missionClaims.clear();
+    _levels.fillRange(0, _levels.length, 0);
+    _completedArtworkIds.clear();
+    _backgroundCells.clear();
+    _canvasProgress = 0;
+    _lastCompletion = null;
+    _currentArt = artworks.first;
+    _stands
+      ..clear()
+      ..add(_newStand(artworks.first));
+    _queueUpgrades.clear();
+    _arrivalUpgrades.clear();
+    _fleet.clear();
+    _customerQueues.clear();
+    _wholesaleOrders.clear();
+    _marketTimeline.clear();
+    _lastTruckFruit.clear();
+    return true;
+  }
+
+  /// Bolas especiales ganadas en cosechas anteriores, por producto.
+  final specialUnits = <String, int>{};
+
+  /// Las de ahora: la de haber completado [art] y las de comprar muchas bolas.
+  int _currentUnits(PixelArt art) {
+    var units = isArtworkComplete(art) ? 1 : 0;
+    for (final stand in _stands) {
+      if (stand.art == art) units += stand.fleet.specialTiers;
+    }
+    return units;
+  }
+
+  /// Todas las de [art]: con ellas se arma su nivel.
+  int specialUnitsOf(PixelArt art) =>
+      (specialUnits[art.id] ?? 0) + _currentUnits(art);
+
+  int missionsClaimed(FloorDefinition floor) => missionClaims[floor.id] ?? 0;
+
+  /// La misión que toca, o `null` si ya no quedan.
+  Mission? currentMission(FloorDefinition floor) {
+    final missions = missionsAt(floor);
+    final claimed = missionsClaimed(floor);
+    return claimed < missions.length ? missions[claimed] : null;
+  }
+
+  /// Cuánto lleva el jugador de lo que pide [mission].
+  int missionValue(FloorDefinition floor, Mission mission) {
+    final stands = _stands.where(
+      (stand) => catalog.floorOf(stand.art) == floor,
+    );
+    int fruits() => floor.products.where(isArtworkComplete).length;
+    return switch (mission.goal) {
+      MissionGoal.fruits => fruits(),
+      MissionGoal.sold => stands.fold(0, (sum, s) => sum + s.totalSold),
+      MissionGoal.balls => stands.fold(0, (sum, s) => sum + s.ballCount),
+      MissionGoal.fruitBalls => stands.fold(
+        0,
+        (best, s) => math.max(best, s.ballCount),
+      ),
+      MissionGoal.pets => homePets.where(ownsPet).length,
+    };
+  }
+
+  /// Oro que da hoy [mission]; las monedas se guardan en décimas.
+  BigInt missionGold(FloorDefinition floor, Mission mission) {
+    if (!mission.scaledGold) return BigInt.from(mission.gold * 10);
+    return price(
+        Upgrade.ball,
+        stand: _stands.lastWhere(
+          (stand) => catalog.floorOf(stand.art) == floor,
+          orElse: () => currentStand,
+        ),
+      ) *
+      BigInt.from(missionGoldBalls);
+  }
+
+  /// Lo que da hoy un globito de oro: la bola más barata que se puede comprar.
+  BigInt get bubbleGold => _stands
+      .map((stand) => price(Upgrade.ball, stand: stand))
+      .reduce((a, b) => a < b ? a : b);
+
+  void collectBubbleGold() => _creditGold(bubbleGold);
+
+  /// Cobra la misión actual si está cumplida.
+  bool claimMission(FloorDefinition floor) {
+    final mission = currentMission(floor);
+    if (mission == null || missionValue(floor, mission) < mission.target) {
+      return false;
+    }
+    if (mission.givesGold) _creditGold(missionGold(floor, mission));
+    if (mission.diamonds > 0) {
+      addMaterial(HomeMaterial.diamante, mission.diamonds);
+    }
+    if (mission.building case final id?) {
+      _boughtBuildings[id] = (_boughtBuildings[id] ?? 0) + 1;
+    }
+    if (mission.ticket) gachaTickets++;
+    missionClaims[floor.id] = missionsClaimed(floor) + 1;
+    return true;
+  }
+
+  /// Número (desde 1) de la misión que falta reclamar para poder comprar por
+  /// primera vez [kind], o `null` si no hay candado. Lo ya comprado se queda.
+  /// La flota es de todo el edificio: mandan las misiones de la Frutería.
+  int? missionLocking(FloorDefinition floor, MarketOrderKind kind) {
+    if (marketUnlocked(floor, kind)) return null;
+    final first = catalog.floors.first;
+    final index = missionsAt(first).indexWhere((m) => m.unlocks == kind);
+    return index < 0 || missionsClaimed(first) > index ? null : index + 1;
+  }
+
+  /// Cosechas que hay que haber hecho para comprar cada vehículo; los que no
+  /// salen aquí se pueden comprar desde el principio.
+  static const vehicleHarvests = {
+    MarketOrderKind.ship: 1,
+    MarketOrderKind.train: 3,
+    MarketOrderKind.plane: 4,
+    MarketOrderKind.cruise: 6,
+    MarketOrderKind.rocket: 7,
+    MarketOrderKind.spaceship: 8,
+  };
+
+  /// La cosecha que falta para poder comprar por primera vez [kind], o `null`.
+  int? harvestLocking(MarketOrderKind kind) {
+    final needed = vehicleHarvests[kind] ?? 0;
+    return harvests >= needed || marketUnlocked(catalog.floors.first, kind)
+        ? null
+        : needed;
+  }
+
   BigInt normalIncomeCounter = BigInt.zero;
 
   BigInt _coins = BigInt.zero;
@@ -421,8 +728,9 @@ class Progress {
   Appearance appearance = Appearance.dark;
   final _queueUpgrades = <FloorDefinition, int>{};
   final _arrivalUpgrades = <FloorDefinition, int>{};
-  final _truckArrivalUpgrades = <FloorDefinition, int>{};
-  final _shipArrivalUpgrades = <FloorDefinition, int>{};
+
+  /// Nivel de cada vehículo. Se compran una vez y sirven en todos los pisos.
+  final _fleet = <MarketOrderKind, int>{};
   final _backgroundCells = <FloorDefinition, int>{};
   final List<int> _levels;
   final _stands = <FruitStand>[];
@@ -533,7 +841,7 @@ class Progress {
         stand._rewardValueLevel == stand.valueLevel &&
         stand._rewardPigmentMultiplier == pigmentMultiplier &&
         stand._rewardOpeningReference == openingReference) {
-      return stand._rewardCache!;
+      return _withHarvestBonus(stand._rewardCache!, stand);
     }
 
     // Keep small purchase increments until the payout is converted to tenths.
@@ -575,7 +883,7 @@ class Progress {
       .._rewardPigmentMultiplier = pigmentMultiplier
       .._rewardOpeningReference = openingReference
       .._rewardCache = reward;
-    return reward;
+    return _withHarvestBonus(reward, stand);
   }
 
   final _customerQueues = <FloorDefinition, List<QueuedCustomerOrder>>{};
@@ -601,6 +909,7 @@ class Progress {
             priorityArtId: null,
             failedAttempts: 0,
             payout: BigInt.zero,
+            express: false,
           ),
         for (final order in customerOrdersAt(floor))
           (
@@ -611,6 +920,7 @@ class Progress {
             priorityArtId: null,
             failedAttempts: 0,
             payout: BigInt.zero,
+            express: false,
           ),
       ];
 
@@ -636,10 +946,10 @@ class Progress {
       balance[BalanceField.customerWholesaleUnlockStock].toInt();
 
   bool truckArrivalUnlocked(FloorDefinition floor) =>
-      (_truckArrivalUpgrades[floor] ?? 0) > 0;
+      extraLevel(floor, MarketOrderKind.truck) > 0;
 
   bool shipArrivalUnlocked(FloorDefinition floor) =>
-      (_shipArrivalUpgrades[floor] ?? 0) > 0;
+      extraLevel(floor, MarketOrderKind.ship) > 0;
 
   List<QueuedCustomerOrder> wholesaleOrdersAt(FloorDefinition floor) =>
       _wholesaleOrders[floor] ?? const [];
@@ -777,7 +1087,11 @@ class Progress {
   ) =>
       (base *
               DecimalRatio.power(growth, level.toDouble()) *
-              DecimalRatio.power(2.2, catalog.floors.indexOf(floor).toDouble()))
+              // Lo mismo que sube la ganancia hasta el primer producto.
+              DecimalRatio.power(
+                balance[BalanceField.productRewardGrowth],
+                catalog.tierOf(floor.products.first).toDouble(),
+              ))
           .toBigInt(AmountRounding.nearest) *
       BigInt.from(10);
 
@@ -795,7 +1109,7 @@ class Progress {
   }
 
   double truckArrivalSeconds(FloorDefinition floor, {bool next = false}) {
-    final level = (_truckArrivalUpgrades[floor] ?? 0) + (next ? 1 : 0);
+    final level = extraLevel(floor, MarketOrderKind.truck) + (next ? 1 : 0);
     return math.max(
       5,
       balance[BalanceField.truckInterval] -
@@ -803,15 +1117,24 @@ class Progress {
     );
   }
 
-  BigInt truckArrivalUpgradePrice(FloorDefinition floor) => _floorUpgradePrice(
-    floor,
+  /// El precio de la flota es uno para todo el edificio: el de la planta baja.
+  BigInt _fleetPrice(MarketOrderKind kind, DecimalRatio base, double growth) =>
+      _floorUpgradePrice(
+        catalog.floors.first,
+        base,
+        growth,
+        extraLevel(catalog.floors.first, kind),
+      );
+
+  BigInt truckArrivalUpgradePrice(FloorDefinition floor) => _fleetPrice(
+    MarketOrderKind.truck,
     balance.money(BalanceField.truckArrivalUpgradeBase),
     balance[BalanceField.truckArrivalUpgradeGrowth],
-    _truckArrivalUpgrades[floor] ?? 0,
   );
 
   bool canUpgradeTruckArrival(FloorDefinition floor) =>
       catalog.floors.take(arenaLevel).contains(floor) &&
+      missionLocking(floor, MarketOrderKind.truck) == null &&
       (!truckArrivalUnlocked(floor) ||
           truckArrivalSeconds(floor) >
               truckArrivalSeconds(floor, next: true)) &&
@@ -820,32 +1143,32 @@ class Progress {
   bool upgradeTruckArrival(FloorDefinition floor) {
     if (!canUpgradeTruckArrival(floor)) return false;
     coins -= truckArrivalUpgradePrice(floor);
-    _truckArrivalUpgrades.update(
-      floor,
-      (level) => level + 1,
-      ifAbsent: () => 1,
-    );
+    _raise(MarketOrderKind.truck);
     return true;
   }
+
+  void _raise(MarketOrderKind kind) =>
+      _fleet.update(kind, (level) => level + 1, ifAbsent: () => 1);
 
   double shipArrivalSeconds(FloorDefinition floor, {bool next = false}) =>
       math.max(
         15,
         balance[BalanceField.shipInterval] -
             balance[BalanceField.shipIntervalReduction] *
-                ((_shipArrivalUpgrades[floor] ?? 0) + (next ? 1 : 0)),
+                (extraLevel(floor, MarketOrderKind.ship) + (next ? 1 : 0)),
       );
 
-  BigInt shipArrivalUpgradePrice(FloorDefinition floor) => _floorUpgradePrice(
-    floor,
+  BigInt shipArrivalUpgradePrice(FloorDefinition floor) => _fleetPrice(
+    MarketOrderKind.ship,
     balance.money(BalanceField.shipArrivalUpgradeBase),
     balance[BalanceField.shipArrivalUpgradeGrowth],
-    _shipArrivalUpgrades[floor] ?? 0,
   );
 
   bool canUpgradeShipArrival(FloorDefinition floor) =>
       truckArrivalUnlocked(floor) &&
       catalog.floors.take(arenaLevel).contains(floor) &&
+      missionLocking(floor, MarketOrderKind.ship) == null &&
+      harvestLocking(MarketOrderKind.ship) == null &&
       (!shipArrivalUnlocked(floor) ||
           shipArrivalSeconds(floor) > shipArrivalSeconds(floor, next: true)) &&
       coins >= shipArrivalUpgradePrice(floor);
@@ -853,13 +1176,13 @@ class Progress {
   bool upgradeShipArrival(FloorDefinition floor) {
     if (!canUpgradeShipArrival(floor)) return false;
     coins -= shipArrivalUpgradePrice(floor);
-    _shipArrivalUpgrades.update(floor, (level) => level + 1, ifAbsent: () => 1);
+    _raise(MarketOrderKind.ship);
     return true;
   }
 
-  final _extraArrival = <FloorDefinition, Map<MarketOrderKind, int>>{};
+  /// Nivel del vehículo [kind]; el mismo en cualquier piso.
   int extraLevel(FloorDefinition floor, MarketOrderKind kind) =>
-      _extraArrival[floor]?[kind] ?? 0;
+      _fleet[kind] ?? 0;
   bool marketUnlocked(FloorDefinition floor, MarketOrderKind kind) =>
       switch (kind) {
         MarketOrderKind.retail => true,
@@ -932,26 +1255,25 @@ class Progress {
       ),
       _ => throw ArgumentError.value(kind, 'kind', 'Not an advanced vehicle'),
     };
-    return _floorUpgradePrice(
-      floor,
+    return _fleetPrice(
+      kind,
       base,
       balance[BalanceField.advancedUpgradePriceGrowth],
-      extraLevel(floor, kind),
     );
   }
 
   bool canUpgradeExtra(FloorDefinition floor, MarketOrderKind kind) =>
       catalog.floors.take(arenaLevel).contains(floor) &&
       marketUnlocked(floor, MarketOrderKind.values[kind.index - 1]) &&
+      missionLocking(floor, kind) == null &&
+      harvestLocking(kind) == null &&
       (!marketUnlocked(floor, kind) ||
           extraSeconds(floor, kind) > extraSeconds(floor, kind, next: true)) &&
       coins >= extraPrice(floor, kind);
   bool upgradeExtra(FloorDefinition floor, MarketOrderKind kind) {
     if (!canUpgradeExtra(floor, kind)) return false;
     coins -= extraPrice(floor, kind);
-    _extraArrival
-        .putIfAbsent(floor, () => {})
-        .update(kind, (v) => v + 1, ifAbsent: () => 1);
+    _raise(kind);
     return true;
   }
 
@@ -1029,6 +1351,17 @@ class Progress {
     return true;
   }
 
+  /// Igual que [buy] para una bola, pero con el precio ya calculado por quien
+  /// llama (calcularlo es caro). [cost] debe ser `price(Upgrade.ball)`.
+  bool buyBallPaying(FruitStand stand, BigInt cost) {
+    if (coins < cost) return false;
+    coins -= cost;
+    stand.coloredBalls.add(ColoredBall(stand.art.mainPigment));
+    stand.valueLevel++;
+    stand.speedLevel++;
+    return true;
+  }
+
   BigInt bounceReward(FruitStand stand, {int weight = 1}) =>
       rewardAt(stand) * BigInt.from(weight);
 
@@ -1045,7 +1378,7 @@ class Progress {
     _creditBoostedGold(base);
 
     // Calcular todos los píxeles generados.
-    final pixels = source.pigmentMultiplier * weight;
+    final pixels = _harvestPixels(source, source.pigmentMultiplier * weight);
 
     // Producción recurrente.
     if (isArtworkComplete(source.art)) {
@@ -1075,6 +1408,58 @@ class Progress {
     }
 
     return completed;
+  }
+
+  /// Rebotes de un puesto mientras el jugador no estaba: oro y frutas sin
+  /// ningún boost. [bounces] ya viene multiplicado por el peso de cada bola. Si
+  /// la fruta nueva se termina, la siguiente no avanza.
+  ({BigInt gold, int harvested, String? completedArtId}) creditAwayBounces(
+    FruitStand stand,
+    int bounces,
+  ) {
+    if (bounces <= 0 || !_stands.contains(stand)) {
+      return (gold: BigInt.zero, harvested: 0, completedArtId: null);
+    }
+    final gold = rewardAt(stand) * BigInt.from(bounces);
+    _creditGold(gold);
+    final pixels = _harvestPixels(stand, stand.pigmentMultiplier * bounces);
+    final stockBefore = stand.stock;
+    String? completedArtId;
+    if (isArtworkComplete(stand.art)) {
+      stand._produce(pixels);
+    } else if (stand.art == currentArt) {
+      _canvasProgress += pixels;
+      if (_canvasProgress >= stand.art.canvasCells) {
+        final overflow = _canvasProgress - stand.art.canvasCells;
+        _canvasProgress = stand.art.canvasCells;
+        if (_completeArt()) {
+          completedArtId = stand.art.id;
+          if (overflow > 0) stand._produce(overflow);
+        }
+      }
+    }
+    return (
+      gold: gold,
+      harvested: stand.stock - stockBefore,
+      completedArtId: completedArtId,
+    );
+  }
+
+  /// Venta a clientes que llegaron mientras el jugador no estaba: el mismo
+  /// precio de siempre, sin boosts.
+  BigInt sellFruitAway(FruitStand stand, int quantity) {
+    if (!_stands.contains(stand) ||
+        !isArtworkComplete(stand.art) ||
+        quantity < 1 ||
+        quantity > stand.stock) {
+      return BigInt.zero;
+    }
+    final gold =
+        fruitSalePrice(stand) * BigInt.from(10) * BigInt.from(quantity);
+    stand.stock -= quantity;
+    stand.totalSold += quantity;
+    _creditGold(gold);
+    return gold;
   }
 
   BigInt _creditBoostedGold(BigInt base, {int extraMultiplier = 1}) {
@@ -1136,6 +1521,7 @@ class Progress {
     _currentArt = catalog.nextProduct(
       _completedArtworkIds,
       backgroundReady: backgroundReady,
+      harvests: harvests,
     );
     if (_currentArt case final next?) {
       final stand = _newStand(next);
@@ -1146,8 +1532,33 @@ class Progress {
   }
 
   Map<String, Object> toJson() => {
+    'lastSeenMs': ?lastSeenMs,
+    if (missionClaims.isNotEmpty)
+      'missionClaims': Map<String, int>.of(missionClaims),
+    if (gachaTickets > 0) 'gachaTickets': gachaTickets,
+    if (harvests > 0) 'harvests': harvests,
+    if (specialUnits.isNotEmpty)
+      'specialUnits': Map<String, int>.of(specialUnits),
+    if (petShards.isNotEmpty) 'petShards': Map<String, int>.of(petShards),
+    if (fruitTicketsUsed > 0) 'fruitTicketsUsed': fruitTicketsUsed,
     'homeConstruction': Map<String, int>.of(_homeConstruction),
     'homeObjectConstruction': Map<String, int>.of(_homeObjectConstruction),
+    if (_materials.isNotEmpty) 'materials': Map<String, int>.of(_materials),
+    if (_boughtBuildings.isNotEmpty)
+      'boughtBuildings': Map<String, int>.of(_boughtBuildings),
+    if (_materialTimers.isNotEmpty)
+      'materialTimers': {
+        for (final entry in _materialTimers.entries)
+          entry.key: (entry.value * 10).round() / 10,
+      },
+    if (_pendingMaterials.isNotEmpty)
+      'pendingMaterials': {
+        for (final entry in _pendingMaterials.entries)
+          entry.key: {
+            'material': entry.value.material.id,
+            'amount': entry.value.amount,
+          },
+      },
     ...?(_homeLandExpansionLevel == null
         ? null
         : {
@@ -1181,8 +1592,9 @@ class Progress {
         floor.id: {
           'queue': _queueUpgrades[floor] ?? 0,
           'arrival': _arrivalUpgrades[floor] ?? 0,
-          'truckArrival': _truckArrivalUpgrades[floor] ?? 0,
-          'shipArrival': _shipArrivalUpgrades[floor] ?? 0,
+          // La flota se escribe en cada piso: mismo formato de siempre.
+          'truckArrival': _fleet[MarketOrderKind.truck] ?? 0,
+          'shipArrival': _fleet[MarketOrderKind.ship] ?? 0,
           'extraArrival': {
             for (final k in MarketOrderKind.values.skip(3))
               k.name: extraLevel(floor, k),
@@ -1203,9 +1615,10 @@ class Progress {
       for (final entry in _backgroundCells.entries) entry.key.id: entry.value,
     },
     'marketTimeline': [
-      for (final orders in _marketTimeline.values)
+      for (final MapEntry(key: floor, value: orders) in _marketTimeline.entries)
         for (final order in orders)
           {
+            'floor': floor.id,
             'art': order.artId,
             'quantity': order.quantity,
             'kind': order.kind.name,
@@ -1216,6 +1629,7 @@ class Progress {
             'priorityArtId': order.priorityArtId,
             'failedAttempts': order.failedAttempts,
             'payout': order.payout.toString(),
+            if (order.express) 'express': true,
           },
     ],
     'lastTruckFruit': {
@@ -1238,6 +1652,7 @@ class Progress {
     'classicCompletedArt': classicCompletedArt,
     'language': ?language,
     'appearance': appearance.name,
+    'boosts': ?boostState,
   };
 
   factory Progress.fromJson(
@@ -1259,6 +1674,17 @@ class Progress {
     final balance = version >= 8 && rawBalance is Map<String, dynamic>
         ? GameBalance.fromJson({
             ...rawBalance,
+            // Los precios de la flota de todo el edificio.
+            for (final (field, old) in const [
+              (BalanceField.shipArrivalUpgradeBase, 100000),
+              (BalanceField.trainUpgradePriceBase, 100000000),
+              (BalanceField.cruiseUpgradePriceBase, 1000000000000),
+              (BalanceField.rocketUpgradePriceBase, 10000000000000),
+              (BalanceField.spaceshipUpgradePriceBase, 100000000000000),
+            ])
+              if (cargoPricingVersion < 6 &&
+                  num.tryParse('${rawBalance[field.name]}') == old)
+                field.name: field.initial,
             if (cargoPricingVersion < 4 &&
                 rawBalance['shipArrivalUpgradeBase'] == 25000)
               'shipArrivalUpgradeBase':
@@ -1329,6 +1755,18 @@ class Progress {
             if ((version < 13 && rawBalance['colorPrice'] == 9) ||
                 (version < 14 && rawBalance['colorPrice'] == 25))
               'colorPrice': BalanceField.colorPrice.initial,
+            // El edificio creció más despacio a partir de la versión 5.
+            if (cargoPricingVersion < 5)
+              for (final (field, old) in const [
+                (BalanceField.productPriceGrowth, 1.6),
+                (BalanceField.productRewardGrowth, 1.4),
+                (BalanceField.colorPriceGrowth, 1.2),
+                (BalanceField.milestoneGoldBonusPercent, 30),
+                (BalanceField.openingPremiumGoldPercent, 50),
+                (BalanceField.fruitSaleMultiplier, 20),
+                (BalanceField.fruitSaleMilestoneStep, 10),
+              ])
+                if (rawBalance[field.name] == old) field.name: field.initial,
           })
         : const GameBalance.defaults();
     final coins = parseGameAmount(json['coins']);
@@ -1436,6 +1874,10 @@ class Progress {
       savedArtworkId = oldIndex < oldOrder.length ? oldOrder[oldIndex] : null;
     }
     final savedArtwork = campaign.byId[savedArtworkId];
+    final savedHarvests = switch (json['harvests']) {
+      final int count when count > 0 => count,
+      _ => 0,
+    };
     final savedBackgrounds = json['backgroundCells'];
     final backgrounds = <FloorDefinition, int>{
       for (final floor in campaign.floors)
@@ -1452,6 +1894,7 @@ class Progress {
             completedIds,
             backgroundReady: (floor) =>
                 (backgrounds[floor] ?? 0) >= floor.backgroundCells,
+            harvests: savedHarvests,
           );
     final colors = currentArtwork?.requirements.keys ?? arenaPalette;
     final knownColors = {
@@ -1635,19 +2078,32 @@ class Progress {
       savedStands,
       version < 15,
     );
+    restored.harvests = savedHarvests;
     restored._restoreFloorUpgrades(
       version >= 18 ? json['floorUpgrades'] : null,
       legacyTruckStep: legacyTruckStep,
     );
     restored._backgroundCells.addAll(backgrounds);
     restored._restoreCurrentArt();
+    if (json['boosts'] case final Map<dynamic, dynamic> boosts) {
+      restored.boostState = Map<String, Object>.from(
+        boosts.map((key, value) => MapEntry('$key', value as Object)),
+      );
+    }
     restored.appearance = switch (json['appearance']) {
       'light' => Appearance.light,
       'system' => Appearance.system,
       _ => Appearance.dark,
     };
-    if (version >= 17) restored._restoreCustomerQueues(json['customerOrders']);
-    if (version >= 20) {
+    // Las filas sueltas son de partidas sin línea de tiempo: con ella, sobran.
+    final hasTimeline =
+        version >= 23 &&
+        json['marketTimeline'] is List &&
+        (json['marketTimeline'] as List).isNotEmpty;
+    if (version >= 17 && !hasTimeline) {
+      restored._restoreCustomerQueues(json['customerOrders']);
+    }
+    if (version >= 20 && !hasTimeline) {
       restored._restoreCustomerQueues(json['wholesaleOrders'], wholesale: true);
     }
     if (json['marketTimeline'] case final List entries when version >= 23) {
@@ -1681,7 +2137,6 @@ class Progress {
                 count is! int ||
                 count < 1 ||
                 count > _maxMarketOrderQuantity ||
-                campaign.floorOf(product) != campaign.floorOf(art) ||
                 !restored._stands.any((stand) => stand.art == product) ||
                 !seen.add(product.id)) {
               continue;
@@ -1695,7 +2150,12 @@ class Progress {
         final attempts = entry['failedAttempts'];
         final savedPayout = parseGameAmount(entry['payout']);
 
-        queues.putIfAbsent(campaign.floorOf(art), () => []).add((
+        final floor =
+            campaign.floors
+                .where((floor) => floor.id == entry['floor'])
+                .firstOrNull ??
+            campaign.floorOf(art);
+        queues.putIfAbsent(floor, () => []).add((
           artId: art.id,
           quantity: quantity,
           kind: kind,
@@ -1712,6 +2172,7 @@ class Progress {
           payout: savedPayout != null && savedPayout >= BigInt.zero
               ? savedPayout
               : BigInt.zero,
+          express: entry['express'] == true && kind != MarketOrderKind.retail,
         ));
       }
       for (final entry in queues.entries) {
@@ -1780,6 +2241,105 @@ class Progress {
         }
       }
     }
+    if (json['lastSeenMs'] case final int seen when seen >= 0) {
+      restored.lastSeenMs = seen;
+    }
+    if (json['missionClaims'] case final Map claims) {
+      for (final entry in claims.entries) {
+        if (entry.key case final String id) {
+          if (entry.value case final int count when count > 0) {
+            restored.missionClaims[id] = count;
+          }
+        }
+      }
+    }
+    if (json['gachaTickets'] case final int tickets when tickets > 0) {
+      restored.gachaTickets = tickets;
+    }
+    if (json['petShards'] case final Map shards) {
+      for (final entry in shards.entries) {
+        if (entry.key case final String id) {
+          if (entry.value case final int count when count > 0) {
+            restored.petShards[id] = count;
+          }
+        }
+      }
+    }
+    if (json['specialUnits'] case final Map units) {
+      for (final entry in units.entries) {
+        if (entry.key case final String id) {
+          if (entry.value case final int count when count > 0) {
+            restored.specialUnits[id] = count;
+          }
+        }
+      }
+    } else {
+      // Partidas cosechadas antes de que las bolas se guardaran: se reponen
+      // las de cada piso ya recorrido.
+      for (final (index, floor) in restored.catalog.floors.indexed) {
+        if (index >= restored.harvests) break;
+        for (final art in floor.products) {
+          restored.specialUnits[art.id] = restored.harvests - index;
+        }
+      }
+    }
+    if (json['fruitTicketsUsed'] case final int used when used > 0) {
+      restored.fruitTicketsUsed = used;
+    }
+    final materials = json['materials'];
+    if (materials is Map) {
+      for (final entry in materials.entries) {
+        final material = entry.key is String
+            ? HomeMaterial.byId(entry.key as String)
+            : null;
+        if (material != null && entry.value is int && entry.value >= 0) {
+          restored._materials[material.id] = entry.value as int;
+        }
+      }
+      var old = 0;
+      for (final id in HomeMaterial.oldIds) {
+        if (materials[id] case final int amount when amount > 0) old += amount;
+      }
+      restored.addMaterial(HomeMaterial.diamante, old);
+    }
+    final boughtBuildings = json['boughtBuildings'];
+    if (boughtBuildings is Map) {
+      for (final entry in boughtBuildings.entries) {
+        final count = entry.value;
+        if (entry.key is String && count is int && count > 0) {
+          restored._boughtBuildings[entry.key as String] = count;
+        }
+      }
+    }
+    final materialTimers = json['materialTimers'];
+    if (materialTimers is Map) {
+      for (final entry in materialTimers.entries) {
+        final seconds = entry.value;
+        if (entry.key is String &&
+            seconds is num &&
+            seconds.isFinite &&
+            seconds >= 0) {
+          restored._materialTimers[entry.key as String] = seconds.toDouble();
+        }
+      }
+    }
+    final pendingMaterials = json['pendingMaterials'];
+    if (pendingMaterials is Map) {
+      for (final entry in pendingMaterials.entries) {
+        final value = entry.value;
+        if (entry.key is! String || value is! Map) continue;
+        final material = value['material'] is String
+            ? HomeMaterial.byId(value['material'] as String)
+            : null;
+        final amount = value['amount'];
+        if (material != null && amount is int && amount > 0) {
+          restored._pendingMaterials[entry.key as String] = PendingMaterial(
+            material,
+            amount,
+          );
+        }
+      }
+    }
     final homeLandLevel = json['homeLandExpansionLevel'];
     if (homeLandLevel is int && homeLandLevel >= 0) {
       restored._homeLandExpansionLevel = homeLandLevel;
@@ -1804,9 +2364,7 @@ class Progress {
       if (extra is Map) {
         for (final k in MarketOrderKind.values.skip(3)) {
           final v = extra[k.name];
-          if (v is int && v >= 0) {
-            _extraArrival.putIfAbsent(floor, () => {})[k] = v;
-          }
+          if (v is int) _keepHighest(k, v);
         }
       }
       final savedTruckArrival = entry is Map ? entry['truckArrival'] : null;
@@ -1817,20 +2375,26 @@ class Progress {
       _arrivalUpgrades[floor] = savedArrival is int && savedArrival >= 0
           ? savedArrival
           : 0;
-      _shipArrivalUpgrades[floor] =
-          savedShipArrival is int && savedShipArrival >= 0
-          ? savedShipArrival
-          : 0;
+      if (savedShipArrival is int) {
+        _keepHighest(MarketOrderKind.ship, savedShipArrival);
+      }
       final truckLevel = savedTruckArrival is int && savedTruckArrival >= 0
           ? savedTruckArrival
           : 0;
       final startingInterval = balance[BalanceField.truckInterval];
-      _truckArrivalUpgrades[floor] = legacyTruckStep
-          ? (math.min(startingInterval - 60, truckLevel * 60.0) /
-                    balance[BalanceField.truckIntervalReduction])
-                .ceil()
-          : truckLevel;
+      _keepHighest(
+        MarketOrderKind.truck,
+        legacyTruckStep
+            ? (math.min(startingInterval - 60, truckLevel * 60.0) /
+                      balance[BalanceField.truckIntervalReduction])
+                  .ceil()
+            : truckLevel,
+      );
     }
+  }
+
+  void _keepHighest(MarketOrderKind kind, int level) {
+    if (level > (_fleet[kind] ?? 0)) _fleet[kind] = level;
   }
 
   void _restoreCurrentArt() {

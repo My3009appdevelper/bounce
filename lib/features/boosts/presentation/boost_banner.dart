@@ -1,10 +1,11 @@
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
+import '../../../shared/widgets/game_icons.dart';
 import '../domain/boost_balance.dart';
 import '../domain/boost_manager.dart';
 import '../../factory/domain/progress.dart';
-import '../../../shared/widgets/indicators/circular_indicator.dart';
+import 'boost_signs.dart';
 
 class BoostBanner extends StatelessWidget {
   const BoostBanner({
@@ -13,7 +14,25 @@ class BoostBanner extends StatelessWidget {
     required this.spanish,
     required this.onClaim,
     required this.onDismiss,
+    this.scope = BoostScope.factory,
+    this.maxSignDiameter = double.infinity,
+    this.signFraction = signDiameterFraction,
+    this.offerAlignment = signAlignment,
   });
+
+  /// Dónde se coloca la línea de boosts (activos y oferta) dentro del área del
+  /// banner: el centro en el Edificio, arriba en Mascotas.
+  final Alignment offerAlignment;
+
+  /// Qué boosts muestra: los del Edificio o los de Mascotas.
+  final BoostScope scope;
+
+  /// Tope del diámetro del letrero de oferta cuando el área es muy alta.
+  final double maxSignDiameter;
+
+  /// Qué parte del alto ocupa el letrero de oferta.
+  final double signFraction;
+
   final BoostManager manager;
   final bool spanish;
   final ValueChanged<BoostKind> onClaim;
@@ -27,12 +46,15 @@ class BoostBanner extends StatelessWidget {
       spanish ? 'Super\nproducción' : 'Super\nproduction',
 
     BoostKind.goldRain => spanish ? 'Lluvia de oro' : 'Gold rain',
+
+    BoostKind.construction => spanish ? 'Construcciones' : 'Constructions',
   };
-  IconData icon(BoostKind k) => switch (k) {
-    BoostKind.rushHour => Icons.local_shipping_rounded,
-    BoostKind.goldRush => Icons.monetization_on_rounded,
-    BoostKind.superProduction => Icons.bolt_rounded,
-    BoostKind.goldRain => Icons.auto_awesome_rounded,
+  String icon(BoostKind k) => switch (k) {
+    BoostKind.rushHour => GameIcon.rushHour,
+    BoostKind.goldRush => GameIcon.goldRush,
+    BoostKind.superProduction => GameIcon.superProduction,
+    BoostKind.goldRain => GameIcon.goldRain,
+    BoostKind.construction => GameIcon.fastBuilding,
   };
   String description(BoostKind k) => switch (k) {
     BoostKind.rushHour => spanish ? 'Llegadas ×2' : 'Arrivals ×2',
@@ -42,6 +64,8 @@ class BoostBanner extends StatelessWidget {
     BoostKind.superProduction => spanish ? 'Velocidad ×2' : 'Speed ×2',
 
     BoostKind.goldRain => '+${formatCoins(manager.rainReward)}',
+
+    BoostKind.construction => spanish ? 'Velocidad ×2' : 'Speed ×2',
   };
   String time(BoostKind k) {
     final s = manager.remaining(k).ceil();
@@ -61,221 +85,106 @@ class BoostBanner extends StatelessWidget {
       BoostKind.superProduction => spanish ? 'Velocidad' : 'Speed',
 
       BoostKind.goldRain => spanish ? 'Oro' : 'Gold',
+
+      BoostKind.construction => spanish ? 'Obras' : 'Builds',
     };
 
-    return CircularIndicator(
-      size: diameter,
+    return BoostActiveBadge(
+      diameter: diameter,
       tooltip: title(kind),
-      child: Padding(
-        padding: EdgeInsets.all(diameter * .16),
-        child: FittedBox(
-          fit: BoxFit.scaleDown,
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Text(
-                label,
-                style: const TextStyle(
-                  color: Colors.white,
-                  fontSize: 10,
-                  fontWeight: FontWeight.w700,
-                ),
-              ),
-              const Text(
-                '×2',
-                style: TextStyle(
-                  color: Color(0xffffd36a),
-                  fontSize: 16,
-                  fontWeight: FontWeight.w900,
-                  height: 1,
-                ),
-              ),
-              const SizedBox(height: 1),
-              Text(
-                time(kind),
-                style: const TextStyle(
-                  color: Colors.white,
-                  fontSize: 10,
-                  fontWeight: FontWeight.bold,
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
+      icon: icon(kind),
+      label: label,
+      value: '×2',
+      time: time(kind),
     );
   }
 
   @override
   Widget build(BuildContext context) {
-    final offer = manager.offer;
-    final active = BoostKind.values.where(manager.active).toList();
+    final offer = scope == BoostScope.pets ? manager.petOffer : manager.offer;
+    // Los boosts en marcha se ven en las dos pestañas; la oferta para activar
+    // uno solo aparece en la suya.
+    final active = [
+      for (final kind in BoostKind.values)
+        if (manager.active(kind)) kind,
+    ];
     return LayoutBuilder(
       builder: (context, box) {
-        final diameter = box.maxHeight * signDiameterFraction;
-        final activePanelWidth = box.maxWidth * .32;
-        final activeDiameter = math.min(
-          64.0,
-          math.min(box.maxHeight * .36, activePanelWidth * .48),
+        final diameter = math.min(
+          box.maxHeight * signFraction,
+          maxSignDiameter,
         );
+        final offerSign = offer == null
+            ? null
+            : BoostOfferSign(
+                diameter: diameter,
+                title: title(offer),
+                icon: icon(offer),
+                value: description(offer),
+                caption: offer == BoostKind.goldRain
+                    ? (spanish ? 'Instantáneo' : 'Instant')
+                    : '${BoostBalance.duration ~/ 60} min',
+                onActivate: () => onClaim(offer),
+                onDismiss: onDismiss,
+              );
 
-        return Stack(
-          children: [
-            if (offer != null)
-              Align(
-                alignment: signAlignment,
-                child: SizedBox.square(
-                  dimension: diameter,
-                  child: Stack(
-                    fit: StackFit.expand,
-                    children: [
-                      CircularIndicator(
-                        size: diameter,
-                        tooltip: title(offer),
-                        child: Padding(
-                          padding: EdgeInsets.fromLTRB(
-                            diameter * .20,
-                            diameter * .18,
-                            diameter * .20,
-                            diameter * .18,
-                          ),
-                          child: FittedBox(
-                            fit: BoxFit.scaleDown,
-                            child: Column(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                Text(
-                                  title(offer),
-                                  textAlign: TextAlign.center,
-                                  style: const TextStyle(
-                                    color: Colors.white,
-                                    fontSize: 13,
-                                    fontWeight: FontWeight.w700,
-                                    height: 1,
-                                    shadows: [
-                                      Shadow(
-                                        color: Colors.black87,
-                                        offset: Offset(1, 1),
-                                        blurRadius: 2,
-                                      ),
-                                    ],
-                                  ),
-                                ),
+        // Todos los boosts van en una sola línea horizontal y centrada. Con una
+        // oferta, el letrero queda en el centro y los activos se reparten a sus
+        // lados, uno a cada lado por turnos; sin oferta, se centran entre sí.
+        const gap = 4.0;
+        // Las insignias miden tres cuartos del letrero.
+        final base = math.min(64.0, box.maxHeight * signFraction * .75);
+        final sideCount = offerSign == null
+            ? active.length
+            : (active.length + 1) ~/ 2;
+        final room = offerSign == null
+            ? box.maxWidth
+            : (box.maxWidth - diameter) / 2;
+        final badge = sideCount == 0
+            ? base
+            : math.max(24.0, math.min(base, room / sideCount - gap));
 
-                                const SizedBox(height: 5),
-
-                                Text(
-                                  description(offer),
-                                  textAlign: TextAlign.center,
-                                  style: const TextStyle(
-                                    color: Color(0xffffd36a),
-                                    fontSize: 18,
-                                    fontWeight: FontWeight.w900,
-                                    shadows: [
-                                      Shadow(
-                                        color: Colors.black87,
-                                        offset: Offset(1, 1),
-                                        blurRadius: 2,
-                                      ),
-                                    ],
-                                  ),
-                                ),
-
-                                const SizedBox(height: 3),
-
-                                Text(
-                                  offer == BoostKind.goldRain
-                                      ? (spanish ? 'Instantáneo' : 'Instant')
-                                      : '${BoostBalance.duration ~/ 60} min',
-                                  style: const TextStyle(
-                                    color: Colors.white,
-                                    fontSize: 11,
-                                    fontWeight: FontWeight.w600,
-                                    shadows: [
-                                      Shadow(
-                                        color: Colors.black87,
-                                        offset: Offset(1, 1),
-                                        blurRadius: 2,
-                                      ),
-                                    ],
-                                  ),
-                                ),
-
-                                const SizedBox(height: 4),
-
-                                // Botón compacto de activación.
-                                GestureDetector(
-                                  behavior: HitTestBehavior.opaque,
-                                  onTap: () => onClaim(offer),
-                                  child: Container(
-                                    width: 36,
-                                    height: 24,
-                                    decoration: BoxDecoration(
-                                      color: const Color(0xff654321),
-                                      borderRadius: BorderRadius.circular(5),
-                                      border: Border.all(
-                                        color: const Color(0xffffd36a),
-                                        width: 1.5,
-                                      ),
-                                    ),
-                                    child: const Icon(
-                                      Icons.play_arrow_rounded,
-                                      color: Color(0xffffd36a),
-                                      size: 20,
-                                    ),
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                        ),
-                      ),
-
-                      // Botón discreto para descartar la oferta.
-                      Positioned(
-                        top: diameter * .10,
-                        right: diameter * .10,
-                        child: GestureDetector(
-                          behavior: HitTestBehavior.opaque,
-                          onTap: onDismiss,
-                          child: const SizedBox(
-                            width: 22,
-                            height: 22,
-                            child: Icon(
-                              Icons.close_rounded,
-                              size: 14,
-                              color: Colors.white,
-                              shadows: [
-                                Shadow(color: Colors.black, blurRadius: 3),
-                              ],
-                            ),
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
+        Widget group(List<BoostKind> kinds, MainAxisAlignment alignment) =>
+            IgnorePointer(
+              child: Row(
+                mainAxisSize: offerSign == null
+                    ? MainAxisSize.min
+                    : MainAxisSize.max,
+                mainAxisAlignment: alignment,
+                children: [
+                  for (final kind in kinds)
+                    Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: gap / 2),
+                      child: _activeBadge(kind, badge),
+                    ),
+                ],
               ),
-            if (active.isNotEmpty)
-              Positioned(
-                left: 0,
-                top: 0,
-                bottom: 0,
-                width: activePanelWidth,
-                child: IgnorePointer(
-                  child: Wrap(
-                    alignment: WrapAlignment.center,
-                    spacing: 2,
-                    runSpacing: 2,
-                    children: [
-                      for (final kind in active)
-                        _activeBadge(kind, activeDiameter),
-                    ],
-                  ),
+            );
+
+        final Widget line;
+        if (offerSign == null) {
+          line = group(active, MainAxisAlignment.center);
+        } else {
+          line = SizedBox(
+            width: box.maxWidth,
+            child: Row(
+              children: [
+                Expanded(
+                  child: group([
+                    for (var i = 0; i < active.length; i += 2) active[i],
+                  ], MainAxisAlignment.end),
                 ),
-              ),
-          ],
-        );
+                offerSign,
+                Expanded(
+                  child: group([
+                    for (var i = 1; i < active.length; i += 2) active[i],
+                  ], MainAxisAlignment.start),
+                ),
+              ],
+            ),
+          );
+        }
+        return Align(alignment: offerAlignment, child: line);
       },
     );
   }

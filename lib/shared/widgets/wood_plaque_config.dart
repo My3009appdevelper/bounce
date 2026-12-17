@@ -128,6 +128,10 @@ abstract final class WoodPlaqueConfig {
   /// Alto del selector principal, conservando la proporción de la variante.
   static const dropdownButtonHeight = 44.8;
 
+  /// `ReboteScreen`: la ventaja de mi mascota, en la placa larga de los campos
+  /// de texto.
+  static const rebotePetAdvantage = WoodPlaqueVariant.landscape1280x256;
+
   /// Placa flotante de mensajes dibujada por `WoodPlaqueSnackBar`.
   static const snackbar = WoodPlaqueVariant.landscape1280x256;
 

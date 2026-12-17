@@ -2,10 +2,17 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
+import '../../shared/widgets/game_icons.dart';
 import '../../shared/artwork/fruit_palette.dart';
+import '../../shared/widgets/buttons/wood_plaque_button.dart';
+import '../../shared/widgets/wood_plaque.dart';
+import '../../shared/widgets/wood_plaque_config.dart';
 import '../../shared/widgets/dialogs/bounce_dialog.dart';
 import '../factory/domain/progress.dart';
 import 'models/community_member.dart';
+
+/// Lo que pasó al pedir amistad desde la clasificación.
+typedef CommunityFriendRequest = ({bool sent, String message});
 
 /// Reusable ranking rows shared by the construction and completion views.
 class CommunityLeaderboardTable extends StatelessWidget {
@@ -13,10 +20,18 @@ class CommunityLeaderboardTable extends StatelessWidget {
     super.key,
     required this.leaders,
     this.highlightCurrentPlayer = false,
+    this.onAddFriend,
+    this.requested = const {},
   });
 
   final List<CommunityMember> leaders;
   final bool highlightCurrentPlayer;
+
+  /// Con ella, cada jugador que no es amigo tiene su botón "Agregar".
+  final ValueChanged<CommunityMember>? onAddFriend;
+
+  /// Ids a los que ya se les mandó solicitud desde esta ventana.
+  final Set<String> requested;
 
   @override
   Widget build(BuildContext context) {
@@ -77,13 +92,25 @@ class CommunityLeaderboardTable extends StatelessWidget {
                   overflow: TextOverflow.ellipsis,
                   style: const TextStyle(color: FactoryPalette.plaqueText),
                 ),
-                trailing: Text(
-                  formatWholeNumber(member.contribution.round()),
-                  style: const TextStyle(
-                    color: FactoryPalette.plaqueText,
-                    fontWeight: FontWeight.w800,
-                    fontFeatures: [FontFeature.tabularFigures()],
-                  ),
+                trailing: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Text(
+                      formatWholeNumber(member.contribution.round()),
+                      style: const TextStyle(
+                        color: FactoryPalette.plaqueText,
+                        fontWeight: FontWeight.w800,
+                        fontFeatures: [FontFeature.tabularFigures()],
+                      ),
+                    ),
+                    if (onAddFriend != null) ...[
+                      const SizedBox(width: 6),
+                      SizedBox.square(
+                        dimension: 32,
+                        child: _friendControl(member, text),
+                      ),
+                    ],
+                  ],
                 ),
               );
             },
@@ -92,15 +119,85 @@ class CommunityLeaderboardTable extends StatelessWidget {
       ],
     );
   }
+
+  Widget? _friendControl(
+    CommunityMember member,
+    String Function(String, String) text,
+  ) {
+    final id = member.userId;
+    if (id == null) return null;
+    final state = requested.contains(id)
+        ? CommunityFriendState.pending
+        : member.friendState;
+    return switch (state) {
+      CommunityFriendState.none => WoodPlaqueButton(
+        key: ValueKey('add-friend-$id'),
+        tooltip: text('Add friend', 'Agregar amigo'),
+        onPressed: () => onAddFriend?.call(member),
+        size: WoodPlaqueSize.small,
+        variant: WoodPlaqueConfig.communityActionButton,
+        child: const Icon(
+          Icons.person_add_alt_1_rounded,
+          size: 16,
+          color: FactoryPalette.plaqueText,
+        ),
+      ),
+      CommunityFriendState.pending => Tooltip(
+        message: text('Request pending', 'Solicitud pendiente'),
+        child: const Icon(
+          Icons.hourglass_top_rounded,
+          size: 18,
+          color: FactoryPalette.plaqueMuted,
+        ),
+      ),
+      CommunityFriendState.friend => Tooltip(
+        message: text('Friends', 'Amigos'),
+        child: const GameIcon(GameIcon.friends, size: 22),
+      ),
+      CommunityFriendState.unavailable || null => null,
+    };
+  }
 }
 
-class CommunityLeaderboardDialog extends StatelessWidget {
-  const CommunityLeaderboardDialog({super.key, required this.leaders});
+class CommunityLeaderboardDialog extends StatefulWidget {
+  const CommunityLeaderboardDialog({
+    super.key,
+    required this.leaders,
+    this.onAddFriend,
+  });
 
   final List<CommunityMember> leaders;
+  final Future<CommunityFriendRequest> Function(CommunityMember member)?
+  onAddFriend;
+
+  @override
+  State<CommunityLeaderboardDialog> createState() =>
+      _CommunityLeaderboardDialogState();
+}
+
+class _CommunityLeaderboardDialogState
+    extends State<CommunityLeaderboardDialog> {
+  final _requested = <String>{};
+  String? _message;
+  bool _sending = false;
+
+  Future<void> _addFriend(CommunityMember member) async {
+    final add = widget.onAddFriend;
+    final id = member.userId;
+    if (add == null || id == null || _sending) return;
+    _sending = true;
+    final result = await add(member);
+    _sending = false;
+    if (!mounted) return;
+    setState(() {
+      if (result.sent) _requested.add(id);
+      _message = result.message;
+    });
+  }
 
   @override
   Widget build(BuildContext context) {
+    final leaders = widget.leaders;
     final spanish = Localizations.localeOf(context).languageCode == 'es';
     String text(String english, String spanishText) =>
         spanish ? spanishText : english;
@@ -133,8 +230,24 @@ class CommunityLeaderboardDialog extends StatelessWidget {
                       ),
                       const SizedBox(height: 8),
                       Expanded(
-                        child: CommunityLeaderboardTable(leaders: leaders),
+                        child: CommunityLeaderboardTable(
+                          leaders: leaders,
+                          onAddFriend: widget.onAddFriend == null
+                              ? null
+                              : _addFriend,
+                          requested: _requested,
+                        ),
                       ),
+                      // El aviso va dentro: un snackbar quedaría detrás.
+                      if (_message case final message?)
+                        Text(
+                          message,
+                          textAlign: TextAlign.center,
+                          style: const TextStyle(
+                            color: FactoryPalette.plaqueText,
+                            fontWeight: FontWeight.w800,
+                          ),
+                        ),
                     ],
                   ),
                 ),

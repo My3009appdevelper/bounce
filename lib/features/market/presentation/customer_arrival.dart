@@ -1,6 +1,7 @@
 import 'package:bounce_ball/shared/widgets/progress/factory_progress_bar.dart';
 import 'package:flutter/material.dart';
 
+import '../../../shared/widgets/game_icons.dart';
 import '../../../shared/artwork/artwork_panel.dart';
 import '../../../core/formatting/coin_amount.dart';
 import '../domain/customer_market.dart';
@@ -239,7 +240,7 @@ class CustomerArrival extends StatelessWidget {
                   child: const Column(
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
-                      Icon(Icons.play_arrow, size: 10, color: Colors.black),
+                      GameIcon(GameIcon.play, size: 11),
                       Text(
                         '×2',
                         style: TextStyle(

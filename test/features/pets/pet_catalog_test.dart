@@ -7,6 +7,7 @@ import 'package:flutter/services.dart';
 import 'package:bounce_ball/features/home/presentation/home_pets.dart';
 import 'package:bounce_ball/features/home/domain/home_simulation.dart';
 import 'package:bounce_ball/features/pets/catalog/pet_catalog.dart';
+import 'package:bounce_ball/features/pets/scene/pet_roaming_scene.dart';
 import 'package:bounce_ball/features/factory/domain/progress.dart';
 
 void main() {
@@ -47,140 +48,27 @@ void main() {
     expect(siameseCat.nameEs, 'Gato siamés');
   });
 
-  test('pets unlock in catalog order at level one', () {
-    final locked = HomeSimulation(Progress());
-
-    expect(locked.isAvailable(whiteHamster), isTrue);
-    expect(locked.isAvailable(cappuccinoHamster), isFalse);
-    expect(locked.isAvailable(whiteRabbit), isFalse);
-    expect(locked.isAvailable(grayLopRabbit), isFalse);
-    expect(locked.isAvailable(sableFerret), isFalse);
-    expect(locked.isAvailable(orangeTabbyCat), isFalse);
-    expect(locked.isAvailable(blackCat), isFalse);
-    expect(locked.isAvailable(siameseCat), isFalse);
-
+  test('solo suben de nivel las mascotas que se tienen', () {
     final progress = Progress()
       ..creditHomeConstruction(
         whiteHamster.id,
         whiteHamster.basePixels,
         whiteHamster.basePixels,
       );
-    final available = HomeSimulation(progress);
+    progress.currentStand.coloredBalls.addAll([
+      for (var i = 1; i < 100; i++)
+        ColoredBall(progress.currentStand.art.mainPigment),
+    ]);
+    final simulation = HomeSimulation(progress)..area = const Size(60, 60);
+    addTearDown(simulation.dispose);
+    final before = progress.homeConstruction(whiteHamster.id);
 
-    expect(available.isAvailable(cappuccinoHamster), isTrue);
-    expect(available.isAvailable(whiteRabbit), isFalse);
-    expect(available.isAvailable(grayLopRabbit), isFalse);
-    expect(available.isAvailable(sableFerret), isFalse);
-    expect(available.isAvailable(orangeTabbyCat), isFalse);
-    expect(available.isAvailable(blackCat), isFalse);
-    expect(available.isAvailable(siameseCat), isFalse);
+    simulation.advance(5);
 
-    progress.creditHomeConstruction(
-      cappuccinoHamster.id,
-      cappuccinoHamster.basePixels,
-      cappuccinoHamster.basePixels,
-    );
-
-    expect(available.isAvailable(whiteRabbit), isTrue);
-
-    progress.creditHomeConstruction(
-      whiteRabbit.id,
-      whiteRabbit.basePixels,
-      whiteRabbit.basePixels,
-    );
-
-    expect(available.isAvailable(grayLopRabbit), isTrue);
-
-    progress.creditHomeConstruction(
-      grayLopRabbit.id,
-      grayLopRabbit.basePixels,
-      grayLopRabbit.basePixels,
-    );
-
-    expect(available.isAvailable(sableFerret), isTrue);
-
-    expect(available.isAvailable(orangeTabbyCat), isFalse);
-    progress.creditHomeConstruction(
-      sableFerret.id,
-      sableFerret.basePixels,
-      sableFerret.basePixels,
-    );
-
-    expect(available.isAvailable(orangeTabbyCat), isTrue);
-
-    expect(available.isAvailable(blackCat), isFalse);
-    progress.creditHomeConstruction(
-      orangeTabbyCat.id,
-      orangeTabbyCat.basePixels,
-      orangeTabbyCat.basePixels,
-    );
-
-    expect(available.isAvailable(blackCat), isTrue);
-
-    expect(available.isAvailable(siameseCat), isFalse);
-    progress.creditHomeConstruction(
-      blackCat.id,
-      blackCat.basePixels,
-      blackCat.basePixels,
-    );
-
-    expect(available.isAvailable(siameseCat), isTrue);
-
-    expect(available.isAvailable(bengalCat), isFalse);
-    progress.creditHomeConstruction(
-      siameseCat.id,
-      siameseCat.basePixels,
-      siameseCat.basePixels,
-    );
-    expect(available.isAvailable(bengalCat), isTrue);
-
-    expect(available.isAvailable(orientalShorthairCat), isFalse);
-    progress.creditHomeConstruction(
-      bengalCat.id,
-      bengalCat.basePixels,
-      bengalCat.basePixels,
-    );
-    expect(available.isAvailable(orientalShorthairCat), isTrue);
+    expect(progress.homeConstruction(whiteHamster.id), greaterThan(before));
+    expect(progress.homeConstruction(cappuccinoHamster.id), 0);
+    expect(simulation.isUnlocked(cappuccinoHamster), isFalse);
   });
-
-  test(
-    'all available pets progress and newly available pets start next tick',
-    () {
-      final progress = Progress()
-        ..creditHomeConstruction(
-          whiteHamster.id,
-          whiteHamster.basePixels,
-          whiteHamster.basePixels,
-        )
-        ..creditHomeConstruction(
-          cappuccinoHamster.id,
-          cappuccinoHamster.basePixels - 1,
-          cappuccinoHamster.basePixels,
-        );
-      progress.currentStand.coloredBalls.addAll([
-        for (var i = 1; i < 100; i++)
-          ColoredBall(progress.currentStand.art.mainPigment),
-      ]);
-      final simulation = HomeSimulation(progress)..area = const Size(60, 60);
-
-      final hamsterBefore = progress.homeConstruction(whiteHamster.id);
-      final capuchinoBefore = progress.homeConstruction(cappuccinoHamster.id);
-      simulation.advance(5);
-
-      final hamsterProgress =
-          progress.homeConstruction(whiteHamster.id) - hamsterBefore;
-      final capuchinoProgress =
-          progress.homeConstruction(cappuccinoHamster.id) - capuchinoBefore;
-      expect(hamsterProgress, greaterThan(0));
-      expect(capuchinoProgress, hamsterProgress);
-      expect(simulation.isAvailable(whiteRabbit), isTrue);
-      expect(progress.homeConstruction(whiteRabbit.id), 0);
-
-      simulation.advance(5);
-      expect(progress.homeConstruction(whiteRabbit.id), greaterThan(0));
-      simulation.dispose();
-    },
-  );
 
   testWidgets('a pet assigned to Community leaves Home and returns on recall', (
     tester,
@@ -208,12 +96,19 @@ void main() {
       ),
     );
 
-    expect(find.byKey(ValueKey(whiteHamster.id)), findsNothing);
+    // Revisa la lista de mascotas que la casa muestra, no el dibujo en pantalla.
+    List<String> housePetIds() => [
+      for (final pet
+          in tester.widget<PetRoamingScene>(find.byType(PetRoamingScene)).pets)
+        pet.id,
+    ];
+
+    expect(housePetIds(), isNot(contains(whiteHamster.id)));
 
     workingPets.value = const {};
     await tester.pump();
 
-    expect(find.byKey(ValueKey(whiteHamster.id)), findsOneWidget);
+    expect(housePetIds(), contains(whiteHamster.id));
 
     await tester.pumpWidget(const SizedBox.shrink());
     workingPets.dispose();

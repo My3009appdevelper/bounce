@@ -32,6 +32,8 @@ class PlayerSaveSnapshot {
     );
     for (final value in [currentProgress, initialProgress]) {
       value.remove('community_unlocks');
+      // Haber abierto el juego no es progreso.
+      value.remove('last_seen_ms');
       value.remove('home_land_expansion_version');
       final purchaseCount = value['home_land_expansion_purchase_count'];
       final legacyLevel = value['home_land_expansion_level'];
@@ -140,6 +142,28 @@ class PlayerSaveSnapshot {
           local['homeObjectConstruction'],
           'Home object construction progress',
         ),
+        if (local['lastSeenMs'] case final int seen)
+          'last_seen_ms': _requiredNonNegativeInt(seen, 'last seen time'),
+        if (local['missionClaims'] case final Map claims)
+          'mission_claims': _materialsMap(claims),
+        if (local['gachaTickets'] case final int tickets)
+          'gacha_tickets': _requiredNonNegativeInt(tickets, 'gacha tickets'),
+        if (local['petShards'] case final Map shards)
+          'pet_shards': _materialsMap(shards),
+        if (local['harvests'] case final int harvests)
+          'harvests': _requiredNonNegativeInt(harvests, 'harvests'),
+        if (local['specialUnits'] case final Map units)
+          'special_units': _materialsMap(units),
+        if (local['fruitTicketsUsed'] case final int used)
+          'fruit_tickets_used': _requiredNonNegativeInt(used, 'fruit tickets'),
+        if (local['materials'] case final Map materials)
+          'materials': _materialsMap(materials),
+        if (local['boughtBuildings'] case final Map bought)
+          'bought_buildings': _materialsMap(bought),
+        if (local['materialTimers'] case final Map timers)
+          'material_timers': _materialTimersMap(timers),
+        if (local['pendingMaterials'] case final Map pending)
+          'pending_materials': _pendingMaterialsMap(pending),
         if (local['homeLandExpansionLevel'] case final int level)
           'home_land_expansion_level': _requiredNonNegativeInt(
             level,
@@ -198,6 +222,14 @@ class PlayerSaveSnapshot {
       'home': home,
     });
   }
+
+  /// Monedas legibles, para comparar dos partidas al elegir cuál conservar.
+  String get coinsLabel =>
+      formatCoins((_data['progress'] as Map)['coins_tenths'] as String);
+
+  /// Obras completadas, para comparar dos partidas al elegir cuál conservar.
+  int get completedArtworkCount =>
+      ((_data['progress'] as Map)['completed_artwork_ids'] as List).length;
 
   Map<String, dynamic> toJson() => _decodeMap(jsonEncode(_data), 'snapshot');
 
@@ -263,6 +295,26 @@ class PlayerSaveSnapshot {
       'classicCompletedArt': compatibility['classic_completed_art'],
       'homeConstruction': data['home_pet_construction_pixels'],
       'homeObjectConstruction': data['home_object_construction_pixels'],
+      if (data['last_seen_ms'] != null)
+        'lastSeenMs': _requiredNonNegativeInt(
+          data['last_seen_ms'],
+          'last seen time',
+        ),
+      if (data['mission_claims'] != null)
+        'missionClaims': data['mission_claims'],
+      if (data['gacha_tickets'] != null) 'gachaTickets': data['gacha_tickets'],
+      if (data['pet_shards'] != null) 'petShards': data['pet_shards'],
+      if (data['harvests'] != null) 'harvests': data['harvests'],
+      if (data['special_units'] != null) 'specialUnits': data['special_units'],
+      if (data['fruit_tickets_used'] != null)
+        'fruitTicketsUsed': data['fruit_tickets_used'],
+      if (data['materials'] != null) 'materials': data['materials'],
+      if (data['bought_buildings'] != null)
+        'boughtBuildings': data['bought_buildings'],
+      if (data['material_timers'] != null)
+        'materialTimers': data['material_timers'],
+      if (data['pending_materials'] != null)
+        'pendingMaterials': data['pending_materials'],
       if (data['home_land_expansion_level'] != null)
         'homeLandExpansionLevel': _requiredNonNegativeInt(
           data['home_land_expansion_level'],
@@ -354,6 +406,24 @@ class PlayerSaveSnapshot {
       progress['home_object_construction_pixels'],
       'Home object construction progress',
     );
+    if (progress['materials'] != null) {
+      _materialsMap(_requiredMap(progress['materials'], 'materials'));
+    }
+    if (progress['bought_buildings'] != null) {
+      _materialsMap(
+        _requiredMap(progress['bought_buildings'], 'bought buildings'),
+      );
+    }
+    if (progress['material_timers'] != null) {
+      _materialTimersMap(
+        _requiredMap(progress['material_timers'], 'material timers'),
+      );
+    }
+    if (progress['pending_materials'] != null) {
+      _pendingMaterialsMap(
+        _requiredMap(progress['pending_materials'], 'pending materials'),
+      );
+    }
     if (progress['home_land_expansion_level'] != null) {
       _requiredNonNegativeInt(
         progress['home_land_expansion_level'],
@@ -429,6 +499,42 @@ class PlayerSaveSnapshot {
       throw const FormatException('Duplicate completed artwork');
     }
   }
+
+  /// Cantidades por nombre (materiales o construcciones compradas): entero no
+  /// negativo.
+  static Map<String, int> _materialsMap(Map<dynamic, dynamic> raw) => {
+    for (final entry in raw.entries)
+      _requiredString(entry.key, 'material id'): _requiredNonNegativeInt(
+        entry.value,
+        'material amount',
+      ),
+  };
+
+  /// Segundos que faltan para el siguiente material de cada fuente.
+  static Map<String, num> _materialTimersMap(Map<dynamic, dynamic> raw) => {
+    for (final entry in raw.entries)
+      _requiredString(entry.key, 'timer id'): () {
+        final value = entry.value;
+        if (value is! num || !value.isFinite || value < 0) {
+          throw const FormatException('Invalid material timer');
+        }
+        return value;
+      }(),
+  };
+
+  /// Material listo para recoger sobre cada mascota: id -> {material, amount}.
+  static Map<String, Map<String, Object>> _pendingMaterialsMap(
+    Map<dynamic, dynamic> raw,
+  ) => {
+    for (final entry in raw.entries)
+      _requiredString(entry.key, 'pet id'): () {
+        final value = _requiredMap(entry.value, 'pending material');
+        return <String, Object>{
+          'material': _requiredString(value['material'], 'pending material'),
+          'amount': _requiredPositiveInt(value['amount'], 'pending amount'),
+        };
+      }(),
+  };
 
   static Map<String, dynamic> _requiredMap(Object? value, String label) {
     if (value is! Map) throw FormatException('Invalid $label');

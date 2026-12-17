@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:bounce_ball/shared/widgets/game_icons.dart';
 
 import 'package:bounce_ball/shared/widgets/progress/factory_progress_bar.dart';
 import 'package:bounce_ball/features/community/community_room_card.dart';
@@ -13,7 +14,7 @@ void main() {
     final artwork = CommunityArtwork.fromJson({
       'id': 'artwork-1',
       'name': 'Sakura',
-      'image_path': 'assets/images/fruits/arandano-12.webp',
+      'image_path': 'assets/images/fruits/arandano.webp',
       'width': 12,
       'height': 12,
       'required_pixels': 262144,
@@ -48,8 +49,15 @@ void main() {
     expect(tester.takeException(), isNull);
     expect(find.text('Sakura'), findsOneWidget);
     expect(find.byType(FactoryProgressBar), findsOneWidget);
-    expect(find.byIcon(Icons.pets_rounded), findsOneWidget);
-    expect(find.byIcon(Icons.construction_rounded), findsOneWidget);
+    expect(
+      find.byWidgetPredicate(
+        (w) => w is GameIcon && w.asset == GameIcon.pets,
+      ),
+      findsOneWidget,
+    );
+    expect(find.byWidgetPredicate(
+        (w) => w is GameIcon && w.asset == GameIcon.constructions,
+      ), findsOneWidget);
     expect(find.byType(AnimatedSwitcher), findsNothing);
     expect(find.textContaining('px'), findsNothing);
     expect(find.textContaining('/'), findsNothing);
@@ -62,7 +70,7 @@ void main() {
       CommunityArtwork.fromJson({
         'id': 'artwork-1',
         'name': 'Sakura',
-        'image_path': 'assets/images/fruits/arandano-12.webp',
+        'image_path': 'assets/images/fruits/arandano.webp',
         'width': 512,
         'height': 512,
       }),
@@ -80,9 +88,16 @@ void main() {
     );
 
     expect(tester.takeException(), isNull);
-    expect(find.byIcon(Icons.pets_rounded), findsOneWidget);
+    expect(
+      find.byWidgetPredicate(
+        (w) => w is GameIcon && w.asset == GameIcon.pets,
+      ),
+      findsOneWidget,
+    );
     expect(find.byIcon(Icons.circle), findsNothing);
-    expect(find.byIcon(Icons.construction_rounded), findsOneWidget);
+    expect(find.byWidgetPredicate(
+        (w) => w is GameIcon && w.asset == GameIcon.constructions,
+      ), findsOneWidget);
     expect(find.text('3'), findsOneWidget);
   });
 }

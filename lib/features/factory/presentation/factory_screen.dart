@@ -1,15 +1,18 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:io';
 
 import 'package:flame/game.dart';
 import 'package:flutter/material.dart';
 import 'dart:math' as math;
 import 'package:flutter/scheduler.dart' show SchedulerPhase;
-import 'package:flutter/services.dart' show SystemUiOverlayStyle;
+import 'package:flutter/services.dart'
+    show SystemNavigator, SystemUiOverlayStyle;
 import 'package:flutter/semantics.dart' show OrdinalSortKey;
 import 'package:path_provider/path_provider.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../../../shared/widgets/game_icons.dart';
 import '../../../shared/artwork/artwork_panel.dart';
 import '../../../shared/widgets/buttons/wood_plaque_button.dart';
 import '../../../shared/widgets/wood_plaque.dart';
@@ -23,6 +26,7 @@ import '../../../core/config/supabase_config.dart';
 import '../../../core/services/auth_service.dart';
 import '../../../core/services/supabase_service.dart';
 import '../../market/presentation/customer_arrival.dart';
+import '../../boosts/domain/boost_balance.dart';
 import '../../boosts/presentation/boost_banner.dart';
 import '../../market/domain/customer_market.dart' show CustomerOrder;
 import '../../../core/config/development_profile.dart';
@@ -32,33 +36,49 @@ import '../../../shared/widgets/emblems/fruit_emblem.dart';
 import '../../../shared/widgets/dialogs/completion_celebration.dart';
 import '../game/factory_game.dart';
 import '../../home/domain/home_simulation.dart';
-import '../../home/domain/home_floor_catalog.dart';
+import '../../floors/game_floor_catalog.dart';
 import '../../home/domain/home_object_catalog.dart';
 import '../../home/presentation/factory_home.dart';
 import '../../pets/catalog/pet_catalog.dart';
-import '../../pets/presentation/pet_completion_dialog.dart';
 import '../catalog/floor_catalog.dart' show FloorDefinition;
 import '../../settings/domain/game_balance.dart';
 import '../../../shared/artwork/pixel_art.dart';
 import '../domain/progress.dart';
 import '../../../core/storage/save_store.dart';
+import '../../away/away_controller.dart';
+import '../../gacha/domain/gacha.dart';
+import '../../gacha/presentation/gacha_dialog.dart';
+import '../../missions/domain/mission.dart';
+import '../../missions/presentation/mission_board.dart';
+import '../../missions/presentation/new_harvest.dart';
+import '../../away/domain/away_clock.dart';
+import '../../away/domain/away_progress.dart';
+import '../../away/presentation/away_summary_dialog.dart';
 import 'upgrade_page.dart';
+import '../game/laboratory_automation.dart';
 import 'laboratory_previews_screen.dart';
 import '../../community/community_inventory.dart';
 import '../../community/community_completion_dialog.dart';
 import '../../community/community_screen.dart';
+import '../../friends/friends_repository.dart';
+import '../../friends/friends_screen.dart';
+import '../../friends/home_visitors_cache.dart';
 import '../../community/community_repository.dart';
 import '../../scenarios/scenario_editor_screen.dart';
+import '../../social/social_sync.dart';
 import '../../scenarios/scenario_catalog.dart';
 import '../../profile/presentation/link_progress_dialog.dart';
 import '../../profile/presentation/player_profile_dialog.dart';
+import '../../profile/presentation/cloud_save_choice_dialog.dart';
+import '../../profile/data/active_device_service.dart';
 import '../../profile/data/player_save_repository.dart';
 import '../../profile/data/player_save_snapshot.dart';
+import '../../profile/data/guest_exit_service.dart';
 import '../../profile/data/player_save_sync_coordinator.dart';
 import '../../scenarios/home_layout_repository.dart';
 
 class _KeepAliveGame extends StatefulWidget {
-  const _KeepAliveGame({required this.child});
+  const _KeepAliveGame({required this.child, super.key});
   final Widget child;
 
   @override
@@ -92,12 +112,15 @@ class FactoryScreen extends StatefulWidget {
   State<FactoryScreen> createState() => _FactoryScreenState();
 }
 
-enum _GameTab { building, pets, home, community }
+// Defense (`features/rebote`) está en pausa: el código sigue, sin pestaña.
+enum _GameTab { building, pets, home, community, friends }
 
 class _FactoryScreenState extends State<FactoryScreen>
     with WidgetsBindingObserver, SingleTickerProviderStateMixin {
   late final TabController _tabs;
   _GameTab _selectedTab = _GameTab.building;
+  bool _homePreview = false;
+  final _away = AwayController();
   SaveStore? _store;
   FactoryGame? _game;
   CommunityInventory? _communityInventory;
@@ -107,7 +130,7 @@ class _FactoryScreenState extends State<FactoryScreen>
   Timer? _cloudSavePollTimer;
   // Invitación a vincular Google: una vez por sesión, 5 minutos después del
   // primer arte completado (o al abrir la app si ya estaba completado).
-  static const _linkPromptDelay = Duration(minutes: 5);
+  static const _linkPromptDelay = Duration(minutes: 1);
   Timer? _linkPromptTimer;
   bool _linkPromptShown = false;
   StreamSubscription<AuthState>? _cloudSaveAuthSubscription;
@@ -122,6 +145,18 @@ class _FactoryScreenState extends State<FactoryScreen>
   bool _cloudSaveSyncPending = false;
   bool _cloudConflictDialogOpen = false;
   bool _restoringCloudSave = false;
+  // Este celular todavía no se ha declarado como el que juega la cuenta
+  // (se hace en la primera sincronización tras abrir o entrar a una cuenta).
+  bool _deviceClaimPending = false;
+  // El claim pendiente es el de abrir el juego (ya vinculado), no el de entrar
+  // a una cuenta con el juego abierto.
+  bool _claimIsAtOpen = false;
+  // Al abrir, otro celular había sido el activo: si cambiaron los dos lados, se
+  // queda la nube sin preguntar. Dura hasta completar una sincronización.
+  bool _takeCloudOnConflict = false;
+  final ActiveDeviceService _activeDevice = ActiveDeviceService();
+  // Otro dispositivo abrió esta cuenta: se muestra la ventana "Cerrar juego".
+  bool _sessionEndedDialogOpen = false;
   bool _loadFailed = false;
   bool _saveFailed = false;
   bool _resetting = false;
@@ -131,21 +166,23 @@ class _FactoryScreenState extends State<FactoryScreen>
   bool _communityCompletionScheduled = false;
   bool _petCelebrationOpen = false;
   bool _petCelebrationScheduled = false;
-  bool _homeObjectCelebrationOpen = false;
-  bool _homeObjectCelebrationScheduled = false;
   bool _refreshScheduled = false;
   bool _routeVisible = true;
   bool _drawerOpen = false;
-  bool _communitySignedOut = false;
-  bool _signingOut = false;
   bool _active = true;
+
+  /// Novedades de Amigos, Home y Comunidad: un solo reloj para todo.
+  final _social = SocialSync();
   String? _homeEnvironmentAsset;
-  String _selectedHomeFloorId = defaultHomeFloorId;
+  String _selectedFloorId = defaultGameFloorId;
   bool _laboratoryAutomationEnabled = DevelopmentProfile.isLaboratory;
   bool _laboratoryAutoBoostsEnabled = false;
   bool _laboratoryClaimingBoost = false;
   int _laboratoryAutomationPurchases = 0;
   final List<({PixelArt art, List<Pigment?> balls})> _pendingCompletions = [];
+
+  /// Piso recién abierto que todavía no se ha avisado.
+  FloorDefinition? _openedFloor;
   int _completedArt = 0;
   int _ballCount = 0;
   final Set<String> _knownUnlockedPetIds = {};
@@ -157,6 +194,24 @@ class _FactoryScreenState extends State<FactoryScreen>
 
   bool get _spanish => Localizations.localeOf(context).languageCode == 'es';
   String _text(String en, String es) => _spanish ? es : en;
+
+  GameFloorDefinition get _selectedFloor => gameFloorById(_selectedFloorId);
+
+  /// La placa del piso (arriba), para colgar sus flechas debajo.
+  /// La pestaña de la misión: abierta o escondida.
+  bool _missionsOpen = true;
+
+  /// Edificio y Mascotas comparten el piso seleccionado. Un piso sin edificio
+  /// todavía (VIP, Verdulería) se muestra vacío.
+  FloorDefinition? _buildingFloorFor(
+    FactoryGame game,
+    GameFloorDefinition floor,
+  ) {
+    for (final candidate in game.progress.catalog.floors) {
+      if (candidate.id == floor.id) return candidate;
+    }
+    return null;
+  }
 
   String? get _chromeBackgroundAsset =>
       _selectedTab == _GameTab.home ? _homeEnvironmentAsset : null;
@@ -175,6 +230,7 @@ class _FactoryScreenState extends State<FactoryScreen>
     if (_active &&
         !_resetting &&
         !_restoringCloudSave &&
+        !_sessionEndedDialogOpen &&
         !_cloudConflictDialogOpen) {
       game.resumeEngine();
     } else {
@@ -185,11 +241,23 @@ class _FactoryScreenState extends State<FactoryScreen>
   void _tabChanged() {
     final tab = _GameTab.values[_tabs.index];
     if (tab == _selectedTab) return;
-    setState(() => _selectedTab = tab);
+    setState(() {
+      _selectedTab = tab;
+      _homePreview = false;
+    });
+    // Lo recogido en la pestaña anterior deja de marcarse.
+    unawaited(_social.refresh());
+    _socialChanged();
     _scheduleCompletion();
     _schedulePetCelebration();
-    _scheduleHomeObjectCelebration();
     _communityCompletionAvailable();
+  }
+
+  /// Estando en Comunidad, lo que vuelve ya está visto.
+  void _socialChanged() {
+    if (_selectedTab == _GameTab.community) {
+      unawaited(_social.markCommunitySeen());
+    }
   }
 
   Future<void> _editBalance(FactoryGame game) async {
@@ -210,7 +278,6 @@ class _FactoryScreenState extends State<FactoryScreen>
     _routeVisible = ModalRoute.isCurrentOf(context) ?? true;
     _scheduleCompletion();
     _schedulePetCelebration();
-    _scheduleHomeObjectCelebration();
     _communityCompletionAvailable();
   }
 
@@ -220,10 +287,15 @@ class _FactoryScreenState extends State<FactoryScreen>
     _tabs = TabController(length: _GameTab.values.length, vsync: this)
       ..addListener(_tabChanged);
     WidgetsBinding.instance.addObserver(this);
+    _social.addListener(_socialChanged);
+    if (SupabaseConfig.configured) _social.setActive(true);
+    AuthService.beforeEnteringExistingAccount =
+        _prepareGuestExitBeforeEnteringAccount;
     unawaited(_load());
   }
 
   Future<void> _load() async {
+    _away.markPending();
     try {
       final store = await (widget.openStore?.call() ?? _openLocalStore());
       final progress = await store.load(
@@ -238,12 +310,11 @@ class _FactoryScreenState extends State<FactoryScreen>
         debugPrint('[DEV] Laboratory profile loaded');
       }
       if (!mounted) return;
-      final initialHomeFloor = homeFloorById(_selectedHomeFloorId);
+      final initialFloor = gameFloorById(_selectedFloorId);
       final backgroundWarmups = <Future<void>>[
-        precacheImage(AssetImage(initialHomeFloor.groundAsset), context),
-        precacheImage(AssetImage(initialHomeFloor.fenceAsset), context),
-        if (progress.activeFloor.backgroundAsset case final background?)
-          precacheImage(AssetImage(background), context),
+        precacheImage(AssetImage(initialFloor.groundAsset), context),
+        precacheImage(AssetImage(initialFloor.fenceAsset), context),
+        precacheImage(AssetImage(initialFloor.facadeAsset), context),
       ];
       await Future.wait(backgroundWarmups);
       if (!mounted) return;
@@ -253,7 +324,7 @@ class _FactoryScreenState extends State<FactoryScreen>
         _store = store;
         _install(game);
       });
-      unawaited(_initializeCloudSaveSync(store));
+      unawaited(_settleAway(_initializeCloudSaveSync(store)));
       _startLaboratoryAutomation();
       unawaited(CommunityRepository.preload());
       unawaited(_syncCommunityPets(refresh: true));
@@ -295,6 +366,7 @@ class _FactoryScreenState extends State<FactoryScreen>
       previousInventory.dispose();
     }
     _game = game;
+    unawaited(_refreshPlacedMaterialObjects(game));
     _communityInventory = CommunityInventory(game.home, () async {
       if (identical(_game, game) && !_resetting) {
         await _store!.save(game.progress);
@@ -322,9 +394,8 @@ class _FactoryScreenState extends State<FactoryScreen>
     _pendingPetCelebrations.clear();
     _pendingHomeObjectCelebrations.clear();
     _pendingCompletions.clear();
+    _openedFloor = null;
     _petCelebrationOpen = false;
-    _homeObjectCelebrationOpen = false;
-    _homeObjectCelebrationScheduled = false;
     game.home.unlockedPets.addListener(_petUnlockCountChanged);
     game.home.unlockedHomeObjects.addListener(_homeObjectUnlockCountChanged);
     _communityInventory!.workingPetIds.addListener(_communityPetStateChanged);
@@ -337,6 +408,15 @@ class _FactoryScreenState extends State<FactoryScreen>
     _ballCount = game.progress.ballCount;
     _customerRevision = game.customerRevision;
     _unlockedFloors = game.progress.arenaLevel;
+    _followDisplayedFloor(game);
+  }
+
+  /// El piso elegido sigue al que el juego está mostrando.
+  void _followDisplayedFloor(FactoryGame game) {
+    final id = game.displayedFloor.id;
+    if (gameFloorDefinitions.any((floor) => floor.id == id)) {
+      _selectedFloorId = id;
+    }
   }
 
   Future<void> _syncCommunityPets({bool refresh = false}) async {
@@ -346,9 +426,7 @@ class _FactoryScreenState extends State<FactoryScreen>
         game == null ||
         !SupabaseConfig.configured ||
         !_active ||
-        _resetting ||
-        _communitySignedOut ||
-        _signingOut) {
+        _resetting) {
       return;
     }
     try {
@@ -370,8 +448,7 @@ class _FactoryScreenState extends State<FactoryScreen>
       if (mounted &&
           identical(_communityInventory, inventory) &&
           _active &&
-          !_resetting &&
-          !_communitySignedOut) {
+          !_resetting) {
         await inventory.syncPetLevels();
       }
     } catch (error) {
@@ -387,7 +464,6 @@ class _FactoryScreenState extends State<FactoryScreen>
         _resetting ||
         _completionOpen ||
         _petCelebrationOpen ||
-        _homeObjectCelebrationOpen ||
         _communityCompletionOpen ||
         _communityCompletionScheduled) {
       return;
@@ -408,24 +484,42 @@ class _FactoryScreenState extends State<FactoryScreen>
         _resetting ||
         _completionOpen ||
         _petCelebrationOpen ||
-        _homeObjectCelebrationOpen ||
         _communityCompletionOpen) {
       return;
     }
-    final pending = inventory.completionEvents.value;
+    final pending = List.of(inventory.completionEvents.value);
     if (pending.isEmpty) return;
 
-    final event = pending.first;
     _communityCompletionOpen = true;
     try {
       if (!mounted || !identical(_communityInventory, inventory)) return;
-      await CommunityCompletionDialog.show(context, room: event.room);
+      if (pending.length == 1) {
+        await CommunityCompletionDialog.show(
+          context,
+          room: pending.single.room,
+        );
+      } else {
+        await CompletionCelebration.showMany(
+          context,
+          title: _text('Unlocked', 'Desbloqueado'),
+          items: [
+            for (final event in pending)
+              (
+                name: event.room.artwork.name,
+                image: CommunityCompletionDialog.image(event.room),
+                badge: null,
+              ),
+          ],
+        );
+      }
     } catch (error, stackTrace) {
       debugPrint('[COMMUNITY][COMPLETION] $error');
       debugPrintStack(stackTrace: stackTrace);
     } finally {
       if (identical(_communityInventory, inventory)) {
-        inventory.dismissCompletion(event.room.id);
+        for (final event in pending) {
+          inventory.dismissCompletion(event.room.id);
+        }
       }
       _communityCompletionOpen = false;
       if (mounted) {
@@ -435,7 +529,6 @@ class _FactoryScreenState extends State<FactoryScreen>
           _scheduleCompletion();
           _schedulePetCelebration();
         }
-        _scheduleHomeObjectCelebration();
       }
     }
   }
@@ -460,7 +553,7 @@ class _FactoryScreenState extends State<FactoryScreen>
         _pendingHomeObjectCelebrations.add(object);
       }
     }
-    _scheduleHomeObjectCelebration();
+    _schedulePetCelebration();
   }
 
   bool get _canShowPetCelebration =>
@@ -471,12 +564,12 @@ class _FactoryScreenState extends State<FactoryScreen>
       !_resetting &&
       !_completionOpen &&
       !_communityCompletionOpen &&
-      !_petCelebrationOpen &&
-      !_homeObjectCelebrationOpen &&
-      !_homeObjectCelebrationScheduled;
+      !_petCelebrationOpen;
 
+  /// Las mascotas y construcciones de Home desbloqueadas salen juntas.
   void _schedulePetCelebration() {
-    if (_pendingPetCelebrations.isEmpty ||
+    if ((_pendingPetCelebrations.isEmpty &&
+            _pendingHomeObjectCelebrations.isEmpty) ||
         !_canShowPetCelebration ||
         _petCelebrationScheduled ||
         _communityInventory?.completionEvents.value.isNotEmpty == true) {
@@ -487,22 +580,75 @@ class _FactoryScreenState extends State<FactoryScreen>
       _petCelebrationScheduled = false;
       if (!mounted ||
           !_canShowPetCelebration ||
-          _communityInventory?.completionEvents.value.isNotEmpty == true ||
-          _pendingPetCelebrations.isEmpty) {
+          _communityInventory?.completionEvents.value.isNotEmpty == true) {
         return;
       }
       final game = _game;
       if (game == null) return;
-      final pet = _pendingPetCelebrations.removeAt(0);
+      final pets = List.of(_pendingPetCelebrations);
+      final objects = List.of(_pendingHomeObjectCelebrations);
+      if (pets.isEmpty && objects.isEmpty) return;
+      _pendingPetCelebrations.clear();
+      _pendingHomeObjectCelebrations.clear();
       _petCelebrationOpen = true;
-      unawaited(_showPetCelebration(game, pet));
+      unawaited(_showPetCelebration(game, pets, objects));
     });
   }
 
-  Future<void> _showPetCelebration(FactoryGame game, PetDefinition pet) async {
+  Future<void> _showPetCelebration(
+    FactoryGame game,
+    List<PetDefinition> pets,
+    List<HomeUnlockableObjectDefinition> objects,
+  ) async {
     game.holdCustomers = true;
     try {
-      await PetCompletionDialog.show(context, pet);
+      final items = <CelebrationItem>[
+        for (final pet in pets)
+          (
+            name: _spanish ? pet.nameEs : pet.nameEn,
+            image: Image.asset(
+              pet.constructionAsset,
+              fit: BoxFit.contain,
+              filterQuality: FilterQuality.none,
+            ),
+            badge: null,
+          ),
+      ];
+      if (objects.isNotEmpty) await loadScenarioCatalog();
+      if (!mounted || !identical(_game, game)) return;
+      for (final object in objects) {
+        final asset = scenarioAssetById(object.assetId);
+        if (asset?.path == null) {
+          debugPrint('[HOME][COMPLETION] Missing image for ${object.assetId}');
+          continue;
+        }
+        items.add((
+          name: asset!.name(_spanish),
+          image: Image.asset(
+            asset.path!,
+            fit: BoxFit.contain,
+            filterQuality: FilterQuality.none,
+          ),
+          badge: null,
+        ));
+      }
+      if (items.isEmpty) return;
+      if (items.length == 1) {
+        await CompletionCelebration.show(
+          context,
+          name: items.single.name,
+          image: items.single.image,
+        );
+      } else {
+        await CompletionCelebration.showMany(
+          context,
+          title: _text('Unlocked', 'Desbloqueado'),
+          items: items,
+        );
+      }
+    } catch (error, stackTrace) {
+      debugPrint('[HOME][COMPLETION] $error');
+      debugPrintStack(stackTrace: stackTrace);
     } finally {
       game.holdCustomers = false;
       if (mounted && identical(_game, game)) {
@@ -510,83 +656,6 @@ class _FactoryScreenState extends State<FactoryScreen>
         _communityCompletionAvailable();
         _scheduleCompletion();
         _schedulePetCelebration();
-        _scheduleHomeObjectCelebration();
-      }
-    }
-  }
-
-  bool get _canShowHomeObjectCelebration =>
-      _active &&
-      _routeVisible &&
-      _selectedTab == _GameTab.home &&
-      !_drawerOpen &&
-      !_resetting &&
-      !_completionOpen &&
-      !_communityCompletionOpen &&
-      !_petCelebrationOpen &&
-      !_homeObjectCelebrationOpen &&
-      !_completionScheduled &&
-      !_communityCompletionScheduled &&
-      !_petCelebrationScheduled;
-
-  void _scheduleHomeObjectCelebration() {
-    if (_pendingHomeObjectCelebrations.isEmpty ||
-        !_canShowHomeObjectCelebration ||
-        _homeObjectCelebrationScheduled ||
-        _petCelebrationScheduled ||
-        _communityInventory?.completionEvents.value.isNotEmpty == true) {
-      return;
-    }
-    _homeObjectCelebrationScheduled = true;
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      _homeObjectCelebrationScheduled = false;
-      if (!mounted ||
-          !_canShowHomeObjectCelebration ||
-          _communityInventory?.completionEvents.value.isNotEmpty == true ||
-          _pendingHomeObjectCelebrations.isEmpty) {
-        return;
-      }
-      final game = _game;
-      if (game == null) return;
-      final object = _pendingHomeObjectCelebrations.removeAt(0);
-      _homeObjectCelebrationOpen = true;
-      unawaited(_showHomeObjectCelebration(game, object));
-    });
-  }
-
-  Future<void> _showHomeObjectCelebration(
-    FactoryGame game,
-    HomeUnlockableObjectDefinition object,
-  ) async {
-    game.holdCustomers = true;
-    try {
-      await loadScenarioCatalog();
-      final asset = scenarioAssetById(object.assetId);
-      if (asset?.path == null) {
-        debugPrint('[HOME][COMPLETION] Missing image for ${object.assetId}');
-        return;
-      }
-      if (!mounted || !identical(_game, game)) return;
-      await CompletionCelebration.show(
-        context,
-        name: asset!.name(_spanish),
-        image: Image.asset(
-          asset.path!,
-          fit: BoxFit.contain,
-          filterQuality: FilterQuality.none,
-        ),
-      );
-    } catch (error, stackTrace) {
-      debugPrint('[HOME][COMPLETION] $error');
-      debugPrintStack(stackTrace: stackTrace);
-    } finally {
-      game.holdCustomers = false;
-      if (mounted && identical(_game, game)) {
-        _homeObjectCelebrationOpen = false;
-        _communityCompletionAvailable();
-        _scheduleCompletion();
-        _schedulePetCelebration();
-        _scheduleHomeObjectCelebration();
       }
     }
   }
@@ -627,6 +696,8 @@ class _FactoryScreenState extends State<FactoryScreen>
             !_knownCompletedArtworkIds.add(art.id)) {
           continue;
         }
+        // Solo se celebra la primera vez: no al rehacer un piso.
+        if (progress.isReplay(progress.catalog.floorOf(art))) continue;
         final stand = standsByArtwork[art.id];
         _pendingCompletions.add((
           art: art,
@@ -647,6 +718,12 @@ class _FactoryScreenState extends State<FactoryScreen>
     _completedArt = updated;
     _ballCount = progress.ballCount;
     _customerRevision = game.customerRevision;
+    // Un piso nuevo se avisa; el jugador decide cuándo pasar.
+    if (progress.arenaLevel > _unlockedFloors &&
+        !progress.isReplay(progress.activeFloor)) {
+      _openedFloor = progress.activeFloor;
+      _scheduleCompletion();
+    }
     _unlockedFloors = progress.arenaLevel;
     setState(() {});
   }
@@ -659,13 +736,11 @@ class _FactoryScreenState extends State<FactoryScreen>
       !_completionOpen &&
       !_communityCompletionOpen &&
       !_petCelebrationOpen &&
-      !_homeObjectCelebrationOpen &&
-      !_homeObjectCelebrationScheduled &&
       _communityInventory?.completionEvents.value.isEmpty != false &&
       !_resetting;
 
   void _scheduleCompletion() {
-    if (_pendingCompletions.isEmpty ||
+    if ((_pendingCompletions.isEmpty && _openedFloor == null) ||
         !_canShowCompletion ||
         _completionScheduled) {
       return;
@@ -674,31 +749,85 @@ class _FactoryScreenState extends State<FactoryScreen>
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _completionScheduled = false;
       if (!mounted || !_canShowCompletion) return;
-      if (_pendingCompletions.isEmpty) return;
       final game = _game;
       if (game == null) return;
-      final finished = _pendingCompletions.removeAt(0);
+      final finished = List.of(_pendingCompletions);
+      final floor = _openedFloor;
+      if (finished.isEmpty && floor == null) return;
+      _pendingCompletions.clear();
+      _openedFloor = null;
       _completionOpen = true;
-      unawaited(_showCompletedArtwork(game, finished.art, finished.balls));
+      unawaited(_showCompletedArtworks(game, finished, floor));
     });
   }
 
-  Future<void> _showCompletedArtwork(
+  /// Una sola pantalla para lo completado y, si se abrió, el piso nuevo.
+  Future<void> _showCompletedArtworks(
     FactoryGame game,
-    PixelArt artwork,
-    List<Pigment?> balls,
+    List<({PixelArt art, List<Pigment?> balls})> finished,
+    FloorDefinition? floor,
   ) async {
     game.holdCustomers = true;
+    var goToFloor = false;
     try {
-      await ArtworkDialog.showCompletion(context, artwork, balls);
+      if (finished.length == 1 && floor == null) {
+        await ArtworkDialog.showCompletion(
+          context,
+          finished.single.art,
+          finished.single.balls,
+        );
+      } else {
+        await CompletionCelebration.showMany(
+          context,
+          title: floor == null
+              ? _text('Unlocked', 'Desbloqueado')
+              : _text('New floor!', '¡Piso nuevo!'),
+          backgroundPigments: [for (final done in finished) ...done.balls],
+          items: [
+            for (final done in finished)
+              (
+                name: done.art.name(_spanish),
+                image: PixelPicture(done.art, (p) => done.art.requirements[p]!),
+                badge: null,
+              ),
+            if (floor != null)
+              (
+                name: floor.name(_spanish),
+                image: Image.asset(
+                  gameFloorById(floor.id).previewAsset,
+                  fit: BoxFit.contain,
+                  filterQuality: FilterQuality.none,
+                ),
+                badge: null,
+              ),
+          ],
+          footer: floor == null
+              ? null
+              : Builder(
+                  builder: (context) => WoodPlaqueDialogButton(
+                    key: const ValueKey('go-to-floor'),
+                    label: _text('Go to the floor', 'Ir al piso'),
+                    onPressed: () {
+                      goToFloor = true;
+                      Navigator.of(context).pop();
+                    },
+                  ),
+                ),
+        );
+      }
     } finally {
       game.holdCustomers = false;
       if (mounted && identical(_game, game)) {
+        if (goToFloor && floor != null) {
+          setState(() {
+            game.selectFloor(floor);
+            _followDisplayedFloor(game);
+          });
+        }
         _completionOpen = false;
         _communityCompletionAvailable();
         _scheduleCompletion();
         _schedulePetCelebration();
-        _scheduleHomeObjectCelebration();
       }
     }
   }
@@ -708,7 +837,9 @@ class _FactoryScreenState extends State<FactoryScreen>
     final game = _game;
     if (_resetting || store == null || game == null) return;
     try {
+      _away.stamp(game.progress);
       await store.save(game.progress);
+      unawaited(_refreshPlacedMaterialObjects(game));
       _scheduleCloudSaveSync();
       if (mounted && _saveFailed) setState(() => _saveFailed = false);
     } catch (error, stack) {
@@ -717,12 +848,89 @@ class _FactoryScreenState extends State<FactoryScreen>
     }
   }
 
+  /// Los objetos de materiales colocados en las distribuciones guardadas de
+  /// Home son los que sueltan material, aunque no se esté en esa pestaña.
+  Future<void> _refreshPlacedMaterialObjects(FactoryGame game) async {
+    final store = _store;
+    if (store == null) return;
+    try {
+      final ids = await HomeLayoutRepository(store.directory).placedAssetIds();
+      if (!mounted || !identical(_game, game)) return;
+      game.home.setPlacedMaterialObjects(ids);
+    } on Object catch (error) {
+      debugPrint('[HOME][MATERIALS] Could not read placed objects: $error');
+    }
+  }
+
+  /// Paga lo ganado mientras el jugador no estaba. Antes espera a la nube (por
+  /// si hay una partida más nueva), a las mascotas de Comunidad y a que la
+  /// pantalla mida el corral.
+  Future<void> _settleAway([Future<void>? cloud]) async {
+    // Puede haber varias llamadas a la vez (volver otra vez mientras espera o
+    // con el letrero abierto): solo la primera que llega a pagar cobra.
+    _away.markPending();
+    if (cloud != null) await cloud;
+    while (mounted &&
+        (_cloudSaveSyncing || _restoringCloudSave || _resetting)) {
+      await Future<void>.delayed(const Duration(milliseconds: 100));
+    }
+    await _syncCommunityPets(
+      refresh: true,
+    ).timeout(const Duration(seconds: 8), onTimeout: () {});
+    var game = _game;
+    if (game != null) await _refreshPlacedMaterialObjects(game);
+    await WidgetsBinding.instance.endOfFrame;
+    while (mounted && _active && _game?.home.area.isEmpty == true) {
+      await Future<void>.delayed(const Duration(milliseconds: 200));
+    }
+    game = _game;
+    if (!mounted || !_active || _resetting || game == null) return;
+    // Las felicitaciones salen después del letrero.
+    final wasOpen = _completionOpen;
+    _completionOpen = true;
+    final report = _away.settle(game);
+    await _showAwayReport(game, report, wasOpen: wasOpen);
+  }
+
+  /// Laboratorio: paga como si el jugador hubiera estado fuera 30 minutos.
+  Future<void> _simulateAway() async {
+    final game = _game;
+    if (!DevelopmentProfile.isLaboratory || _resetting || game == null) return;
+    final wasOpen = _completionOpen;
+    _completionOpen = true;
+    final report = game.settleAway(const Duration(minutes: 30));
+    await _showAwayReport(game, report, wasOpen: wasOpen);
+  }
+
+  /// Guarda lo pagado, muestra el letrero y libera las felicitaciones.
+  Future<void> _showAwayReport(
+    FactoryGame game,
+    AwayReport? report, {
+    required bool wasOpen,
+  }) async {
+    if (report != null) {
+      await _save();
+      if (mounted &&
+          report.away >= AwayBalance.summaryFrom &&
+          awayReportHasNews(report)) {
+        await showAwaySummary(context, report, game.progress);
+      }
+    }
+    if (mounted && identical(_game, game)) {
+      // Si ya había otra ventana, ella misma libera la marca al cerrarse.
+      if (!wasOpen) _completionOpen = false;
+      _communityCompletionAvailable();
+      _scheduleCompletion();
+      _schedulePetCelebration();
+    }
+  }
+
   void _setCloudSaveStatus(PlayerSaveCloudStatus status) {
     if (mounted) _cloudSaveStatus.value = status;
   }
 
   Future<void> _initializeCloudSaveSync(SaveStore store) async {
-    if (DevelopmentProfile.isLaboratory || !SupabaseConfig.configured) return;
+    if (!SupabaseConfig.configured) return;
     try {
       await AuthService.ensureSession();
       if (!mounted || !identical(_store, store)) return;
@@ -736,15 +944,40 @@ class _FactoryScreenState extends State<FactoryScreen>
       );
       _cloudSaveCoordinator = coordinator;
       _lastCloudSaveAuthUserId = coordinator.linkedUserId;
+      // Abrir el juego ya vinculado a Google: este celular pasa a ser el que
+      // juega la cuenta. Los demás se pausan y muestran "Cerrar juego".
+      _deviceClaimPending = coordinator.linkedUserId != null;
+      _claimIsAtOpen = _deviceClaimPending;
       _cloudSaveAuthSubscription = client.auth.onAuthStateChange.listen(
-        (_) {
+        (state) {
           final userId = coordinator.linkedUserId;
-          if (userId == _lastCloudSaveAuthUserId) return;
+          final previousUserId = _lastCloudSaveAuthUserId;
+          if (userId == previousUserId) return;
           _lastCloudSaveAuthUserId = userId;
           _lastPromptedCloudConflict = null;
           if (userId == null) {
             _setCloudSaveStatus(PlayerSaveCloudStatus.idle);
+            // La sesión terminó sin que el jugador la cerrara (por ejemplo, una
+            // versión vieja del juego en otro celular cerró las demás sesiones).
+            if (previousUserId != null && mounted) {
+              if (state.signOutReason == SignOutReason.sessionExpired) {
+                unawaited(_showSessionEndedDialog());
+              } else {
+                WoodPlaqueSnackBar.show(
+                  context,
+                  _text(
+                    'This account was opened on another device. This device continues as a guest with its progress.',
+                    'Esta cuenta se abrió en otro dispositivo. Este dispositivo sigue como invitado con su progreso.',
+                  ),
+                );
+              }
+            }
           } else {
+            // Se vinculó o entró a una cuenta con el juego abierto: este
+            // celular pasa a ser el que juega. Si la cuenta ya existe, la
+            // sincronización muestra "Elige tu progreso" como siempre.
+            _deviceClaimPending = true;
+            _claimIsAtOpen = false;
             unawaited(_syncCloudSave(force: true));
           }
         },
@@ -773,7 +1006,6 @@ class _FactoryScreenState extends State<FactoryScreen>
 
   void _scheduleCloudSaveSync() {
     if (!mounted ||
-        DevelopmentProfile.isLaboratory ||
         !_active ||
         _restoringCloudSave ||
         _cloudSaveCoordinator?.linkedUserId == null) {
@@ -805,9 +1037,103 @@ class _FactoryScreenState extends State<FactoryScreen>
     );
   }
 
+  /// Pregunta al servidor si este celular dejó de ser el que juega la cuenta.
+  /// Si no se puede saber (sin red), se asume que sigue siendo el activo.
+  Future<bool> _lostActiveDevice() async {
+    try {
+      return !await _activeDevice.isActive();
+    } on Object catch (error) {
+      debugPrint('[SAVE SYNC][ACTIVE DEVICE] $error');
+      return false;
+    }
+  }
+
+  /// Ventana sin salida para el celular desplazado: otro dispositivo abrió esta
+  /// cuenta, así que este juego se cierra. La sesión de Google no se cierra: al
+  /// abrir otra vez sincroniza y baja lo más nuevo de la nube.
+  Future<void> _showSessionEndedDialog() async {
+    if (!mounted || _sessionEndedDialogOpen) return;
+    _sessionEndedDialogOpen = true;
+    _cloudSaveTimer?.cancel();
+    _syncEngine();
+    await showDialog<void>(
+      context: context,
+      barrierDismissible: false,
+      builder: (context) => PopScope(
+        canPop: false,
+        child: BounceAlertDialog(
+          title: Text(
+            _text(
+              'This account was opened on another device',
+              'Esta cuenta se abrió en otro dispositivo',
+            ),
+          ),
+          maxWidth: 430,
+          showCloseButton: false,
+          content: Text(
+            _text(
+              'To avoid playing on two phones at once, this game will close. '
+                  'Open it again whenever you want to play here.',
+              'Para no jugar en dos celulares a la vez, este juego se cierra. '
+                  'Ábrelo de nuevo cuando quieras jugar aquí.',
+            ),
+            textAlign: TextAlign.center,
+          ),
+          actions: [
+            WoodPlaqueDialogButton(
+              label: _text('Close game', 'Cerrar juego'),
+              onPressed: () => unawaited(SystemNavigator.pop()),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  /// Guarda una copia del progreso de este celular antes de reemplazarlo por el
+  /// de la nube. Solo se conservan las últimas tres copias.
+  Future<void> _keepLocalBackup(PlayerSaveSnapshot snapshot) async {
+    final store = _store;
+    if (store == null) return;
+    try {
+      final stamp = DateTime.now().toUtc().toIso8601String().replaceAll(
+        ':',
+        '-',
+      );
+      final directory = store.directory;
+      await File(
+        '${directory.path}${Platform.pathSeparator}'
+        'player-save-backup-$stamp.json',
+      ).writeAsString(jsonEncode(snapshot.toJson()), flush: true);
+      final backups =
+          directory
+              .listSync()
+              .whereType<File>()
+              .where(
+                (file) => file.uri.pathSegments.last.startsWith(
+                  'player-save-backup-',
+                ),
+              )
+              .toList()
+            ..sort((a, b) => a.path.compareTo(b.path));
+      if (backups.length > 3) {
+        for (final old in backups.take(backups.length - 3)) {
+          try {
+            await old.delete();
+          } on FileSystemException {
+            // Una copia vieja que no se borra no afecta al juego.
+          }
+        }
+      }
+    } on Object catch (error, stackTrace) {
+      debugPrint('[SAVE SYNC][BACKUP] $error');
+      debugPrintStack(stackTrace: stackTrace);
+    }
+  }
+
   Future<void> _syncCloudSave({bool force = false}) async {
     final coordinator = _cloudSaveCoordinator;
-    if (DevelopmentProfile.isLaboratory || coordinator == null) return;
+    if (coordinator == null) return;
     if (_cloudSaveSyncing) {
       if (force) _cloudSaveSyncPending = true;
       return;
@@ -838,6 +1164,20 @@ class _FactoryScreenState extends State<FactoryScreen>
         _setCloudSaveStatus(PlayerSaveCloudStatus.idle);
         return;
       }
+      if (_deviceClaimPending) {
+        // Al abrir el juego (o entrar a una cuenta) este celular pasa a ser el
+        // que juega. Sin red falla aquí y se reintenta al volver la red.
+        final tookOver = await _activeDevice.claim();
+        _takeCloudOnConflict = tookOver && _claimIsAtOpen;
+        _deviceClaimPending = false;
+        _claimIsAtOpen = false;
+      } else if (!await _activeDevice.isActive()) {
+        // Otro celular abrió la cuenta después: este se pausa y se cierra.
+        _setCloudSaveStatus(PlayerSaveCloudStatus.idle);
+        unawaited(_showSessionEndedDialog());
+        return;
+      }
+      await _guestExitService()?.retryPending(userId);
       final homeRepository = HomeLayoutRepository(store.directory);
       final localSnapshot = await _captureLocalPlayerSave();
       final hasLocalState =
@@ -871,18 +1211,38 @@ class _FactoryScreenState extends State<FactoryScreen>
           if (remote == null) {
             throw const FormatException('Missing cloud save conflict data');
           }
+          // Al abrir el juego, si otro celular fue el activo mientras tanto, la
+          // nube manda: lo de este celular se guarda en una copia y se baja lo
+          // de la nube. Entrar a una cuenta (invitado frente a cuenta
+          // existente) sigue mostrando "Elige tu progreso".
+          if (_takeCloudOnConflict && result.knownAccount) {
+            await _keepLocalBackup(localSnapshot);
+            await _restoreCloudSave(remote);
+            _lastPromptedCloudConflict = null;
+            _setCloudSaveStatus(PlayerSaveCloudStatus.synced);
+            break;
+          }
           _setCloudSaveStatus(PlayerSaveCloudStatus.conflict);
           await _showCloudSaveConflict(remote, localSnapshot);
           break;
       }
+      _takeCloudOnConflict = false;
     } catch (error, stackTrace) {
       debugPrint('[SAVE SYNC] $error');
       debugPrintStack(stackTrace: stackTrace);
-      _setCloudSaveStatus(
-        _isNetworkError(error)
-            ? PlayerSaveCloudStatus.offline
-            : PlayerSaveCloudStatus.error,
-      );
+      if (error is PostgrestException &&
+          error.code == '42501' &&
+          await _lostActiveDevice()) {
+        // El servidor rechazó el guardado porque otro celular es el activo.
+        _setCloudSaveStatus(PlayerSaveCloudStatus.idle);
+        unawaited(_showSessionEndedDialog());
+      } else {
+        _setCloudSaveStatus(
+          _isNetworkError(error)
+              ? PlayerSaveCloudStatus.offline
+              : PlayerSaveCloudStatus.error,
+        );
+      }
     } finally {
       _lastCloudSaveSyncAt = DateTime.now();
       _cloudSaveSyncing = false;
@@ -916,32 +1276,12 @@ class _FactoryScreenState extends State<FactoryScreen>
       choice = await showDialog<String>(
         context: context,
         barrierDismissible: false,
-        builder: (context) => BounceAlertDialog(
-          title: Text(
-            _text('Choose a saved game', 'Elige una partida'),
-            textAlign: TextAlign.center,
-          ),
-          content: Text(
-            _text(
-              'This device and your Google account both have game progress. Choose which save to keep. The other save will be replaced only after you confirm.',
-              'Este dispositivo y tu cuenta de Google tienen progreso. Elige qué partida conservar. La otra se reemplazará únicamente después de que confirmes.',
-            ),
-            textAlign: TextAlign.center,
-          ),
-          actions: [
-            WoodPlaqueDialogButton(
-              label: _text('Keep this device', 'Conservar este dispositivo'),
-              onPressed: () => Navigator.pop(context, 'local'),
-            ),
-            WoodPlaqueDialogButton(
-              label: _text('Use cloud save', 'Usar partida de la nube'),
-              onPressed: () => Navigator.pop(context, 'cloud'),
-            ),
-            WoodPlaqueDialogButton(
-              label: _text('Decide later', 'Decidir después'),
-              onPressed: () => Navigator.pop(context, 'later'),
-            ),
-          ],
+        builder: (context) => CloudSaveChoiceDialog(
+          spanish: _spanish,
+          deviceCoins: localSnapshot.coinsLabel,
+          deviceArtworks: localSnapshot.completedArtworkCount,
+          cloudCoins: remote.snapshot.coinsLabel,
+          cloudArtworks: remote.snapshot.completedArtworkCount,
         ),
       );
     } finally {
@@ -949,8 +1289,8 @@ class _FactoryScreenState extends State<FactoryScreen>
     }
 
     if (!mounted || coordinator.linkedUserId != conflictUserId) return;
-    if (choice == null || choice == 'later') return;
-    if (choice == 'cloud') {
+    if (choice == null) return;
+    if (choice == CloudSaveChoiceDialog.keepCloud) {
       await _restoreCloudSave(remote);
       _lastPromptedCloudConflict = null;
       _setCloudSaveStatus(PlayerSaveCloudStatus.synced);
@@ -965,8 +1305,10 @@ class _FactoryScreenState extends State<FactoryScreen>
         expectedCloudRevision: remote.revision,
       );
       if (result.action == PlayerSaveSyncAction.synchronized) {
+        await _guestExitService()?.discard();
         _lastPromptedCloudConflict = null;
         _setCloudSaveStatus(PlayerSaveCloudStatus.synced);
+        unawaited(_recallUnownedCommunityPets());
       } else if (result.action == PlayerSaveSyncAction.conflict &&
           result.remoteSave != null) {
         _setCloudSaveStatus(PlayerSaveCloudStatus.conflict);
@@ -984,6 +1326,20 @@ class _FactoryScreenState extends State<FactoryScreen>
             ? PlayerSaveCloudStatus.offline
             : PlayerSaveCloudStatus.error,
       );
+    }
+  }
+
+  /// Tras elegir el progreso de este dispositivo, las mascotas que la cuenta
+  /// tenía trabajando en Comunidad y que esta partida no tiene se regresan.
+  Future<void> _recallUnownedCommunityPets() async {
+    final inventory = _communityInventory;
+    if (inventory == null) return;
+    try {
+      await inventory.recallUnownedPets();
+      if (mounted) setState(() {});
+    } on Object catch (error, stackTrace) {
+      debugPrint('[COMMUNITY] Recalling unowned pets: $error');
+      debugPrintStack(stackTrace: stackTrace);
     }
   }
 
@@ -1021,7 +1377,7 @@ class _FactoryScreenState extends State<FactoryScreen>
       await repository.restoreCloudState(
         remote.snapshot.homeState,
         unlockedArtworkIds: restoredProgress.communityUnlockedArtworkIds,
-        unlockedLocalObjectAssetIds: newGame.home.unlockedHomeObjectAssetIds,
+        unlockedLocalObjectAssetIds: newGame.home.placeableAssetIds,
       );
       homeWasReplaced = true;
       if (coordinator.linkedUserId != restoringUserId) {
@@ -1030,7 +1386,7 @@ class _FactoryScreenState extends State<FactoryScreen>
       final selectedLayoutId = await repository.loadSelectedLayoutId();
       final layouts = await repository.loadLayouts(
         unlockedArtworkIds: restoredProgress.communityUnlockedArtworkIds,
-        unlockedLocalObjectAssetIds: newGame.home.unlockedHomeObjectAssetIds,
+        unlockedLocalObjectAssetIds: newGame.home.placeableAssetIds,
       );
       final selectedLayout = layouts.firstWhere(
         (layout) => layout.id == selectedLayoutId,
@@ -1051,6 +1407,8 @@ class _FactoryScreenState extends State<FactoryScreen>
         _saveFailed = false;
       });
       installed = true;
+      // La partida de la nube trae su propia hora: se paga lo que falte.
+      unawaited(_settleAway());
       if (restoredProgress.language case final String language) {
         widget.onLanguage(language);
       }
@@ -1061,6 +1419,7 @@ class _FactoryScreenState extends State<FactoryScreen>
         debugPrint('[SAVE SYNC][RESTORE METADATA] $error');
         debugPrintStack(stackTrace: stackTrace);
       }
+      unawaited(_markGuestExitAfterCloudRestore(restoringUserId));
       unawaited(_syncCommunityPets(refresh: true));
     } catch (error, stackTrace) {
       final rollbackHomeState = previousHomeState;
@@ -1069,8 +1428,7 @@ class _FactoryScreenState extends State<FactoryScreen>
           await repository.restoreCloudState(
             rollbackHomeState,
             unlockedArtworkIds: previousProgress.communityUnlockedArtworkIds,
-            unlockedLocalObjectAssetIds:
-                currentGame.home.unlockedHomeObjectAssetIds,
+            unlockedLocalObjectAssetIds: currentGame.home.placeableAssetIds,
           );
         } catch (rollbackError, rollbackStackTrace) {
           debugPrint('[SAVE SYNC][HOME ROLLBACK] $rollbackError');
@@ -1111,6 +1469,18 @@ class _FactoryScreenState extends State<FactoryScreen>
         message.contains('failed to fetch');
   }
 
+  void _claimMission(FloorDefinition floor) {
+    final game = _game;
+    if (_resetting || game == null) return;
+    final mission = game.progress.currentMission(floor);
+    if (mission == null || !game.progress.claimMission(floor)) return;
+    if (mission.diamonds > 0 || mission.building != null) {
+      game.home.materialsChanged.value++;
+    }
+    setState(() {});
+    unawaited(_save());
+  }
+
   void _buy(Upgrade upgrade) {
     if (!_resetting && _game?.buy(upgrade) == true) unawaited(_save());
   }
@@ -1141,24 +1511,29 @@ class _FactoryScreenState extends State<FactoryScreen>
     if (enabled) _claimLaboratoryBoostIfAvailable();
   }
 
+  /// Reclama boosts (Edificio y Mascotas) y compradores especiales. Funciona
+  /// aunque haya un diálogo, un logro o el menú encima: solo se detiene con la
+  /// app en segundo plano o mientras se reinicia la partida.
   void _claimLaboratoryBoostIfAvailable() {
+    final game = _game;
     if (!DevelopmentProfile.isLaboratory ||
         !_laboratoryAutoBoostsEnabled ||
         _laboratoryClaimingBoost ||
         !_active ||
-        !_routeVisible ||
-        _drawerOpen ||
-        _resetting) {
+        _resetting ||
+        game == null) {
       return;
     }
-    final game = _game;
-    final offer = game?.boosts.offer;
-    if (game == null || offer == null) return;
 
     _laboratoryClaimingBoost = true;
     try {
-      game.claimBoost(offer);
-      unawaited(_save());
+      if (LaboratoryAutomation(
+            game,
+            applyMarketUpgrade: game.applyMarketUpgrade,
+          ).claimBoosts() >
+          0) {
+        unawaited(_save());
+      }
     } finally {
       _laboratoryClaimingBoost = false;
     }
@@ -1168,8 +1543,6 @@ class _FactoryScreenState extends State<FactoryScreen>
     final game = _game;
     if (!DevelopmentProfile.isLaboratory ||
         !_active ||
-        !_routeVisible ||
-        _drawerOpen ||
         _resetting ||
         game == null) {
       return;
@@ -1178,83 +1551,19 @@ class _FactoryScreenState extends State<FactoryScreen>
     _claimLaboratoryBoostIfAvailable();
     if (!_laboratoryAutomationEnabled) return;
 
-    final progress = game.progress;
-    final actions = <({BigInt cost, int order, int Function() execute})>[];
-    void add(BigInt cost, int Function() execute) =>
-        actions.add((cost: cost, order: actions.length, execute: execute));
-
-    for (final stand in progress.fruitStands) {
-      if (progress.canBuy(Upgrade.ball, stand: stand)) {
-        add(
-          progress.price(Upgrade.ball, stand: stand),
-          () => game.buyBalls(stand: stand, maximum: 10),
-        );
-      }
+    // Sin reclamar las misiones no se abren los vehículos.
+    for (final floor in game.progress.catalog.floors.take(
+      game.progress.arenaLevel,
+    )) {
+      if (game.progress.claimMission(floor)) unawaited(_save());
     }
 
-    for (final floor in progress.catalog.floors.take(progress.arenaLevel)) {
-      if (progress.canUpgradeArrival(floor)) {
-        add(
-          progress.arrivalUpgradePrice(floor),
-          () =>
-              _applyMarketUpgrade(
-                floor,
-                progress.upgradeArrival,
-                persist: false,
-              )
-              ? 1
-              : 0,
-        );
-      }
-      if (progress.canUpgradeTruckArrival(floor)) {
-        add(
-          progress.truckArrivalUpgradePrice(floor),
-          () =>
-              _applyMarketUpgrade(
-                floor,
-                progress.upgradeTruckArrival,
-                persist: false,
-              )
-              ? 1
-              : 0,
-        );
-      }
-      if (progress.canUpgradeShipArrival(floor)) {
-        add(
-          progress.shipArrivalUpgradePrice(floor),
-          () =>
-              _applyMarketUpgrade(
-                floor,
-                progress.upgradeShipArrival,
-                persist: false,
-              )
-              ? 1
-              : 0,
-        );
-      }
-      for (final kind in MarketOrderKind.values.skip(3)) {
-        if (progress.canUpgradeExtra(floor, kind)) {
-          add(
-            progress.extraPrice(floor, kind),
-            () =>
-                _applyMarketUpgrade(
-                  floor,
-                  (target) => progress.upgradeExtra(target, kind),
-                  persist: false,
-                )
-                ? 1
-                : 0,
-          );
-        }
-      }
-    }
-
-    if (actions.isEmpty) return;
-    actions.sort((a, b) {
-      final cost = a.cost.compareTo(b.cost);
-      return cost == 0 ? a.order.compareTo(b.order) : cost;
-    });
-    final bought = actions.first.execute();
+    // Las compras ya no esperan a que se cierre un diálogo o un logro.
+    final bought = LaboratoryAutomation(
+      game,
+      applyMarketUpgrade: (floor, buy) =>
+          _applyMarketUpgrade(floor, buy, persist: false),
+    ).spend();
     if (bought <= 0) return;
     _laboratoryAutomationPurchases += bought;
     if (_laboratoryAutomationPurchases >= 100) {
@@ -1272,7 +1581,13 @@ class _FactoryScreenState extends State<FactoryScreen>
       return;
     }
     if (_game == null || _resetting) return;
-    if (!DevelopmentProfile.isLaboratory && _hasCommunityWork) {
+    // Con cuenta de Google, reiniciar equivale a cerrar sesión: las mascotas
+    // siguen trabajando en el servidor, así que no bloquean.
+    final signOutInstead =
+        !freshLaboratory && !unlockedLaboratory && _isGoogleLinkedAccount;
+    if (!DevelopmentProfile.isLaboratory &&
+        !signOutInstead &&
+        _hasCommunityWork) {
       return;
     }
     final confirmed = await showDialog<bool>(
@@ -1303,9 +1618,14 @@ class _FactoryScreenState extends State<FactoryScreen>
                   'Unlocks all fruit and pets, gives 10 million gold, and assigns descending pet levels by catalog order. Each fruit starts with one ball and automatic purchases are enabled. Only the laboratory save changes.',
                   'Desbloquea todas las frutas y mascotas, agrega 10 millones de oro y asigna niveles descendentes a las mascotas según el orden del catálogo. Cada fruta comienza con una bola y las compras automáticas quedan activadas. Solo cambia el guardado del laboratorio.',
                 )
+              : signOutInstead
+              ? _text(
+                  'Your progress stays saved in the cloud. Your Google session will close and you will start as a new player.',
+                  'Tu partida queda guardada en la nube. Se cerrará tu sesión de Google y empezarás como jugador nuevo.',
+                )
               : _text(
-                  'Your gold, upgrades, balls, pigments and album will be erased. Community pet assignments remain linked to your account.',
-                  'Se borrarán el oro, las mejoras, las bolas, los pigmentos y el álbum. Las mascotas asignadas a construcciones seguirán vinculadas a tu cuenta.',
+                  'Your gold, upgrades, balls, pigments, album and Home layouts will be erased. Community pet assignments remain linked to your account.',
+                  'Se borrarán el oro, las mejoras, las bolas, los pigmentos, el álbum y las distribuciones de Home. Las mascotas asignadas a construcciones seguirán vinculadas a tu cuenta.',
                 ),
         ),
         actions: [
@@ -1325,6 +1645,11 @@ class _FactoryScreenState extends State<FactoryScreen>
       ),
     );
     if (confirmed != true || !mounted) return;
+    if (signOutInstead) {
+      final error = await _signOutAndStartNewGame();
+      if (error != null && mounted) WoodPlaqueSnackBar.show(context, error);
+      return;
+    }
     final previous = _game!;
     final fresh =
         (freshLaboratory
@@ -1352,6 +1677,10 @@ class _FactoryScreenState extends State<FactoryScreen>
     setState(() => _resetting = true);
     previous.pauseEngine();
     try {
+      if (!freshLaboratory && !unlockedLaboratory) {
+        // La partida nueva tampoco hereda las distribuciones de Home.
+        await HomeLayoutRepository(_store!.directory).clearLocalLayouts();
+      }
       await _store!.save(fresh);
       committed = true;
       if (!mounted) return;
@@ -1392,7 +1721,6 @@ class _FactoryScreenState extends State<FactoryScreen>
         if (committed) _scheduleCloudSaveSync();
         _scheduleCompletion();
         _schedulePetCelebration();
-        _scheduleHomeObjectCelebration();
         _communityCompletionAvailable();
         unawaited(_syncCommunityPets(refresh: true));
       }
@@ -1404,14 +1732,13 @@ class _FactoryScreenState extends State<FactoryScreen>
     final active = state == AppLifecycleState.resumed;
     if (active == _active) return;
     setState(() => _active = active);
+    if (SupabaseConfig.configured) _social.setActive(active);
     _syncEngine();
     if (active) {
       _scheduleCompletion();
       _schedulePetCelebration();
-      _scheduleHomeObjectCelebration();
       _communityCompletionAvailable();
-      unawaited(_syncCommunityPets(refresh: true));
-      unawaited(_syncCloudSave(force: true));
+      unawaited(_settleAway(_syncCloudSave(force: true)));
     } else {
       unawaited(_save().then((_) => _syncCloudSave(force: true)));
     }
@@ -1420,6 +1747,10 @@ class _FactoryScreenState extends State<FactoryScreen>
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    _social
+      ..removeListener(_socialChanged)
+      ..dispose();
+    AuthService.beforeEnteringExistingAccount = null;
     _linkPromptTimer?.cancel();
     _game?.home.unlockedPets.removeListener(_petUnlockCountChanged);
     _game?.home.unlockedHomeObjects.removeListener(
@@ -1447,367 +1778,457 @@ class _FactoryScreenState extends State<FactoryScreen>
   @override
   Widget build(BuildContext context) {
     final game = _game;
-    return FactoryGrass(
-      backgroundAsset: _chromeBackgroundAsset,
-      child: Scaffold(
-        onDrawerChanged: (open) {
-          setState(() => _drawerOpen = open);
-          _scheduleCompletion();
-          _schedulePetCelebration();
-          _scheduleHomeObjectCelebration();
-          _communityCompletionAvailable();
-        },
-        backgroundColor: Colors.transparent,
-        appBar: AppBar(
+    // Vista de Home sin barras ni menú: solo el terreno.
+    final preview = _homePreview && _selectedTab == _GameTab.home;
+    // En Edificio y Mascotas la barra muestra el piso y sus flechas.
+    final usesFloors =
+        _selectedTab == _GameTab.building || _selectedTab == _GameTab.pets;
+    return AnnotatedRegion<SystemUiOverlayStyle>(
+      value: SystemUiOverlayStyle.light,
+      child: FactoryGrass(
+        backgroundAsset: _chromeBackgroundAsset,
+        child: Scaffold(
+          drawerEnableOpenDragGesture: !preview,
+          onDrawerChanged: (open) {
+            setState(() => _drawerOpen = open);
+            _scheduleCompletion();
+            _schedulePetCelebration();
+            _communityCompletionAvailable();
+          },
           backgroundColor: Colors.transparent,
-          foregroundColor: factoryPlaqueText,
-          systemOverlayStyle: SystemUiOverlayStyle.light,
-          leadingWidth: 56,
-          leading: Builder(
-            builder: (context) => WoodPlaqueButton(
-              size: WoodPlaqueSize.medium,
-              variant: WoodPlaqueConfig.buildingMenuButton,
-              tooltip: _text('Open menu', 'Abrir menú'),
-              onPressed: () => Scaffold.of(context).openDrawer(),
-              child: const Icon(
-                Icons.menu_rounded,
-                color: factoryPlaqueText,
-                size: 25,
-              ),
-            ),
-          ),
-          titleSpacing: 0,
-          title: game == null ? null : _factoryHud(game),
-          actions: [
-            if (DevelopmentProfile.isLaboratory && game != null)
-              IconButton(
-                key: const ValueKey('laboratory-automation-toggle'),
-                tooltip: _laboratoryAutomationEnabled
-                    ? _text(
-                        'Pause automatic purchases',
-                        'Pausar compras automáticas',
-                      )
-                    : _text(
-                        'Resume automatic purchases',
-                        'Reanudar compras automáticas',
-                      ),
-                onPressed: _resetting ? null : _toggleLaboratoryAutomation,
-                icon: Icon(
-                  _laboratoryAutomationEnabled
-                      ? Icons.pause_circle_filled
-                      : Icons.play_circle_fill,
-                  color: _laboratoryAutomationEnabled
-                      ? FactoryPalette.purchaseGlow
-                      : FactoryPalette.plaqueMuted,
+          bottomNavigationBar: game == null || preview
+              ? null
+              : ListenableBuilder(
+                  listenable: _social,
+                  builder: (context, _) => _gameBottomNavigationBar(),
                 ),
-              ),
-            if (DevelopmentProfile.isLaboratory && game != null)
-              IconButton(
-                key: const ValueKey('laboratory-auto-boosts-toggle'),
-                tooltip: _laboratoryAutoBoostsEnabled
-                    ? _text(
-                        'Disable automatic boosts',
-                        'Desactivar boosts automáticos',
-                      )
-                    : _text(
-                        'Activate boosts automatically',
-                        'Activar boosts automáticamente',
-                      ),
-                onPressed: _resetting ? null : _toggleLaboratoryAutoBoosts,
-                icon: Icon(
-                  _laboratoryAutoBoostsEnabled
-                      ? Icons.flash_on_rounded
-                      : Icons.flash_off_rounded,
-                  color: _laboratoryAutoBoostsEnabled
-                      ? FactoryPalette.purchaseGlow
-                      : FactoryPalette.plaqueMuted,
-                ),
-              ),
-          ],
-        ),
-        bottomNavigationBar: game == null ? null : _gameBottomNavigationBar(),
-        drawer: Drawer(
-          clipBehavior: Clip.antiAlias,
-          child: FactoryGrass(
-            backgroundAsset: _chromeBackgroundAsset,
-            shaded: true,
-            child: SafeArea(
-              child: Column(
-                children: [
-                  Expanded(
-                    child: ListView(
-                      padding: const EdgeInsets.all(12),
-                      children: [
-                        _drawerOption(
-                          _text('Profile', 'Perfil'),
-                          Icons.person_outline,
-                          () {
-                            Navigator.pop(context);
-                            _showProfile();
-                          },
-                        ),
-                        _drawerHeading(_text('Appearance', 'Apariencia')),
-                        Row(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          children: [
-                            for (final appearance in Appearance.values)
-                              _drawerSquare(
-                                switch (appearance) {
-                                  Appearance.system => _text(
-                                    'System',
-                                    'Sistema',
-                                  ),
-                                  Appearance.light => _text('Light', 'Claro'),
-                                  Appearance.dark => _text('Dark', 'Oscuro'),
-                                },
-                                Icon(
-                                  switch (appearance) {
-                                    Appearance.system =>
-                                      Icons.settings_brightness,
-                                    Appearance.light => Icons.light_mode,
-                                    Appearance.dark => Icons.dark_mode,
-                                  },
-                                  color: factoryPlaqueText,
-                                  size: 25,
-                                ),
-                                game?.progress.appearance == appearance,
-                                game == null || _resetting
-                                    ? null
-                                    : () {
-                                        setState(
-                                          () => game.progress.appearance =
-                                              appearance,
-                                        );
-                                        widget.onAppearance(appearance);
-                                        unawaited(_save());
-                                      },
-                              ),
-                          ],
-                        ),
-                        _drawerHeading(_text('Language', 'Idioma')),
-                        Row(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          children: [
-                            for (final language in ['en', 'es'])
-                              _drawerSquare(
-                                language == 'es' ? 'Español' : 'English',
-                                Text(
-                                  language == 'es' ? '🇲🇽' : '🇺🇸',
-                                  style: const TextStyle(fontSize: 25),
-                                ),
-                                Localizations.localeOf(context).languageCode ==
-                                    language,
-                                game == null || _resetting
-                                    ? null
-                                    : () {
-                                        game.progress.language = language;
-                                        widget.onLanguage(language);
-                                        unawaited(_save());
-                                      },
-                              ),
-                          ],
-                        ),
-                      ],
-                    ),
-                  ),
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(12, 4, 12, 12),
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        _drawerHeading(_text('Actions', 'Acciones')),
-                        Wrap(
-                          alignment: WrapAlignment.center,
-                          spacing: 6,
-                          runSpacing: 6,
-                          children: [
-                            if (DevelopmentProfile.isLaboratory) ...[
-                              _drawerSquare(
-                                _text(
-                                  'Restart laboratory from zero',
-                                  'Reiniciar laboratorio desde cero',
-                                ),
-                                const Icon(
-                                  Icons.restart_alt,
-                                  color: factoryPlaqueText,
-                                ),
-                                null,
-                                game == null || _resetting
-                                    ? null
-                                    : () {
-                                        Navigator.pop(context);
-                                        unawaited(
-                                          _reset(freshLaboratory: true),
-                                        );
-                                      },
-                              ),
-                              _drawerSquare(
-                                _text(
-                                  'Load unlocked laboratory profile',
-                                  'Cargar perfil de laboratorio desbloqueado',
-                                ),
-                                const Icon(
-                                  Icons.auto_awesome,
-                                  color: factoryPlaqueText,
-                                ),
-                                null,
-                                game == null || _resetting
-                                    ? null
-                                    : () {
-                                        Navigator.pop(context);
-                                        unawaited(
-                                          _reset(unlockedLaboratory: true),
-                                        );
-                                      },
-                              ),
-                              _drawerSquare(
-                                _text(
-                                  'Celebration previews',
-                                  'Vista previa de felicitaciones',
-                                ),
-                                const Icon(
-                                  Icons.slideshow_rounded,
-                                  color: factoryPlaqueText,
-                                ),
-                                null,
-                                game == null || _resetting
-                                    ? null
-                                    : () {
-                                        Navigator.pop(context);
-                                        Navigator.of(context).push(
-                                          MaterialPageRoute<void>(
-                                            builder: (_) =>
-                                                const LaboratoryPreviewsScreen(),
-                                          ),
-                                        );
-                                      },
-                              ),
-                              _drawerSquare(
-                                _text(
-                                  'Scenario editor',
-                                  'Editor de escenarios',
-                                ),
-                                const Icon(
-                                  Icons.landscape_outlined,
-                                  color: factoryPlaqueText,
-                                ),
-                                null,
-                                game == null
-                                    ? null
-                                    : () {
-                                        Navigator.pop(context);
-                                        Navigator.of(context).push(
-                                          MaterialPageRoute<void>(
-                                            builder: (_) =>
-                                                const ScenarioEditorScreen(),
-                                          ),
-                                        );
-                                      },
-                              ),
-                              _drawerSquare(
-                                _text('Game settings', 'Ajustes'),
-                                const Icon(
-                                  Icons.tune,
-                                  color: factoryPlaqueText,
-                                ),
-                                null,
-                                game == null || _resetting
-                                    ? null
-                                    : () {
-                                        Navigator.pop(context);
-                                        unawaited(_editBalance(game));
-                                      },
-                              ),
-                            ],
-                            _drawerSquare(
-                              _text('Sign out', 'Cerrar sesión'),
-                              const Icon(
-                                Icons.logout,
-                                color: factoryPlaqueText,
-                              ),
-                              null,
-                              _signingOut ||
-                                      _communitySignedOut ||
-                                      _hasCommunityWork
-                                  ? null
-                                  : () {
-                                      Navigator.pop(context);
-                                      unawaited(_signOut());
-                                    },
-                            ),
-                          ],
-                        ),
-                      ],
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
-        ),
-        body: SafeArea(
-          child: game == null
-              ? _tabFrame(context, _loading())
-              : LayoutBuilder(
-                  builder: (context, bounds) {
-                    game.home.area = HomeSimulation.corralArea(bounds.biggest);
-                    return TabBarView(
-                      controller: _tabs,
-                      physics: const NeverScrollableScrollPhysics(),
-                      children: [
-                        _KeepAliveGame(child: _play(context, game)),
-                        FactoryHome(
-                          game.progress,
-                          floor: homeFloorById(_selectedHomeFloorId),
-                          simulation: game.home,
-                          workingCommunityPetIds:
-                              _communityInventory!.workingPetIds,
-                          key: ObjectKey(game),
-                          pageAnimation: _tabs.animation,
-                          active: _active && _routeVisible && !_drawerOpen,
-                        ),
-                        ScenarioEditorScreen.home(
-                          key: ObjectKey(game),
-                          profileDirectory: _store!.directory,
-                          homeSimulation: game.home,
-                          workingCommunityPetIds:
-                              _communityInventory!.workingPetIds,
-                          active:
-                              _active &&
-                              _routeVisible &&
-                              !_drawerOpen &&
-                              _selectedTab == _GameTab.home,
-                          unlockedArtworkIds: Set<String>.of(
-                            game.progress.communityUnlockedArtworkIds,
+          drawer: Drawer(
+            clipBehavior: Clip.antiAlias,
+            child: FactoryGrass(
+              backgroundAsset: _chromeBackgroundAsset,
+              shaded: true,
+              child: SafeArea(
+                child: Column(
+                  children: [
+                    Expanded(
+                      child: ListView(
+                        padding: const EdgeInsets.all(12),
+                        children: [
+                          _drawerOption(
+                            _text('Profile', 'Perfil'),
+                            GameIcon.profile,
+                            () {
+                              Navigator.pop(context);
+                              _showProfile();
+                            },
                           ),
-                          onHomeEnvironmentChanged: _homeEnvironmentChanged,
-                          onHomeProgressChanged: () => unawaited(_save()),
-                        ),
-                        _communitySignedOut
-                            ? Center(
-                                child: FilledButton(
-                                  onPressed: _signingOut
+                          _drawerHeading(_text('Appearance', 'Apariencia')),
+                          Row(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            children: [
+                              for (final appearance in Appearance.values)
+                                _drawerSquare(
+                                  switch (appearance) {
+                                    Appearance.system => _text(
+                                      'System',
+                                      'Sistema',
+                                    ),
+                                    Appearance.light => _text('Light', 'Claro'),
+                                    Appearance.dark => _text('Dark', 'Oscuro'),
+                                  },
+                                  GameIcon(switch (appearance) {
+                                    Appearance.system => GameIcon.themeSystem,
+                                    Appearance.light => GameIcon.themeLight,
+                                    Appearance.dark => GameIcon.themeDark,
+                                  }, size: 34),
+                                  game?.progress.appearance == appearance,
+                                  game == null || _resetting
                                       ? null
-                                      : () => setState(
-                                          () => _communitySignedOut = false,
+                                      : () {
+                                          setState(
+                                            () => game.progress.appearance =
+                                                appearance,
+                                          );
+                                          widget.onAppearance(appearance);
+                                          unawaited(_save());
+                                        },
+                                ),
+                            ],
+                          ),
+                          _drawerHeading(_text('Language', 'Idioma')),
+                          Row(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            children: [
+                              for (final language in ['en', 'es'])
+                                _drawerSquare(
+                                  language == 'es' ? 'Español' : 'English',
+                                  GameIcon(
+                                    language == 'es'
+                                        ? GameIcon.spanish
+                                        : GameIcon.english,
+                                    size: 36,
+                                  ),
+                                  Localizations.localeOf(
+                                        context,
+                                      ).languageCode ==
+                                      language,
+                                  game == null || _resetting
+                                      ? null
+                                      : () {
+                                          game.progress.language = language;
+                                          widget.onLanguage(language);
+                                          unawaited(_save());
+                                        },
+                                ),
+                            ],
+                          ),
+                        ],
+                      ),
+                    ),
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(12, 4, 12, 12),
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          _drawerHeading(_text('Actions', 'Acciones')),
+                          Wrap(
+                            alignment: WrapAlignment.center,
+                            spacing: 6,
+                            runSpacing: 6,
+                            children: [
+                              if (DevelopmentProfile.isLaboratory) ...[
+                                _drawerSquare(
+                                  _laboratoryAutomationEnabled
+                                      ? _text(
+                                          'Pause automatic purchases',
+                                          'Pausar compras automáticas',
+                                        )
+                                      : _text(
+                                          'Resume automatic purchases',
+                                          'Reanudar compras automáticas',
                                         ),
-                                  child: Text(
-                                    _text(
-                                      'Connect to Community',
-                                      'Conectar a Comunidad',
+                                  Icon(
+                                    _laboratoryAutomationEnabled
+                                        ? Icons.pause_circle_filled
+                                        : Icons.play_circle_fill,
+                                    color: factoryPlaqueText,
+                                  ),
+                                  _laboratoryAutomationEnabled,
+                                  game == null || _resetting
+                                      ? null
+                                      : _toggleLaboratoryAutomation,
+                                ),
+                                _drawerSquare(
+                                  _laboratoryAutoBoostsEnabled
+                                      ? _text(
+                                          'Disable automatic boosts and special buyers',
+                                          'Desactivar boosts y compradores especiales automáticos',
+                                        )
+                                      : _text(
+                                          'Claim boosts and special buyers automatically',
+                                          'Reclamar boosts y compradores especiales automáticamente',
+                                        ),
+                                  Icon(
+                                    _laboratoryAutoBoostsEnabled
+                                        ? Icons.flash_on_rounded
+                                        : Icons.flash_off_rounded,
+                                    color: factoryPlaqueText,
+                                  ),
+                                  _laboratoryAutoBoostsEnabled,
+                                  game == null || _resetting
+                                      ? null
+                                      : _toggleLaboratoryAutoBoosts,
+                                ),
+                                _drawerSquare(
+                                  _text(
+                                    'Restart laboratory from zero',
+                                    'Reiniciar laboratorio desde cero',
+                                  ),
+                                  const Icon(
+                                    Icons.restart_alt,
+                                    color: factoryPlaqueText,
+                                  ),
+                                  null,
+                                  game == null || _resetting
+                                      ? null
+                                      : () {
+                                          Navigator.pop(context);
+                                          unawaited(
+                                            _reset(freshLaboratory: true),
+                                          );
+                                        },
+                                ),
+                                _drawerSquare(
+                                  _text(
+                                    'Load unlocked laboratory profile',
+                                    'Cargar perfil de laboratorio desbloqueado',
+                                  ),
+                                  const Icon(
+                                    Icons.auto_awesome,
+                                    color: factoryPlaqueText,
+                                  ),
+                                  null,
+                                  game == null || _resetting
+                                      ? null
+                                      : () {
+                                          Navigator.pop(context);
+                                          unawaited(
+                                            _reset(unlockedLaboratory: true),
+                                          );
+                                        },
+                                ),
+                                _drawerSquare(
+                                  _text(
+                                    'Simulate 30 minutes away',
+                                    'Simular 30 minutos fuera',
+                                  ),
+                                  const Icon(
+                                    Icons.more_time_rounded,
+                                    color: factoryPlaqueText,
+                                  ),
+                                  null,
+                                  game == null || _resetting
+                                      ? null
+                                      : () {
+                                          Navigator.pop(context);
+                                          unawaited(_simulateAway());
+                                        },
+                                ),
+                                _drawerSquare(
+                                  _text(
+                                    'Celebration previews',
+                                    'Vista previa de felicitaciones',
+                                  ),
+                                  const Icon(
+                                    Icons.slideshow_rounded,
+                                    color: factoryPlaqueText,
+                                  ),
+                                  null,
+                                  game == null || _resetting
+                                      ? null
+                                      : () {
+                                          Navigator.pop(context);
+                                          Navigator.of(context).push(
+                                            MaterialPageRoute<void>(
+                                              builder: (_) =>
+                                                  const LaboratoryPreviewsScreen(),
+                                            ),
+                                          );
+                                        },
+                                ),
+                                _drawerSquare(
+                                  _text(
+                                    'Scenario editor',
+                                    'Editor de escenarios',
+                                  ),
+                                  const Icon(
+                                    Icons.landscape_outlined,
+                                    color: factoryPlaqueText,
+                                  ),
+                                  null,
+                                  game == null
+                                      ? null
+                                      : () {
+                                          Navigator.pop(context);
+                                          Navigator.of(context).push(
+                                            MaterialPageRoute<void>(
+                                              builder: (_) =>
+                                                  ScenarioEditorScreen(
+                                                    ownedPetIds: {
+                                                      for (final pet
+                                                          in homePets)
+                                                        if (game.home
+                                                            .isUnlocked(pet))
+                                                          pet.id,
+                                                    },
+                                                  ),
+                                            ),
+                                          );
+                                        },
+                                ),
+                                _drawerSquare(
+                                  _text('Game settings', 'Ajustes'),
+                                  const GameIcon(GameIcon.options, size: 30),
+                                  null,
+                                  game == null || _resetting
+                                      ? null
+                                      : () {
+                                          Navigator.pop(context);
+                                          unawaited(_editBalance(game));
+                                        },
+                                ),
+                                _drawerSquare(
+                                  _text('Sign out', 'Cerrar sesión'),
+                                  const Icon(
+                                    Icons.logout,
+                                    color: factoryPlaqueText,
+                                  ),
+                                  null,
+                                  game == null || _resetting
+                                      ? null
+                                      : () {
+                                          Navigator.pop(context);
+                                          unawaited(_confirmSignOut());
+                                        },
+                                ),
+                              ],
+                            ],
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+          body: SafeArea(
+            child: game == null
+                ? _tabFrame(context, _loading())
+                // De abajo hacia arriba para que la barra se pinte al final: el
+                // suelo de Home cubre todo lo que se pintó antes.
+                : Column(
+                    verticalDirection: VerticalDirection.up,
+                    children: [
+                      Expanded(
+                        child: LayoutBuilder(
+                          builder: (context, bounds) {
+                            if (usesFloors) {
+                              game.home.area = HomeSimulation.corralArea(
+                                bounds.biggest,
+                              );
+                            }
+                            final tabs = TabBarView(
+                              controller: _tabs,
+                              physics: const NeverScrollableScrollPhysics(),
+                              children: [
+                                _KeepAliveGame(child: _building(context, game)),
+                                Stack(
+                                  fit: StackFit.expand,
+                                  children: [
+                                    FactoryHome(
+                                      game.progress,
+                                      floor: gameFloorById(_selectedFloorId),
+                                      simulation: game.home,
+                                      workingCommunityPetIds:
+                                          _communityInventory!.workingPetIds,
+                                      key: ObjectKey(game),
+                                      pageAnimation: _tabs.animation,
+                                      active:
+                                          _active &&
+                                          _routeVisible &&
+                                          !_drawerOpen,
+                                      onGacha: _openTickets,
+                                    ),
+                                    // Boosts: una línea arriba y centrada, con el
+                                    // letrero de Construcciones en el centro.
+                                    Positioned(
+                                      top: 0,
+                                      left: 0,
+                                      right: 0,
+                                      height: HomeSimulation.corralHeight(
+                                        bounds.biggest,
+                                      ),
+                                      child: BoostBanner(
+                                        key: const ValueKey(
+                                          'pets-boost-banner',
+                                        ),
+                                        manager: game.boosts,
+                                        spanish: _spanish,
+                                        scope: BoostScope.pets,
+                                        maxSignDiameter: 150,
+                                        offerAlignment: const Alignment(
+                                          0,
+                                          -.96,
+                                        ),
+                                        onClaim: (kind) {
+                                          game.claimBoost(kind);
+                                          unawaited(_save());
+                                        },
+                                        onDismiss: game.dismissPetBoost,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                                // Home se queda cargado al cambiar de pestaña para no
+                                // volver a mostrar la carga cada vez que se entra.
+                                _KeepAliveGame(
+                                  key: ObjectKey(game),
+                                  child: KeyedSubtree(
+                                    key: const ValueKey('home-view'),
+                                    child: ScenarioEditorScreen.home(
+                                      key: ObjectKey(game),
+                                      profileDirectory: _store!.directory,
+                                      homeSimulation: game.home,
+                                      workingCommunityPetIds:
+                                          _communityInventory!.workingPetIds,
+                                      active:
+                                          _active &&
+                                          _routeVisible &&
+                                          !_drawerOpen &&
+                                          _selectedTab == _GameTab.home,
+                                      unlockedArtworkIds: Set<String>.of(
+                                        game
+                                            .progress
+                                            .communityUnlockedArtworkIds,
+                                      ),
+                                      onHomeEnvironmentChanged:
+                                          _homeEnvironmentChanged,
+                                      onHomeProgressChanged: () =>
+                                          unawaited(_save()),
+                                      sync: _social,
+                                      loadVisitors: () =>
+                                          FriendsRepository().claimVisitors(
+                                            cache: HomeVisitorsCache(
+                                              _store!.directory,
+                                            ),
+                                          ),
+                                      previewing: preview,
+                                      onPreviewChanged: (value) =>
+                                          setState(() => _homePreview = value),
                                     ),
                                   ),
                                 ),
-                              )
-                            : CommunityScreen(
-                                key: ObjectKey(game),
-                                tabs: _tabs,
-                                inventory: _communityInventory!,
-                              ),
-                      ],
-                    );
-                  },
-                ),
+                                CommunityScreen(
+                                  key: ObjectKey(game),
+                                  tabs: _tabs,
+                                  tabIndex: _GameTab.community.index,
+                                  inventory: _communityInventory!,
+                                  sync: _social,
+                                ),
+                                FriendsScreen(
+                                  key: ObjectKey(game),
+                                  tabs: _tabs,
+                                  tabIndex: _GameTab.friends.index,
+                                  simulation: game.home,
+                                  onProgressChanged: () => unawaited(_save()),
+                                  sync: _social,
+                                ),
+                              ],
+                            );
+                            return Stack(
+                              fit: StackFit.expand,
+                              children: [
+                                tabs,
+                                // La misión del piso, debajo de la barra de arriba.
+                                if (usesFloors &&
+                                    missionsFor(
+                                      game.displayedFloor.id,
+                                    ).isNotEmpty)
+                                  Positioned(
+                                    top: 4,
+                                    right: 6,
+                                    child: _missionPanel(game),
+                                  ),
+                              ],
+                            );
+                          },
+                        ),
+                      ),
+                      if (!preview) _header(game),
+                    ],
+                  ),
+          ),
         ),
       ),
     );
@@ -1846,8 +2267,8 @@ class _FactoryScreenState extends State<FactoryScreen>
     );
   }
 
-  Future<void> _showHomeFloorSelector() async {
-    final floor = await showDialog<HomeFloorDefinition>(
+  Future<void> _showFloorSelector() async {
+    final floor = await showDialog<GameFloorDefinition>(
       context: context,
       builder: (dialogContext) => BounceAlertDialog(
         title: Text(_text('Select floor', 'Selecciona un piso')),
@@ -1858,28 +2279,37 @@ class _FactoryScreenState extends State<FactoryScreen>
           spacing: 4,
           runSpacing: 4,
           children: [
-            for (final option in homeFloorDefinitions)
-              _homeFloorSelectorOption(dialogContext, option),
+            for (final option in gameFloorDefinitions)
+              _floorSelectorOption(dialogContext, option),
           ],
         ),
       ),
     );
-    if (!mounted || floor == null || floor.id == _selectedHomeFloorId) return;
+    if (floor != null) await _goToFloor(floor);
+  }
+
+  /// Cambia el piso que comparten Edificio y Mascotas.
+  Future<void> _goToFloor(GameFloorDefinition floor) async {
+    if (!mounted || floor.id == _selectedFloorId) return;
     final floorBackgrounds = <Future<void>>[
       precacheImage(AssetImage(floor.groundAsset), context),
       precacheImage(AssetImage(floor.fenceAsset), context),
+      precacheImage(AssetImage(floor.facadeAsset), context),
     ];
     await Future.wait(floorBackgrounds);
     if (!mounted) return;
-    setState(() => _selectedHomeFloorId = floor.id);
+    setState(() => _selectedFloorId = floor.id);
+    final game = _game;
+    final building = game == null ? null : _buildingFloorFor(game, floor);
+    if (game != null && building != null) game.selectFloor(building);
   }
 
-  Widget _homeFloorSelectorOption(
+  Widget _floorSelectorOption(
     BuildContext dialogContext,
-    HomeFloorDefinition floor,
+    GameFloorDefinition floor,
   ) {
     const side = 106.0;
-    final selected = floor.id == _selectedHomeFloorId;
+    final selected = floor.id == _selectedFloorId;
 
     return Tooltip(
       message: floor.title(_spanish),
@@ -1888,7 +2318,7 @@ class _FactoryScreenState extends State<FactoryScreen>
         child: Material(
           type: MaterialType.transparency,
           child: InkWell(
-            key: ValueKey('home-floor-option-${floor.id}'),
+            key: ValueKey('floor-option-${floor.id}'),
             onTap: () => Navigator.pop(dialogContext, floor),
             child: Stack(
               fit: StackFit.expand,
@@ -1907,11 +2337,7 @@ class _FactoryScreenState extends State<FactoryScreen>
                   const Positioned(
                     top: 0,
                     right: 0,
-                    child: Icon(
-                      Icons.check_circle_rounded,
-                      color: factoryPlaqueText,
-                      size: 19,
-                    ),
+                    child: const GameIcon(GameIcon.check, size: 22),
                   ),
               ],
             ),
@@ -1921,31 +2347,223 @@ class _FactoryScreenState extends State<FactoryScreen>
     );
   }
 
-  Widget _factoryHud(FactoryGame game) {
-    final floor = game.displayedFloor;
-    final selectedHomeFloor = homeFloorById(_selectedHomeFloorId);
-    final number = formatWholeNumber(
-      game.progress.catalog.floors.indexOf(floor) + 1,
-    );
-    return FactoryHud(
-      floorTitle: _selectedTab == _GameTab.pets
-          ? selectedHomeFloor.title(_spanish)
-          : _text(
-              'Floor $number: ${floor.name(false)}',
-              'Piso $number: ${floor.name(true)}',
-            ),
-      gold: formatCoins(game.progress.coins),
-      incomeRate: formatCompactMoney(game.wholeCoinsPerSecond),
-      onFloorPressed: _selectedTab == _GameTab.pets
-          ? _showHomeFloorSelector
+  void _openMissions(FloorDefinition floor) => unawaited(
+    showMissionsDialog(
+      context,
+      progress: () => _game!.progress,
+      floor: floor,
+      onClaim: () => _claimMission(floor),
+      onNewHarvest: () => unawaited(_startNewHarvest(floor)),
+    ),
+  );
+
+  Future<void> _startNewHarvest(FloorDefinition floor) async {
+    final previous = _game;
+    if (_resetting || previous == null) return;
+    final progress = previous.progress;
+    if (!progress.canStartNewHarvest(floor)) return;
+    final confirmed = await confirmNewHarvest(context, progress);
+    if (!confirmed || !mounted || !identical(_game, previous)) return;
+    previous.pauseEngine();
+    progress.startNewHarvest(floor);
+    // La fábrica se arma de nuevo sobre la misma partida.
+    final game = FactoryGame(progress, onEconomyChanged: _refresh)
+      ..pauseEngine();
+    setState(() => _install(game));
+    _syncEngine();
+    unawaited(_save().then((_) => _syncCloudSave(force: true)));
+    await showNewHarvest(context, progress);
+  }
+
+  void _openTickets() => unawaited(
+    showGachaDialog(
+      context,
+      progress: () => _game!.progress,
+      onOpen: _openTicket,
+    ),
+  );
+
+  GachaPull? _openTicket() {
+    final game = _game;
+    if (_resetting || game == null) return null;
+    final pull = game.home.openTicket();
+    if (pull == null) return null;
+    // El diálogo del boleto ya la presenta: sin aviso de mascota nueva.
+    _pendingPetCelebrations.remove(pull.pet);
+    setState(() {});
+    unawaited(_save());
+    return pull;
+  }
+
+  /// Flecha para bajar ([up] falso) o subir de piso. Van entre los pisos
+  /// abiertos del edificio; el VIP queda debajo del primero.
+  Widget _floorArrow(FactoryGame game, {required bool up}) {
+    final floors = game.progress.catalog.floors;
+    final index = floors.indexWhere((floor) => floor.id == _selectedFloorId);
+    final target = up ? index + 1 : index - 1;
+    final open = target >= 0 && target < game.progress.arenaLevel;
+    return WoodPlaqueButton(
+      key: ValueKey(up ? 'floor-next' : 'floor-previous'),
+      // Del mismo tamaño que el botón del menú.
+      dimensions: const Size.square(48),
+      variant: WoodPlaqueConfig.editorAction,
+      // La placa no se transparenta: si no se puede, solo la flecha va en gris.
+      disabledOpacity: 1,
+      tooltip: up
+          ? _text('Floor up', 'Subir de piso')
+          : _text('Floor down', 'Bajar de piso'),
+      onPressed: open
+          ? () => unawaited(_goToFloor(gameFloorById(floors[target].id)))
           : null,
+      child: ColorFiltered(
+        colorFilter: open
+            ? const ColorFilter.mode(Colors.transparent, BlendMode.dst)
+            : _grayscale,
+        child: GameIcon(up ? GameIcon.up : GameIcon.down, size: 36),
+      ),
     );
   }
+
+  static const _grayscale = ColorFilter.matrix([
+    .2126, .7152, .0722, 0, 0, //
+    .2126, .7152, .0722, 0, 0, //
+    .2126, .7152, .0722, 0, 0, //
+    0, 0, 0, 1, 0,
+  ]);
+
+  Widget _missionPanel(FactoryGame game) {
+    final floor = game.displayedFloor;
+    return MissionSidePanel(
+      progress: game.progress,
+      floor: floor,
+      open: _missionsOpen,
+      onToggle: () => setState(() => _missionsOpen = !_missionsOpen),
+      onTap: () => _openMissions(floor),
+    );
+  }
+
+  Widget _menuButton() => Builder(
+    builder: (context) => SizedBox.square(
+      dimension: 48,
+      child: WoodPlaqueButton(
+        key: const ValueKey('menu-button'),
+        size: WoodPlaqueSize.medium,
+        variant: WoodPlaqueConfig.buildingMenuButton,
+        tooltip: _text('Open menu', 'Abrir menú'),
+        onPressed: () => Scaffold.of(context).openDrawer(),
+        child: const GameIcon(GameIcon.drawer, size: 34),
+      ),
+    ),
+  );
+
+  /// La barra de arriba, igual en todas las pestañas; en Edificio y Mascotas
+  /// el título es el piso, con sus flechas.
+  Widget _header(FactoryGame game) {
+    final floors =
+        _selectedTab == _GameTab.building || _selectedTab == _GameTab.pets;
+    return GameHeader(
+      menu: _menuButton(),
+      title: switch (_selectedTab) {
+        _GameTab.building || _GameTab.pets => _selectedFloor.name(_spanish),
+        _GameTab.home => 'Home',
+        _GameTab.community => _text('Community', 'Comunidad'),
+        _GameTab.friends => _text('Friends', 'Amigos'),
+      },
+      onTitlePressed: floors ? _showFloorSelector : null,
+      titleTooltip: floors ? _text('Change floor', 'Cambiar piso') : null,
+      previous: floors ? _floorArrow(game, up: false) : null,
+      next: floors ? _floorArrow(game, up: true) : null,
+      gold: formatCoins(game.progress.coins),
+      incomeRate: formatCompactMoney(game.wholeCoinsPerSecond),
+    );
+  }
+
+  /// Pestaña Edificio. El juego sigue montado aunque el piso esté vacío: si
+  /// se quitara el `GameWidget`, la producción dejaría de avanzar.
+  Widget _building(BuildContext context, FactoryGame game) {
+    final floor = _selectedFloor;
+    final building = _buildingFloorFor(game, floor);
+    final empty =
+        building == null ||
+        !game.progress.fruitStands.any(
+          (stand) => game.progress.catalog.floorOf(stand.art) == building,
+        );
+    return LayoutBuilder(
+      builder: (context, viewport) => Column(
+        children: [
+          _entrance(game, floor, math.min(viewport.maxWidth, 520.0)),
+          Expanded(
+            child: Stack(
+              fit: StackFit.expand,
+              children: [
+                _play(context, game),
+                if (empty)
+                  Positioned.fill(
+                    child: _emptyFloorNotice(floor, building, game),
+                  ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _emptyFloorNotice(
+    GameFloorDefinition floor,
+    FloorDefinition? building,
+    FactoryGame game,
+  ) => FactoryGrass(
+    child: Center(
+      child: Padding(
+        padding: const EdgeInsets.all(24),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            SizedBox.square(
+              dimension: 120,
+              child: Image.asset(
+                floor.previewAsset,
+                fit: BoxFit.contain,
+                filterQuality: FilterQuality.none,
+              ),
+            ),
+            const SizedBox(height: 12),
+            Text(
+              floor.title(_spanish),
+              textAlign: TextAlign.center,
+              style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                color: factoryPlaqueText,
+                fontWeight: FontWeight.w800,
+              ),
+            ),
+            const SizedBox(height: 8),
+            Text(
+              building == null
+                  ? _text(
+                      'This floor is still empty.',
+                      'Este piso todavía está vacío.',
+                    )
+                  : game.progress.harvests < building.requiredHarvests
+                  ? _text('Opens when you bloom.', 'Se abre al florecer.')
+                  : _text(
+                      'Complete the floors below to open it.',
+                      'Completa los pisos de abajo para abrirlo.',
+                    ),
+              textAlign: TextAlign.center,
+              style: Theme.of(
+                context,
+              ).textTheme.bodyMedium?.copyWith(color: factoryPlaqueText),
+            ),
+          ],
+        ),
+      ),
+    ),
+  );
 
   Widget _play(BuildContext context, FactoryGame game) {
     final progress = game.progress;
     final floor = game.displayedFloor;
-    final floorIndex = progress.catalog.floors.indexOf(floor);
     final orders = game.displayedCustomers;
     game.visualTheme = Theme.of(context);
     return LayoutBuilder(
@@ -1956,41 +2574,11 @@ class _FactoryScreenState extends State<FactoryScreen>
             width: contentWidth,
             child: Column(
               children: [
-                if (floor.backgroundAsset != null &&
-                    floor.entranceAspectRatio != null)
-                  _entrance(game, floor, contentWidth),
                 Expanded(
                   child: SingleChildScrollView(
                     key: const PageStorageKey('play-scroll'),
                     child: Column(
                       children: [
-                        if (progress.arenaLevel > 1)
-                          Row(
-                            mainAxisAlignment: MainAxisAlignment.center,
-                            children: [
-                              IconButton(
-                                tooltip: _text(
-                                  'Previous floor',
-                                  'Piso anterior',
-                                ),
-                                onPressed: floorIndex > 0
-                                    ? () => game.selectFloor(
-                                        progress.catalog.floors[floorIndex - 1],
-                                      )
-                                    : null,
-                                icon: const Icon(Icons.chevron_left),
-                              ),
-                              IconButton(
-                                tooltip: _text('Next floor', 'Piso siguiente'),
-                                onPressed: floorIndex + 1 < progress.arenaLevel
-                                    ? () => game.selectFloor(
-                                        progress.catalog.floors[floorIndex + 1],
-                                      )
-                                    : null,
-                                icon: const Icon(Icons.chevron_right),
-                              ),
-                            ],
-                          ),
                         Padding(
                           padding: const EdgeInsets.symmetric(
                             horizontal: 12,
@@ -2043,17 +2631,17 @@ class _FactoryScreenState extends State<FactoryScreen>
     );
   }
 
-  Widget _entrance(FactoryGame game, FloorDefinition floor, double width) {
-    final ratio = floor.entranceAspectRatio!;
+  /// La fachada del piso, con los boosts encima.
+  Widget _entrance(FactoryGame game, GameFloorDefinition floor, double width) {
     return SizedBox(
       key: const ValueKey('fixed-entrance'),
       width: width,
-      height: width / ratio,
+      height: width / facadeAspectRatio,
       child: Stack(
         fit: StackFit.expand,
         children: [
           Image.asset(
-            floor.backgroundAsset!,
+            floor.facadeAsset,
             fit: BoxFit.fitWidth,
             alignment: Alignment.topCenter,
             filterQuality: FilterQuality.none,
@@ -2067,6 +2655,8 @@ class _FactoryScreenState extends State<FactoryScreen>
               unawaited(_save());
             },
             onDismiss: game.dismissBoost,
+            // La fachada es baja: los letreros usan casi todo su alto.
+            signFraction: .9,
           ),
         ],
       ),
@@ -2197,24 +2787,7 @@ class _FactoryScreenState extends State<FactoryScreen>
   }) {
     final game = _game;
     if (_resetting || game == null) return false;
-    final previous = {
-      for (final kind in MarketOrderKind.values.skip(3))
-        kind: game.progress.marketUnlocked(floor, kind),
-    };
-    final hadTrucks = game.progress.truckArrivalUnlocked(floor);
-    final hadShips = game.progress.shipArrivalUnlocked(floor);
-    if (!buy(floor)) return false;
-    for (final entry in previous.entries) {
-      if (!entry.value && game.progress.marketUnlocked(floor, entry.key)) {
-        game.prepareFirstArrival(floor, entry.key);
-      }
-    }
-    if (!hadTrucks && game.progress.truckArrivalUnlocked(floor)) {
-      game.prepareFirstArrival(floor, MarketOrderKind.truck);
-    }
-    if (!hadShips && game.progress.shipArrivalUnlocked(floor)) {
-      game.prepareFirstArrival(floor, MarketOrderKind.ship);
-    }
+    if (!game.applyMarketUpgrade(floor, buy)) return false;
     if (mounted) setState(() {});
     if (persist) unawaited(_save());
     return true;
@@ -2252,61 +2825,78 @@ class _FactoryScreenState extends State<FactoryScreen>
             ),
           ),
         ),
-        child: Row(
-          mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-          children: [
-            _drawerSquare(
-              _text('Building', 'Edificio'),
-              const Icon(
-                Icons.storefront_rounded,
-                color: factoryPlaqueText,
-                size: 25,
-              ),
-              _selectedTab == _GameTab.building,
-              () => _tabs.animateTo(_GameTab.building.index),
+        child: LayoutBuilder(
+          builder: (context, bar) => FittedBox(
+            fit: BoxFit.scaleDown,
+            child: SizedBox(
+              // 6 botones de 48 más su margen.
+              width: math.max(bar.maxWidth, 6 * 54),
+              child: _navigationButtons(),
             ),
-            _drawerSquare(
-              _text('Pets', 'Mascotas'),
-              const Icon(
-                Icons.pets_rounded,
-                color: factoryPlaqueText,
-                size: 25,
-              ),
-              _selectedTab == _GameTab.pets,
-              () => _tabs.animateTo(_GameTab.pets.index),
-            ),
-            _drawerSquare(
-              'Home',
-              const Icon(
-                Icons.home_rounded,
-                color: factoryPlaqueText,
-                size: 25,
-              ),
-              _selectedTab == _GameTab.home,
-              () => _tabs.animateTo(_GameTab.home.index),
-            ),
-            _drawerSquare(
-              _text('Community', 'Comunidad'),
-              const Icon(
-                Icons.groups_rounded,
-                color: factoryPlaqueText,
-                size: 25,
-              ),
-              _selectedTab == _GameTab.community,
-              () => _tabs.animateTo(_GameTab.community.index),
-            ),
-          ],
+          ),
         ),
       ),
     ),
   );
 
+  Widget _navigationButtons() => Row(
+    mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+    children: [
+      _drawerSquare(
+        _text('Building', 'Edificio'),
+        const GameIcon(GameIcon.building, size: 34),
+        _selectedTab == _GameTab.building,
+        () => _tabs.animateTo(_GameTab.building.index),
+      ),
+      _drawerSquare(
+        _text('Pets', 'Mascotas'),
+        const GameIcon(GameIcon.pets, size: 34),
+        _selectedTab == _GameTab.pets,
+        () => _tabs.animateTo(_GameTab.pets.index),
+      ),
+      _drawerSquare(
+        'Home',
+        const GameIcon(GameIcon.home, size: 34),
+        _selectedTab == _GameTab.home,
+        () => _tabs.animateTo(_GameTab.home.index),
+        badge: _badge(_GameTab.home),
+      ),
+      _drawerSquare(
+        _text('Community', 'Comunidad'),
+        const GameIcon(GameIcon.community, size: 34),
+        _selectedTab == _GameTab.community,
+        () => _tabs.animateTo(_GameTab.community.index),
+        badge: _badge(_GameTab.community),
+      ),
+      _drawerSquare(
+        _text('Friends', 'Amigos'),
+        const GameIcon(GameIcon.friends, size: 34),
+        _selectedTab == _GameTab.friends,
+        () => _tabs.animateTo(_GameTab.friends.index),
+        badge: _badge(_GameTab.friends),
+      ),
+    ],
+  );
+
+  /// Numerito de novedades de una pestaña; la que se está viendo no lo lleva.
+  int _badge(_GameTab tab) {
+    if (tab == _selectedTab) return 0;
+    final summary = _social.summary;
+    return switch (tab) {
+      _GameTab.home => summary.visitors,
+      _GameTab.community => summary.returnedPets,
+      _GameTab.friends => summary.friendRequests + summary.gifts,
+      _ => 0,
+    };
+  }
+
   Widget _drawerSquare(
     String label,
     Widget icon,
     bool? selected,
-    VoidCallback? onTap,
-  ) => Padding(
+    VoidCallback? onTap, {
+    int badge = 0,
+  }) => Padding(
     padding: const EdgeInsets.all(3),
     child: Tooltip(
       message: label,
@@ -2319,27 +2909,33 @@ class _FactoryScreenState extends State<FactoryScreen>
           onTap: onTap,
           child: Opacity(
             opacity: onTap == null || selected == false ? .55 : 1,
-            child: SizedBox(
-              width: 48,
-              height: 48,
-              child: DecoratedBox(
-                decoration: BoxDecoration(
-                  borderRadius: BorderRadius.circular(6),
-                  boxShadow: selected == true
-                      ? [
-                          BoxShadow(
-                            color: FactoryPalette.purchaseGlow.withValues(
-                              alpha: .3,
+            child: Badge.count(
+              count: badge,
+              isLabelVisible: badge > 0,
+              backgroundColor: const Color(0xFFD9483B),
+              textColor: factoryPlaqueText,
+              child: SizedBox(
+                width: 48,
+                height: 48,
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    borderRadius: BorderRadius.circular(6),
+                    boxShadow: selected == true
+                        ? [
+                            BoxShadow(
+                              color: FactoryPalette.purchaseGlow.withValues(
+                                alpha: .3,
+                              ),
+                              blurRadius: 5,
                             ),
-                            blurRadius: 5,
-                          ),
-                        ]
-                      : [],
-                ),
-                child: WoodPlaque(
-                  size: WoodPlaqueSize.medium,
-                  variant: WoodPlaqueConfig.buildingMenuButton,
-                  child: icon,
+                          ]
+                        : [],
+                  ),
+                  child: WoodPlaque(
+                    size: WoodPlaqueSize.medium,
+                    variant: WoodPlaqueConfig.buildingMenuButton,
+                    child: icon,
+                  ),
                 ),
               ),
             ),
@@ -2349,57 +2945,7 @@ class _FactoryScreenState extends State<FactoryScreen>
     ),
   );
 
-  Future<void> _signOut() async {
-    if (_hasCommunityWork) return;
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (context) => BounceAlertDialog(
-        title: Text(
-          _text('Sign out?', '¿Cerrar sesión?'),
-          textAlign: TextAlign.center,
-        ),
-        content: Text(
-          _text(
-            'Guest accounts cannot be recovered after signing out. Local progress is kept.',
-            'Las cuentas invitadas no se pueden recuperar después de cerrar sesión. Se conserva la partida local.',
-          ),
-        ),
-        actions: [
-          WoodPlaqueDialogButton(
-            onPressed: () => Navigator.pop(context, false),
-            label: _text('Cancel', 'Cancelar'),
-          ),
-          WoodPlaqueDialogButton(
-            onPressed: () => Navigator.pop(context, true),
-            label: _text('Sign out', 'Cerrar sesión'),
-          ),
-        ],
-      ),
-    );
-    if (confirmed != true || !mounted || _hasCommunityWork) return;
-    setState(() {
-      _signingOut = true;
-      _communitySignedOut = true;
-    });
-    try {
-      await AuthService.ensureSession();
-      await SupabaseService.client.auth.signOut();
-    } catch (e, stack) {
-      debugPrint('[AUTH][SIGNOUT] $e');
-      debugPrintStack(stackTrace: stack);
-      if (mounted) {
-        setState(() => _communitySignedOut = false);
-        WoodPlaqueSnackBar.show(
-          context,
-          _text('Sign out failed', 'No se pudo cerrar sesión'),
-        );
-      }
-    } finally {
-      if (mounted) setState(() => _signingOut = false);
-    }
-  }
-
-  Widget _drawerOption(String label, IconData icon, VoidCallback? onTap) =>
+  Widget _drawerOption(String label, String icon, VoidCallback? onTap) =>
       Padding(
         padding: const EdgeInsets.symmetric(vertical: 4),
         child: Center(
@@ -2418,7 +2964,7 @@ class _FactoryScreenState extends State<FactoryScreen>
                     child: Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        Icon(icon, color: factoryPlaqueText, size: 20),
+                        GameIcon(icon, size: 26),
                         const SizedBox(width: 6),
                         Text(
                           label,
@@ -2443,17 +2989,18 @@ class _FactoryScreenState extends State<FactoryScreen>
 
   void _scheduleLinkPrompt({Duration delay = _linkPromptDelay}) {
     if (_linkPromptShown || _linkPromptTimer != null) return;
-    if (DevelopmentProfile.isLaboratory) return;
     _linkPromptTimer = Timer(delay, _showLinkPrompt);
   }
 
-  void _showLinkPrompt() {
+  Future<void> _showLinkPrompt() async {
     _linkPromptTimer = null;
     if (!mounted || _linkPromptShown || _resetting) return;
-    if (_isGoogleLinkedAccount) {
+    // Una sola vez por dispositivo: si ya salió antes, no vuelve a aparecer.
+    if (_isGoogleLinkedAccount || await _linkPromptAlreadyShown()) {
       _linkPromptShown = true;
       return;
     }
+    if (!mounted || _resetting) return;
     // Espera a que termine cualquier celebración u otro diálogo abierto.
     if (!_canShowCompletion) {
       _linkPromptTimer = Timer(const Duration(seconds: 30), _showLinkPrompt);
@@ -2461,7 +3008,39 @@ class _FactoryScreenState extends State<FactoryScreen>
     }
     _linkPromptShown = true;
     _completionOpen = true;
+    unawaited(_rememberLinkPromptShown());
     unawaited(_openLinkPrompt());
+  }
+
+  File? get _linkPromptFile {
+    final store = _store;
+    if (store == null) return null;
+    return File(
+      '${store.directory.path}${Platform.pathSeparator}link-prompt.json',
+    );
+  }
+
+  Future<bool> _linkPromptAlreadyShown() async {
+    final file = _linkPromptFile;
+    if (file == null) return false;
+    try {
+      if (!await file.exists()) return false;
+      final decoded = jsonDecode(await file.readAsString());
+      return decoded is Map && decoded['shown'] == true;
+    } on Object catch (error) {
+      debugPrint('[LINK PROMPT] Could not read prompt memory: $error');
+      return false;
+    }
+  }
+
+  Future<void> _rememberLinkPromptShown() async {
+    final file = _linkPromptFile;
+    if (file == null) return;
+    try {
+      await file.writeAsString(jsonEncode({'shown': true}), flush: true);
+    } on Object catch (error) {
+      debugPrint('[LINK PROMPT] Could not save prompt memory: $error');
+    }
   }
 
   Future<void> _openLinkPrompt() async {
@@ -2473,7 +3052,177 @@ class _FactoryScreenState extends State<FactoryScreen>
         _communityCompletionAvailable();
         _scheduleCompletion();
         _schedulePetCelebration();
-        _scheduleHomeObjectCelebration();
+      }
+    }
+  }
+
+  /// Antes de entrar a una cuenta de Google que ya tiene jugador, el celular
+  /// guarda una clave secreta mientras todavía es el invitado. No cambia las
+  /// mascotas. Si no se puede guardar, el cambio sigue y ese invitado no se
+  /// marca: sus mascotas paran solas al terminar su plazo.
+  Future<void> _prepareGuestExitBeforeEnteringAccount() async {
+    final service = _guestExitService();
+    final user = SupabaseService.isReady
+        ? SupabaseService.client.auth.currentUser
+        : null;
+    if (service == null || user == null || !user.isAnonymous) return;
+    try {
+      await service.prepareBeforeSwitch(user.id);
+    } catch (error, stackTrace) {
+      debugPrint('[GUEST_EXIT][PREPARE] $error');
+      debugPrintStack(stackTrace: stackTrace);
+    }
+  }
+
+  GuestExitService? _guestExitService() {
+    final store = _store;
+    if (store == null) return null;
+    return GuestExitService(
+      remote: const SupabaseGuestExitRemote(),
+      store: FileGuestExitStore(store.directory),
+    );
+  }
+
+  /// La partida de la nube ya está en el celular: se marca al invitado que
+  /// cambió a esta cuenta y se regresan sus mascotas.
+  Future<void> _markGuestExitAfterCloudRestore(String userId) async {
+    try {
+      await _guestExitService()?.markCloudChosen(userId);
+    } catch (error, stackTrace) {
+      debugPrint('[GUEST_EXIT][CLOUD] $error');
+      debugPrintStack(stackTrace: stackTrace);
+    }
+  }
+
+  /// Solo laboratorio. Pide confirmación y cierra sesión: borra el progreso de
+  /// este dispositivo y empieza un invitado nuevo.
+  Future<void> _confirmSignOut() async {
+    final guest = !_isGoogleLinkedAccount;
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => BounceAlertDialog(
+        title: Text(
+          _text('Sign out?', '¿Cerrar sesión?'),
+          textAlign: TextAlign.center,
+        ),
+        content: Text(
+          guest
+              ? _text(
+                  'The progress on this device will be lost. This guest account cannot be recovered.',
+                  'Se perderá el progreso de este dispositivo. Esta cuenta de invitado no se puede recuperar.',
+                )
+              : _text(
+                  'Your game stays saved in the cloud. You can sign in with this Google account again later.',
+                  'Tu partida queda guardada en la nube. Puedes volver a entrar con esta cuenta de Google cuando quieras.',
+                ),
+          textAlign: TextAlign.center,
+        ),
+        actions: [
+          WoodPlaqueDialogButton(
+            label: _text('Cancel', 'Cancelar'),
+            onPressed: () => Navigator.pop(context, false),
+          ),
+          WoodPlaqueDialogButton(
+            label: _text('Sign out', 'Cerrar sesión'),
+            onPressed: () => Navigator.pop(context, true),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+    final error = await _signOutAndStartNewGame();
+    if (error != null && mounted) WoodPlaqueSnackBar.show(context, error);
+  }
+
+  /// Cerrar sesión: termina la sesión de este dispositivo y empieza una partida
+  /// nueva como invitado. La cuenta de Google y su partida en la nube no se tocan.
+  Future<String?> _signOutAndStartNewGame() async {
+    final previous = _game;
+    final store = _store;
+    final inventory = _communityInventory;
+    if (previous == null || store == null || inventory == null || _resetting) {
+      return _text(
+        'The game is not ready yet.',
+        'El juego todavía no está listo.',
+      );
+    }
+    final user = SupabaseService.client.auth.currentUser;
+    if (user == null || user.isAnonymous) {
+      // Invitado: sus mascotas regresan para dejar de generar. El avance ya
+      // ganado queda en Comunidad. Si no hay red, no se cierra la sesión.
+      if (SupabaseConfig.configured) {
+        try {
+          await inventory.recallAllPets();
+        } catch (error, stackTrace) {
+          debugPrint('[COMMUNITY][SIGN_OUT] $error');
+          debugPrintStack(stackTrace: stackTrace);
+          return _text(
+            'Could not bring your community pets back. Try again before signing out.',
+            'No se pudieron regresar tus mascotas de Comunidad. Inténtalo otra vez antes de cerrar sesión.',
+          );
+        }
+      }
+    } else {
+      // Cuenta de Google: guarda lo último antes de cerrar sesión. Sus mascotas
+      // siguen trabajando en el servidor hasta su hora de regreso.
+      await _syncCloudSave(force: true);
+      final status = _cloudSaveStatus.value;
+      // idle: no hay nada que guardar (partida vacía y sin copia en la nube).
+      if (status != PlayerSaveCloudStatus.synced &&
+          status != PlayerSaveCloudStatus.idle) {
+        return _text(
+          'Could not save to the cloud. Try again before signing out.',
+          'No se pudo guardar en la nube. Inténtalo otra vez antes de cerrar sesión.',
+        );
+      }
+    }
+    try {
+      // Cierre propio: no es que otro dispositivo haya cerrado la sesión.
+      _lastCloudSaveAuthUserId = null;
+      await SupabaseService.client.auth.signOut(scope: SignOutScope.local);
+      await FilePlayerSaveSyncMetadataRepository(store.directory).clear();
+      // Primero la sesión de invitado nueva: si algo falla después, no queda sin sesión.
+      await AuthService.ensureSession();
+      await _startFreshRun(previous);
+      _setCloudSaveStatus(PlayerSaveCloudStatus.idle);
+      return null;
+    } catch (error, stackTrace) {
+      debugPrint('[AUTH][SIGN_OUT] $error');
+      debugPrintStack(stackTrace: stackTrace);
+      return _text(
+        'Could not sign out. Try again.',
+        'No se pudo cerrar sesión. Inténtalo otra vez.',
+      );
+    }
+  }
+
+  /// Igual que reiniciar la partida: progreso nuevo guardado en ambos slots.
+  Future<void> _startFreshRun(FactoryGame previous) async {
+    final fresh = Progress(balance: previous.progress.balance)
+      ..language = previous.progress.language
+      ..appearance = previous.progress.appearance;
+    setState(() => _resetting = true);
+    previous.pauseEngine();
+    try {
+      // Un jugador nuevo no hereda las distribuciones de Home del anterior.
+      await HomeLayoutRepository(_store!.directory).clearLocalLayouts();
+      await _store!.save(fresh);
+      if (!mounted) return;
+      final game = FactoryGame(fresh, onEconomyChanged: _refresh)
+        ..pauseEngine();
+      setState(() {
+        _install(game);
+        _saveFailed = false;
+      });
+      await _store!.save(fresh);
+    } finally {
+      if (mounted) {
+        setState(() => _resetting = false);
+        _syncEngine();
+        _scheduleCompletion();
+        _schedulePetCelebration();
+        _communityCompletionAvailable();
+        unawaited(_syncCommunityPets(refresh: true));
       }
     }
   }
@@ -2482,13 +3231,8 @@ class _FactoryScreenState extends State<FactoryScreen>
     showDialog<void>(
       context: context,
       builder: (_) => PlayerProfileDialog(
-        signedOut: _communitySignedOut,
         cloudSaveStatus: _cloudSaveStatus,
         onSyncCloudSave: () => unawaited(_syncCloudSave(force: true)),
-        cloudSaveEnabled: !DevelopmentProfile.isLaboratory,
-        onAuthenticated: () {
-          if (mounted) setState(() => _communitySignedOut = false);
-        },
       ),
     );
   }

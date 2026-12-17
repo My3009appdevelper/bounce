@@ -12,8 +12,11 @@ class HomePets extends StatelessWidget {
     required this.active,
     this.pets = homePets,
     this.pageAnimation,
+    this.prop,
     super.key,
   });
+
+  final PetSceneProp Function(Size area)? prop;
 
   final HomeSimulation simulation;
   final List<PetDefinition> pets;
@@ -34,6 +37,7 @@ class HomePets extends StatelessWidget {
         ],
         active: active,
         pageAnimation: pageAnimation,
+        prop: prop,
       ),
     ),
   );

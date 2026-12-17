@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../game_icons.dart';
 import '../../artwork/fruit_palette.dart';
 import '../buttons/wood_plaque_button.dart';
 import '../factory_chrome.dart';
@@ -103,11 +104,7 @@ class BounceDialogCloseButton extends StatelessWidget {
           child: WoodPlaqueText.content(
             type: WoodPlaqueTextType.closeSquare,
             child: const Center(
-              child: Icon(
-                Icons.close_rounded,
-                size: iconSize,
-                color: FactoryPalette.plaqueText,
-              ),
+              child: GameIcon(GameIcon.close, size: iconSize),
             ),
           ),
         ),
@@ -239,12 +236,16 @@ class WoodPlaqueDialogButton extends StatelessWidget {
     required this.label,
     required this.onPressed,
     this.icon,
+    this.image,
     this.size = WoodPlaqueSize.medium,
   });
 
   final String label;
   final VoidCallback? onPressed;
   final IconData? icon;
+
+  /// Ícono del juego, en lugar de [icon].
+  final String? image;
   final WoodPlaqueSize size;
 
   @override
@@ -258,7 +259,10 @@ class WoodPlaqueDialogButton extends StatelessWidget {
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          if (icon != null) ...[
+          if (image case final image?) ...[
+            GameIcon(image, size: 22),
+            const SizedBox(width: 4),
+          ] else if (icon != null) ...[
             Icon(icon, color: FactoryPalette.plaqueText, size: 18),
             const SizedBox(width: 4),
           ],

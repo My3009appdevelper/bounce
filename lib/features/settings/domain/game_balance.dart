@@ -29,35 +29,35 @@ enum BalanceField {
   productRewardGrowth(
     'Bounce reward multiplier per product',
     'Multiplicador de recompensa por producto',
-    1.4,
+    1.15,
     1,
     10,
   ),
   milestoneGoldBonusPercent(
     'Milestone bonus applied to gold (%)',
     'Bono de hitos aplicado al oro (%)',
-    30,
+    10,
     0,
     100,
   ),
   openingPremiumGoldPercent(
     'Opening price premium applied to gold (%)',
     'Sobreprecio de apertura aplicado al oro (%)',
-    50,
+    0,
     0,
     100,
   ),
   fruitSaleMultiplier(
     'Sale price multiplier',
     'Multiplicador de venta',
-    20,
+    5,
     1,
     1000,
   ),
   fruitSaleMilestoneStep(
     'Sale multiplier added per milestone',
     'Aumento de multiplicador de venta por hito',
-    10,
+    2,
     0,
     1000,
   ),
@@ -73,7 +73,7 @@ enum BalanceField {
   colorPriceGrowth(
     'Color ball price multiplier per purchase',
     'Multiplicador del precio por bola comprada',
-    1.2,
+    1.15,
     1,
     10,
   ),
@@ -96,7 +96,7 @@ enum BalanceField {
   productPriceGrowth(
     'Ball price multiplier per product',
     'Multiplicador del precio de bolas por producto',
-    1.6,
+    1.25,
     1,
     10,
   ),
@@ -206,7 +206,7 @@ enum BalanceField {
   shipArrivalUpgradeBase(
     'Truck unlock price',
     'Precio para desbloquear camiones',
-    100000,
+    1000000,
     1,
     10000000,
     whole: true,
@@ -386,7 +386,7 @@ enum BalanceField {
   trainUpgradePriceBase(
     'First train upgrade price',
     'Precio de la primera mejora del tren',
-    100000000,
+    500000000,
     1,
     1000000000000000,
     whole: true,
@@ -404,7 +404,7 @@ enum BalanceField {
   cruiseUpgradePriceBase(
     'First cruise upgrade price',
     'Precio de la primera mejora del crucero',
-    1000000000000,
+    5000000000000,
     1,
     1000000000000000,
     whole: true,
@@ -413,7 +413,7 @@ enum BalanceField {
   rocketUpgradePriceBase(
     'First rocket upgrade price',
     'Precio de la primera mejora del cohete',
-    10000000000000,
+    100000000000000,
     1,
     1000000000000000,
     whole: true,
@@ -422,7 +422,7 @@ enum BalanceField {
   spaceshipUpgradePriceBase(
     'First spaceship upgrade price',
     'Precio de la primera mejora de la nave espacial',
-    100000000000000,
+    1000000000000000,
     1,
     1000000000000000,
     whole: true,

@@ -28,7 +28,7 @@ void main() {
 
     stand.coloredBalls.addAll(
       List<ColoredBall>.generate(
-        3000,
+        4000,
         (_) => ColoredBall(stand.art.mainPigment),
       ),
     );
@@ -137,11 +137,18 @@ void main() {
   );
 
   test(
-    'compact currency keeps existing suffixes and uses scientific notation',
+    'compact currency continues with letter pairs after the named suffixes',
     () {
+      BigInt ten(int power) => BigInt.from(10).pow(power);
       expect(formatCompactMoney(1000000), '1m');
-      expect(formatCompactMoney(BigInt.from(10).pow(100)), '1e100');
-      expect(formatCoins(BigInt.from(10).pow(101)), '1e100');
+      expect(formatCompactMoney(ten(18)), '1qi');
+      expect(formatCompactMoney(ten(21)), '1aa');
+      expect(formatCompactMoney(ten(24)), '1ab');
+      expect(formatCompactMoney(ten(100)), '10ba');
+      expect(formatCoins(ten(101)), '10ba');
+      expect(formatCoinsForPrice(ten(22)), '1aa');
+      expect(formatCompactMoney(ten(2040)), '1zz');
+      expect(formatCompactMoney(ten(2043)), '1e2043');
     },
   );
 

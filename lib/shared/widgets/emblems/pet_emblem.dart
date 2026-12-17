@@ -1,7 +1,9 @@
 import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:flutter/material.dart';
 
+import '../game_icons.dart';
 import '../../rendering/construction_picture.dart';
+import '../../../features/gacha/presentation/pet_stars.dart';
 import '../../../features/pets/catalog/pet_catalog.dart';
 import '../wood_plaque.dart';
 import '../wood_plaque_config.dart';
@@ -16,6 +18,8 @@ class PetEmblem extends StatelessWidget {
     required this.size,
     required this.onTap,
     this.plaqueVariant,
+    this.stars = 0,
+    this.caption,
     super.key,
   });
 
@@ -25,6 +29,11 @@ class PetEmblem extends StatelessWidget {
   final double size;
   final VoidCallback onTap;
   final WoodPlaqueVariant? plaqueVariant;
+  final int stars;
+
+  /// Texto de la plaquita en vez del nivel: los pedazos de una mascota que aún
+  /// no se tiene. Con él no se dibuja el candado.
+  final String? caption;
 
   Widget _petImage() => Image.asset(
     pet.constructionAsset,
@@ -71,7 +80,8 @@ class PetEmblem extends StatelessWidget {
                           clipper: ConstructionClipper(
                             pet.constructionWidth,
                             pet.constructionHeight,
-                            pet.revealedCells(pixels),
+                            // Sin conseguirla se ve toda en sombra.
+                            caption == null ? pet.revealedCells(pixels) : 0,
                           ),
                           clipBehavior: Clip.hardEdge,
                           child: _petImage(),
@@ -87,7 +97,7 @@ class PetEmblem extends StatelessWidget {
                   child: Center(
                     child: WoodPlaqueText(
                       type: WoodPlaqueTextType.smallChip,
-                      text: 'Lv. $level',
+                      text: caption ?? 'Lv. $level',
                       dimensions: Size(size * .62, size * .28),
                       contentInsets: EdgeInsets.symmetric(
                         horizontal: size * .04,
@@ -96,15 +106,18 @@ class PetEmblem extends StatelessWidget {
                     ),
                   ),
                 ),
-                if (!available)
+                if (stars > 0)
+                  Positioned(
+                    top: size * .06,
+                    left: 0,
+                    right: 0,
+                    child: Center(child: PetStars(stars, size: size * .14)),
+                  ),
+                if (!available && caption == null)
                   const Positioned.fill(
                     child: IgnorePointer(
                       child: Center(
-                        child: Icon(
-                          Icons.lock_rounded,
-                          size: 18,
-                          color: Colors.white,
-                        ),
+                        child: GameIcon(GameIcon.lock, size: 26),
                       ),
                     ),
                   ),

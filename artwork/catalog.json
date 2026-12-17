@@ -16,12 +16,29 @@
     "watermelon",
     "jackfruit"
   ],
+  "farm": [
+    "wheat",
+    "radish",
+    "carrot",
+    "potato",
+    "onion",
+    "lettuce",
+    "cucumber",
+    "tomato",
+    "peas",
+    "red-pepper",
+    "eggplant",
+    "broccoli",
+    "cauliflower",
+    "corn",
+    "pumpkin"
+  ],
   "images": [
     {
       "id": "blueberry",
       "title": "Arándano",
       "englishTitle": "Blueberry",
-      "file": "arandano-12.webp",
+      "file": "arandano.webp",
       "sides": 3,
       "size": 12,
       "color": "5269B9"
@@ -30,7 +47,7 @@
       "id": "cherry",
       "title": "Cerezas",
       "englishTitle": "Cherries",
-      "file": "cerezas-24.webp",
+      "file": "cerezas.webp",
       "sides": 3,
       "size": 24,
       "color": "E43D50"
@@ -39,7 +56,7 @@
       "id": "lemon",
       "title": "Limón",
       "englishTitle": "Lemon",
-      "file": "limon-36.webp",
+      "file": "limon.webp",
       "sides": 3,
       "size": 36,
       "color": "F2CC43"
@@ -48,7 +65,7 @@
       "id": "green-apple",
       "title": "Manzana verde",
       "englishTitle": "Green apple",
-      "file": "manzana-verde-48.webp",
+      "file": "manzana_verde.webp",
       "sides": 3,
       "size": 48,
       "color": "76AF3C"
@@ -57,7 +74,7 @@
       "id": "pomegranate",
       "title": "Granada",
       "englishTitle": "Pomegranate",
-      "file": "granada-60.webp",
+      "file": "granada.webp",
       "sides": 3,
       "size": 60,
       "color": "B82D4D"
@@ -66,7 +83,7 @@
       "id": "dragon-fruit",
       "title": "Pitahaya",
       "englishTitle": "Dragon fruit",
-      "file": "pitahaya-72.webp",
+      "file": "pitahaya.webp",
       "sides": 3,
       "size": 72,
       "color": "D94C94"
@@ -75,7 +92,7 @@
       "id": "mango",
       "title": "Mango",
       "englishTitle": "Mango",
-      "file": "mango-84.webp",
+      "file": "mango.webp",
       "sides": 3,
       "size": 84,
       "color": "FFD35E"
@@ -84,7 +101,7 @@
       "id": "melon",
       "title": "Melón",
       "englishTitle": "Melon",
-      "file": "melon-96.webp",
+      "file": "melon.webp",
       "sides": 3,
       "size": 96,
       "color": "B18A54"
@@ -93,7 +110,7 @@
       "id": "grapes",
       "title": "Uvas moradas",
       "englishTitle": "Purple grapes",
-      "file": "uvas-moradas-108.webp",
+      "file": "uvas_moradas.webp",
       "sides": 3,
       "size": 108,
       "color": "684187"
@@ -102,7 +119,7 @@
       "id": "banana",
       "title": "Plátanos",
       "englishTitle": "Bananas",
-      "file": "platano-penca-120.webp",
+      "file": "platano.webp",
       "sides": 3,
       "size": 120,
       "color": "EAB536"
@@ -111,7 +128,7 @@
       "id": "pomelo",
       "title": "Pomelo",
       "englishTitle": "Pomelo",
-      "file": "pomelo-132.webp",
+      "file": "pomelo.webp",
       "sides": 3,
       "size": 132,
       "color": "E9C45C"
@@ -120,7 +137,7 @@
       "id": "pineapple",
       "title": "Piña",
       "englishTitle": "Pineapple",
-      "file": "pina-144.webp",
+      "file": "pina.webp",
       "sides": 3,
       "size": 144,
       "color": "EDB440"
@@ -129,7 +146,7 @@
       "id": "papaya",
       "title": "Papaya",
       "englishTitle": "Papaya",
-      "file": "papaya-156.webp",
+      "file": "papaya.webp",
       "sides": 3,
       "size": 156,
       "color": "F18C38"
@@ -138,7 +155,7 @@
       "id": "watermelon",
       "title": "Sandía",
       "englishTitle": "Watermelon",
-      "file": "sandia-168.webp",
+      "file": "sandia.webp",
       "sides": 3,
       "size": 168,
       "color": "568B43"
@@ -147,10 +164,160 @@
       "id": "jackfruit",
       "title": "Yaca",
       "englishTitle": "Jackfruit",
-      "file": "yaca-180.webp",
+      "file": "yaca.webp",
       "sides": 3,
       "size": 180,
       "color": "A2A34D"
+    },
+    {
+      "id": "wheat",
+      "title": "Trigo",
+      "englishTitle": "Wheat",
+      "folder": "granja",
+      "file": "trigo.webp",
+      "sides": 3,
+      "size": 36,
+      "color": "E0B552"
+    },
+    {
+      "id": "radish",
+      "title": "Rábano",
+      "englishTitle": "Radish",
+      "folder": "granja",
+      "file": "rabano.webp",
+      "sides": 3,
+      "size": 48,
+      "color": "D8455E"
+    },
+    {
+      "id": "carrot",
+      "title": "Zanahoria",
+      "englishTitle": "Carrot",
+      "folder": "granja",
+      "file": "zanahoria.webp",
+      "sides": 3,
+      "size": 60,
+      "color": "F08A24"
+    },
+    {
+      "id": "potato",
+      "title": "Papa",
+      "englishTitle": "Potato",
+      "folder": "granja",
+      "file": "papa.webp",
+      "sides": 3,
+      "size": 72,
+      "color": "C19A5B"
+    },
+    {
+      "id": "onion",
+      "title": "Cebolla",
+      "englishTitle": "Onion",
+      "folder": "granja",
+      "file": "cebolla.webp",
+      "sides": 3,
+      "size": 84,
+      "color": "B8649A"
+    },
+    {
+      "id": "lettuce",
+      "title": "Lechuga",
+      "englishTitle": "Lettuce",
+      "folder": "granja",
+      "file": "lechuga.webp",
+      "sides": 3,
+      "size": 96,
+      "color": "7CB342"
+    },
+    {
+      "id": "cucumber",
+      "title": "Pepino",
+      "englishTitle": "Cucumber",
+      "folder": "granja",
+      "file": "pepino.webp",
+      "sides": 3,
+      "size": 108,
+      "color": "3E8E41"
+    },
+    {
+      "id": "tomato",
+      "title": "Jitomate",
+      "englishTitle": "Tomato",
+      "folder": "granja",
+      "file": "jitomate.webp",
+      "sides": 3,
+      "size": 120,
+      "color": "E5402F"
+    },
+    {
+      "id": "peas",
+      "title": "Chícharos",
+      "englishTitle": "Peas",
+      "folder": "granja",
+      "file": "chicharos.webp",
+      "sides": 3,
+      "size": 132,
+      "color": "8BC34A"
+    },
+    {
+      "id": "red-pepper",
+      "title": "Pimiento rojo",
+      "englishTitle": "Red pepper",
+      "folder": "granja",
+      "file": "pimiento_rojo.webp",
+      "sides": 3,
+      "size": 144,
+      "color": "D62828"
+    },
+    {
+      "id": "eggplant",
+      "title": "Berenjena",
+      "englishTitle": "Eggplant",
+      "folder": "granja",
+      "file": "berenjena.webp",
+      "sides": 3,
+      "size": 156,
+      "color": "6A3D9A"
+    },
+    {
+      "id": "broccoli",
+      "title": "Brócoli",
+      "englishTitle": "Broccoli",
+      "folder": "granja",
+      "file": "brocoli.webp",
+      "sides": 3,
+      "size": 168,
+      "color": "4E8F3A"
+    },
+    {
+      "id": "cauliflower",
+      "title": "Coliflor",
+      "englishTitle": "Cauliflower",
+      "folder": "granja",
+      "file": "coliflor.webp",
+      "sides": 3,
+      "size": 180,
+      "color": "E8E2C4"
+    },
+    {
+      "id": "corn",
+      "title": "Maíz",
+      "englishTitle": "Corn",
+      "folder": "granja",
+      "file": "maiz.webp",
+      "sides": 3,
+      "size": 192,
+      "color": "F2C43D"
+    },
+    {
+      "id": "pumpkin",
+      "title": "Calabaza",
+      "englishTitle": "Pumpkin",
+      "folder": "granja",
+      "file": "calabaza.webp",
+      "sides": 3,
+      "size": 204,
+      "color": "EE7B23"
     }
   ]
 }

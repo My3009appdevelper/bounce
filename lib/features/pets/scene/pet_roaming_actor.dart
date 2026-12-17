@@ -35,6 +35,26 @@ class PetRoamingActor {
 
   Offset get position => Offset(x, y);
 
+  /// Si los pies están dentro de alguno de [obstacles].
+  bool standsOn(Size bounds, List<Rect> obstacles) =>
+      _blocked(x, y, renderSize(bounds), obstacles);
+
+  /// Si apareció o quedó encima de un mueble, la pasa a un lugar libre.
+  /// Devuelve si la movió.
+  bool moveOff(Size bounds, List<Rect> obstacles) {
+    if (!standsOn(bounds, obstacles)) return false;
+    final size = renderSize(bounds);
+    for (var attempt = 0; attempt < 256; attempt++) {
+      final nextX = _randomBetween(0, bounds.width - size);
+      final nextY = _randomBetween(0, bounds.height - size);
+      if (_blocked(nextX, nextY, size, obstacles)) continue;
+      x = nextX;
+      y = nextY;
+      return true;
+    }
+    return false;
+  }
+
   double renderSize(Size bounds) => math
       .min(pet.displaySize, math.min(bounds.width, bounds.height))
       .toDouble();
@@ -301,6 +321,16 @@ class PetRoamingActor {
       return;
     }
     final roll = _random.nextInt(100);
+    // Quien solo camina o se para (los visitantes) pasea casi todo el tiempo.
+    if (!pet.clips.containsKey(PetAction.sit)) {
+      if (action == PetAction.walk && roll < 25) {
+        _start(PetAction.idle, 1.2);
+      } else {
+        _chooseDirection();
+        _start(PetAction.walk, 2 + _random.nextDouble() * 3);
+      }
+      return;
+    }
     if (roll < 45) {
       _chooseDirection();
       _start(PetAction.walk, 2 + _random.nextDouble() * 3);
@@ -316,7 +346,8 @@ class PetRoamingActor {
   }
 
   void _start(PetAction next, double nextDuration) {
-    action = next;
+    // Quien no tiene ese movimiento (los visitantes) se queda de pie.
+    action = pet.clips.containsKey(next) ? next : PetAction.idle;
     elapsed = 0;
     duration = nextDuration;
   }

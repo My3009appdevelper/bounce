@@ -1,0 +1,340 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
+<title>Rebote (prueba)</title>
+<style>
+  body { margin: 0; background: #2f3d22; color: #fff6e0; font: 700 14px system-ui, sans-serif;
+         display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 8px; }
+  h1 { margin: 0; font-size: 18px; }
+  small { opacity: .75; font-weight: 500; }
+  #hud { display: flex; justify-content: space-between; width: 360px; max-width: 100%; }
+  #marco { position: relative; width: 360px; max-width: 100%; }
+  canvas { display: block; width: 100%; height: auto; touch-action: none; border-radius: 10px; }
+  #panel { position: absolute; inset: 0; background: #1f1408e8; border-radius: 10px; padding: 12px;
+           display: flex; flex-direction: column; gap: 8px; justify-content: center; align-items: stretch;
+           text-align: center; overflow-y: auto; }
+  #panel.oculto { display: none; }
+  #panel h2 { margin: 0; font-size: 19px; }
+  .fila { display: flex; gap: 6px; flex-wrap: wrap; justify-content: center; }
+  button { font: inherit; background: #7a5230; color: #fff6e0; border: 2px solid #3b2a18;
+           border-radius: 8px; padding: 7px 10px; cursor: pointer; }
+  button.elegido { background: #c98a3c; outline: 2px solid #fff6e0; }
+  button.carta { text-align: left; padding: 10px; border-left-width: 10px; }
+  button:disabled { opacity: .45; cursor: default; }
+  #vidas { color: #ff6b6b; font-size: 17px; }
+  #estado { min-height: 34px; max-width: 360px; text-align: center; }
+</style>
+</head>
+<body>
+<h1>Rebote <small>(prueba desechable)</small></h1>
+<div id="hud"><span id="oleada"></span><span id="vidas"></span><span id="chispas"></span></div>
+<div id="marco">
+  <canvas id="arena" width="720" height="1040"></canvas>
+  <div id="panel"></div>
+</div>
+<div id="estado"></div>
+<div class="fila">
+  <button id="seguir"></button>
+  <button id="velocidad">x1</button>
+  <button id="rendirse">Terminar corrida</button>
+</div>
+
+<script src="juego.js"></script>
+<script>
+const lienzo = document.getElementById('arena');
+const ctx = lienzo.getContext('2d');
+const panel = document.getElementById('panel');
+const CLAVE = 'prueba-rebote';
+
+// Tus dibujos, directo de la carpeta del juego (tiras de 8 cuadros de 128).
+const RUTAS = { hamster: 'hamster/cappuccino', conejo: 'rabbit/gray_lop', huron: 'ferret/sable', gato: 'cat/black' };
+const dibujos = {};
+for (const [especie, ruta] of Object.entries(RUTAS)) {
+  dibujos[especie] = new Image();
+  dibujos[especie].src = `../../assets/images/pets/${ruta}/walk.webp`;
+}
+
+const vacio = () => ({ chispas: 0, record: 0, companera: 'hamster',
+  permanentes: { parcelas: 0, fuerza: 0, vida: 0, bola: 0 } });
+let guardado = vacio();
+try { guardado = { ...vacio(), ...JSON.parse(localStorage.getItem(CLAVE)) }; } catch {}
+const guardar = () => { try { localStorage.setItem(CLAVE, JSON.stringify(guardado)); } catch {} };
+
+let corrida = null, elegida = null, velocidad = 1, anterior = null, faseVista = null;
+
+const elemento = (etiqueta, texto, clase) => {
+  const e = document.createElement(etiqueta);
+  if (texto) e.textContent = texto;
+  if (clase) e.className = clase;
+  return e;
+};
+function boton(texto, alPulsar, clase) {
+  const b = elemento('button', texto, clase);
+  b.onclick = alPulsar;
+  return b;
+}
+
+function mostrar(...hijos) {
+  panel.replaceChildren(...hijos);
+  panel.classList.remove('oculto');
+}
+
+function panelInicio() {
+  const companeras = elemento('div', '', 'fila');
+  for (const [id, c] of Object.entries(COMPANERAS)) {
+    companeras.append(boton(c.nombre, () => { guardado.companera = id; guardar(); panelInicio(); },
+      id === guardado.companera ? 'elegido' : ''));
+  }
+  const mejoras = Object.entries(PERMANENTES).map(([id, m]) => {
+    const nivel = guardado.permanentes[id], costo = costoDe(id, nivel);
+    const b = boton(`${m.nombre} (${nivel}/${m.tope}) — ${nivel >= m.tope ? 'máximo' : costo + ' ✨'}`, () => {
+      guardado.chispas -= costo;
+      guardado.permanentes[id]++;
+      guardar();
+      panelInicio();
+      pintarHud();
+    });
+    b.disabled = nivel >= m.tope || guardado.chispas < costo;
+    return b;
+  });
+  mostrar(
+    elemento('h2', 'Defiende tu edificio'),
+    elemento('small', `Mejor corrida: oleada ${guardado.record}. Tienes ${guardado.chispas} ✨`),
+    elemento('div', 'Tu compañera'), companeras,
+    elemento('small', COMPANERAS[guardado.companera].ventaja),
+    elemento('div', 'Mejoras permanentes'), ...mejoras,
+    boton('¡Empezar corrida!', empezar, 'elegido'),
+    boton('Borrar mi progreso', () => { guardado = vacio(); guardar(); panelInicio(); pintarHud(); }),
+  );
+}
+
+function empezar() {
+  corrida = crearCorrida({ permanentes: guardado.permanentes, companera: guardado.companera });
+  elegida = null;
+  faseVista = 'preparar';
+  panel.classList.add('oculto');
+  pintarHud();
+}
+
+function panelCartas() {
+  mostrar(
+    elemento('h2', `Oleada ${corrida.oleada} superada`),
+    elemento('small', 'Elige una mejora'),
+    ...corrida.cartas.map((carta, i) => {
+      const b = boton('', () => {
+        elegir(corrida, i);
+        faseVista = corrida.fase;
+        panel.classList.add('oculto');
+        pintarHud();
+      }, 'carta');
+      b.append(elemento('div', carta.titulo), elemento('small', carta.texto));
+      if (carta.fruta !== undefined) b.style.borderLeftColor = FRUTAS[carta.fruta].color;
+      return b;
+    }),
+  );
+}
+
+function panelFin() {
+  const ganadas = premio(corrida);
+  const pasadas = Math.max(0, corrida.oleada - 1);
+  const record = pasadas > guardado.record;
+  guardado.record = Math.max(guardado.record, pasadas);
+  guardado.chispas += ganadas;
+  guardar();
+  mostrar(
+    elemento('h2', 'Llegaron a tu edificio'),
+    elemento('div', `Aguantaste ${pasadas} oleadas y frenaste ${corrida.vencidas} mascotas.`),
+    elemento('div', record ? '¡Nuevo récord!' : `Tu récord: ${guardado.record}.`),
+    elemento('h2', `+${ganadas} ✨`),
+    boton('Mejorar y otra corrida', () => { corrida = null; panelInicio(); pintarHud(); }, 'elegido'),
+  );
+}
+
+function pintarHud() {
+  document.getElementById('oleada').textContent =
+    corrida ? `Oleada ${corrida.oleada}${corrida.oleada % 10 === 0 && corrida.fase === 'oleada' ? ' · JEFE' : ''}` : '';
+  document.getElementById('vidas').textContent = corrida ? '♥'.repeat(corrida.vidas) : '';
+  document.getElementById('chispas').textContent = `✨ ${guardado.chispas}`;
+  const seguir = document.getElementById('seguir');
+  seguir.textContent = corrida ? `¡Oleada ${corrida.oleada + (corrida.fase === 'oleada' ? 0 : 1)}!` : '¡Oleada!';
+  seguir.disabled = !corrida || corrida.fase !== 'preparar';
+  document.getElementById('rendirse').disabled = !corrida || corrida.fase === 'fin';
+  const estado = document.getElementById('estado');
+  estado.textContent = !corrida ? '' : corrida.fase === 'preparar'
+    ? (elegida ? 'Ahora toca la zona donde la quieres (caben 2).' : 'Toca una bola y luego otra zona para moverla. Toca ¡Oleada! cuando estés listo.')
+    : 'Tus bolas rebotan solas.';
+}
+
+document.getElementById('seguir').onclick = () => { elegida = null; iniciarOleada(corrida); pintarHud(); };
+document.getElementById('velocidad').onclick = evento => {
+  velocidad = velocidad % 3 + 1;
+  evento.target.textContent = `x${velocidad}`;
+};
+document.getElementById('rendirse').onclick = () => {
+  if (corrida.fase !== 'oleada') corrida.oleada++; // cuentan las ya superadas
+  corrida.fase = 'fin';
+};
+
+lienzo.onpointerdown = evento => {
+  if (!corrida || corrida.fase !== 'preparar') return;
+  const marco = lienzo.getBoundingClientRect();
+  const x = (evento.clientX - marco.left) * ANCHO / marco.width;
+  const y = (evento.clientY - marco.top) * ALTO / marco.height;
+  const bola = corrida.bolas.find(b => Math.hypot(b.x - x, b.y - y) < radioBola(corrida, b) + 9);
+  const zona = ZONAS.findIndex(z => x > z.x && x < z.x + ZONA_ANCHO && y > z.y && y < z.y + ZONA_ALTO);
+  if (bola && bola.id !== elegida && (!elegida || bola.zona === corrida.bolas.find(b => b.id === elegida).zona)) {
+    elegida = bola.id;
+  } else if (elegida && zona >= 0) {
+    if (mover(corrida, elegida, zona)) elegida = null;
+  } else {
+    elegida = null;
+  }
+  pintarHud();
+};
+
+function circulo(x, y, r, color) {
+  ctx.fillStyle = color;
+  ctx.beginPath();
+  ctx.arc(x, y, r, 0, Math.PI * 2);
+  ctx.fill();
+}
+
+function texto(t, x, y, tam, color) {
+  ctx.font = `900 ${tam}px system-ui`;
+  ctx.textAlign = 'center';
+  ctx.lineWidth = 3;
+  ctx.strokeStyle = '#3b2a18';
+  ctx.strokeText(t, x, y);
+  ctx.fillStyle = color;
+  ctx.fillText(t, x, y);
+}
+
+function dibujarCamino() {
+  for (const [ancho, color] of [[44, '#8a6a3f'], [38, '#c9a568']]) {
+    ctx.strokeStyle = color;
+    ctx.lineWidth = ancho;
+    ctx.lineJoin = 'round';
+    ctx.beginPath();
+    CAMINO.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)));
+    ctx.stroke();
+  }
+  // Tu edificio, al final del camino.
+  ctx.fillStyle = '#7a3b2a';
+  ctx.beginPath();
+  ctx.moveTo(252, 478); ctx.lineTo(290, 448); ctx.lineTo(328, 478);
+  ctx.fill();
+  ctx.fillStyle = '#e9c98d';
+  ctx.fillRect(260, 478, 60, 38);
+  ctx.fillStyle = '#5a3720';
+  ctx.fillRect(281, 492, 18, 24);
+}
+
+function dibujarMascota(especie, x, y, tam, izquierda, reloj) {
+  const imagen = dibujos[especie];
+  if (!imagen.complete || !imagen.naturalWidth) return circulo(x, y, tam / 4, '#3b2a18');
+  const cuadro = Math.floor(reloj * 9) % 8;
+  ctx.save();
+  ctx.translate(x, y);
+  if (izquierda) ctx.scale(-1, 1);
+  ctx.drawImage(imagen, cuadro * 128, 0, 128, 128, -tam / 2, -tam / 2 - tam * .12, tam, tam);
+  ctx.restore();
+}
+
+function dibujar(reloj) {
+  ctx.setTransform(2, 0, 0, 2, 0, 0);
+  ctx.imageSmoothingEnabled = false;
+  ctx.fillStyle = '#87a85c';
+  ctx.fillRect(0, 0, ANCHO, ALTO);
+  dibujarCamino();
+
+  const seleccion = corrida?.bolas.find(b => b.id === elegida);
+  ZONAS.forEach((z, i) => {
+    const hayLugar = seleccion && enZona(corrida, i).length < BOLAS_POR_ZONA && seleccion.zona !== i;
+    ctx.fillStyle = hayLugar ? '#fff6e055' : '#ffffff18';
+    ctx.fillRect(z.x, z.y, ZONA_ANCHO, ZONA_ALTO);
+    ctx.strokeStyle = hayLugar ? '#fff6e0' : '#3b2a1888';
+    ctx.lineWidth = 2;
+    ctx.setLineDash([6, 5]);
+    ctx.strokeRect(z.x, z.y, ZONA_ANCHO, ZONA_ALTO);
+    ctx.setLineDash([]);
+  });
+
+  if (!corrida) return;
+  dibujarMascota(corrida.companera, 232, 494, 40, false, reloj / 3000);
+
+  for (const e of corrida.enemigos) {
+    const tam = e.jefe ? 78 : 42;
+    if (e.lento > 0) circulo(e.x, e.y + 6, e.radio + 3, '#9fdcff99');
+    if (e.quemado > 0) circulo(e.x, e.y + 6, e.radio, '#ff7a2f99');
+    ctx.globalAlpha = e.herido > 0 ? .6 : 1;
+    dibujarMascota(e.especie, e.x, e.y, tam, e.izquierda, corrida.reloj + e.id);
+    ctx.globalAlpha = 1;
+    const largo = e.jefe ? 52 : 26, arriba = e.y - tam / 2 - 6;
+    ctx.fillStyle = '#3b2a18';
+    ctx.fillRect(e.x - largo / 2 - 1, arriba - 1, largo + 2, 6);
+    ctx.fillStyle = e.jefe ? '#ff5a4a' : '#7ddc5a';
+    ctx.fillRect(e.x - largo / 2, arriba, largo * Math.max(0, e.vida / e.vidaMax), 4);
+  }
+
+  for (const b of corrida.bolas) {
+    const r = radioBola(corrida, b);
+    if (b.id === elegida) circulo(b.x, b.y, r + 6, '#fff6e0cc');
+    if (b.fuego) circulo(b.x, b.y, r + 3.5, '#ff7a2f');
+    if (b.hielo) circulo(b.x, b.y, r + 2.5, '#9fdcff');
+    circulo(b.x, b.y, r + 1.5, '#3b2a18');
+    circulo(b.x, b.y, r, FRUTAS[b.fruta].color);
+    circulo(b.x - r * .35, b.y - r * .4, r * .22, '#ffffffcc');
+    if (b.gemela) {
+      const a = corrida.reloj * 7 + reloj / 400;
+      const gx = b.x + Math.cos(a) * (r + 6), gy = b.y + Math.sin(a) * (r + 6);
+      circulo(gx, gy, r * .45 + 1, '#3b2a18');
+      circulo(gx, gy, r * .45, FRUTAS[b.fruta].color);
+    }
+    texto(String(b.nivel), b.x, b.y + 4, 11, '#fff6e0');
+  }
+
+  for (const g of corrida.golpes) texto(String(g.texto), g.x, g.y - (.5 - g.t) * 30, 12, g.color);
+  ctx.textAlign = 'left';
+}
+
+function ciclo(reloj) {
+  const dt = anterior === null ? 0 : Math.min(.04, (reloj - anterior) / 1000);
+  anterior = reloj;
+  if (corrida) {
+    for (let i = 0; i < velocidad; i++) avanzar(corrida, dt);
+    if (corrida.fase !== faseVista) {
+      faseVista = corrida.fase;
+      elegida = null;
+      if (corrida.fase === 'elegir') panelCartas();
+      if (corrida.fase === 'fin') panelFin();
+      pintarHud();
+    } else if (corrida.fase === 'oleada') {
+      pintarHud();
+    }
+  }
+  dibujar(reloj);
+  requestAnimationFrame(ciclo);
+}
+
+panelInicio();
+pintarHud();
+// ?demo deja una corrida a media oleada (para revisar el dibujo).
+if (location.search.includes('demo')) {
+  empezar();
+  for (let n = 0; n < 6; n++) {
+    iniciarOleada(corrida);
+    for (let i = 0; i < 4000 && corrida.fase === 'oleada'; i++) avanzar(corrida, 1 / 30);
+    if (corrida.fase === 'elegir') elegir(corrida, 0);
+  }
+  iniciarOleada(corrida);
+  for (let i = 0; i < 260; i++) avanzar(corrida, 1 / 30);
+  faseVista = corrida.fase;
+  velocidad = 0;
+  pintarHud();
+}
+requestAnimationFrame(ciclo);
+</script>
+</body>
+</html>

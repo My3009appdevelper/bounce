@@ -60,20 +60,44 @@ void main() {
     },
   );
 
-  test('restores cloud progress on a device without a local save', () async {
-    backend.forceRemoteSave(_snapshot(250));
+  test(
+    'asks before restoring cloud progress on a device that never synced this account',
+    () async {
+      backend.forceRemoteSave(_snapshot(250));
 
-    final result = await coordinator.synchronize(
-      localSnapshot: _snapshot(0),
-      hasLocalState: false,
-    );
+      final result = await coordinator.synchronize(
+        localSnapshot: _snapshot(0),
+        hasLocalState: false,
+      );
 
-    expect(result.action, PlayerSaveSyncAction.restoreCloud);
-    expect(
-      result.remoteSave?.snapshot.toJson()['progress']['coins_tenths'],
-      '250',
-    );
-  });
+      expect(result.action, PlayerSaveSyncAction.conflict);
+      expect(
+        result.remoteSave?.snapshot.toJson()['progress']['coins_tenths'],
+        '250',
+      );
+    },
+  );
+
+  test(
+    'restores cloud progress on a device that already synced this account',
+    () async {
+      await coordinator.synchronize(
+        localSnapshot: _snapshot(250),
+        hasLocalState: true,
+      );
+
+      final result = await coordinator.synchronize(
+        localSnapshot: _snapshot(0),
+        hasLocalState: false,
+      );
+
+      expect(result.action, PlayerSaveSyncAction.restoreCloud);
+      expect(
+        result.remoteSave?.snapshot.toJson()['progress']['coins_tenths'],
+        '250',
+      );
+    },
+  );
 
   test('uploads local-only changes using the last cloud revision', () async {
     final original = _snapshot(100);

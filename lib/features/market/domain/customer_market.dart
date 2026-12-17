@@ -195,6 +195,14 @@ class CustomerMarket {
   final _queues = <FloorDefinition, _Queue>{};
   bool rushActive = false;
 
+  /// Los clientes que esperaban ya se fueron: se vacía la fila de cada piso.
+  void clearQueues() {
+    _queues.clear();
+    for (final floor in progress.catalog.floors.take(progress.arenaLevel)) {
+      progress.saveMarketTimeline(floor, const []);
+    }
+  }
+
   bool rushEligible(FloorDefinition floor) {
     final queue = _queueAt(floor);
     final committed = <FruitStand, int>{};
@@ -312,6 +320,7 @@ class CustomerMarket {
           priorityArtId: saved.priorityArtId,
           failedAttempts: saved.failedAttempts,
           payout: saved.payout,
+          express: saved.express,
           remaining: [
             for (final line in saved.remaining)
               if (stands[line.artId] case final product?)
@@ -383,17 +392,24 @@ class CustomerMarket {
             for (final (index, order) in queue.orders.indexed)
               if (order.canCheckout) (index: index, order: order),
           ]..sort((a, b) {
-            final byKind = a.order.kind.index.compareTo(b.order.kind.index);
-            return byKind == 0 ? a.index.compareTo(b.index) : byKind;
+            // Los minoristas tienen prioridad sobre la carga; dentro de cada
+            // grupo manda el orden de llegada.
+            final byGroup = a.order.wholesale == b.order.wholesale
+                ? 0
+                : (a.order.wholesale ? 1 : -1);
+            return byGroup == 0 ? a.index.compareTo(b.index) : byGroup;
           });
 
       // A floor can serve every order whose product window is open during the
-      // same update. Retail customers have priority over cargo, while the
-      // original arrival order remains the tie-breaker for the same kind.
+      // same update. Retail customers have priority over cargo, and inside
+      // each group the buyer who arrived first is served first: a later
+      // buyer never takes the stock of a fruit an earlier one is still
+      // waiting for, even if its smaller order would fit.
       for (final entry in checkoutOrders) {
         final order = entry.order;
         if (!order.canCheckout) continue;
         final stand = order.stand;
+        if (_waitsForSameFruitAhead(queue, entry.index, order)) continue;
         final protected = order.wholesale ? 0 : queue.cargoReserve[stand] ?? 0;
         if (stand.stock - protected < order.quantity) continue;
 
@@ -503,6 +519,22 @@ class CustomerMarket {
     return (changed: changed, queueChanged: queueChanged, gold: gold);
   }
 
+  /// Whether a buyer of the same group that arrived earlier is still present,
+  /// unserved, and waiting for the fruit [order] wants now.
+  bool _waitsForSameFruitAhead(_Queue queue, int index, CustomerOrder order) {
+    for (var i = 0; i < index; i++) {
+      final earlier = queue.orders[i];
+      if (earlier.wholesale == order.wholesale &&
+          earlier.stand == order.stand &&
+          earlier.pendingCount > 0 &&
+          (earlier.phase == CustomerPhase.entering ||
+              earlier.phase == CustomerPhase.waiting)) {
+        return true;
+      }
+    }
+    return false;
+  }
+
   void _saveQueue(FloorDefinition floor, _Queue queue) {
     progress.saveMarketTimeline(floor, [
       for (final order in queue.orders)
@@ -514,6 +546,7 @@ class CustomerMarket {
             priorityArtId: order._priorityArtId,
             failedAttempts: order._failedAttempts,
             payout: order.payout,
+            express: order.express,
             remaining: [
               for (final line in order._remainingLines)
                 (artId: line.stand.art.id, quantity: line.quantity),
@@ -643,32 +676,34 @@ class CustomerMarket {
     // The catalog is the source of truth for the campaign order. This keeps
     // vehicle requests predictable even if the saved stand list was restored
     // in a different order.
-    final fruitLimit = advanced
-        ? MarketBalanceRules.unlockedFruitCount(
-            floor.products.length,
-            advancedLevel!,
-          )
-        : floor.products.length;
+    // Cada fila pide de todos los pisos abiertos. El nivel de un vehículo
+    // abre los primeros productos de cada piso.
+    for (final source in progress.catalog.floors.take(progress.arenaLevel)) {
+      final fruitLimit = advanced
+          ? MarketBalanceRules.unlockedFruitCount(
+              source.products.length,
+              advancedLevel!,
+            )
+          : source.products.length;
 
-    for (final (index, art) in floor.products.indexed) {
-      if (index >= fruitLimit) break;
+      for (final art in source.products.take(fruitLimit)) {
+        final stand = standsByArtId[art.id];
+        if (stand == null) continue;
 
-      final stand = standsByArtId[art.id];
-      if (stand == null) continue;
+        if (!progress.isArtworkComplete(stand.art)) {
+          continue;
+        }
 
-      if (!progress.isArtworkComplete(stand.art)) {
-        continue;
+        if (kind == MarketOrderKind.truck) {
+          if (!stand.truckMarketUnlocked) continue;
+        }
+
+        if (kind == MarketOrderKind.ship) {
+          if (!stand.shipMarketUnlocked) continue;
+        }
+        if (quantityFor(stand) < minimum) continue;
+        candidates.add(stand);
       }
-
-      if (kind == MarketOrderKind.truck) {
-        if (!stand.truckMarketUnlocked) continue;
-      }
-
-      if (kind == MarketOrderKind.ship) {
-        if (!stand.shipMarketUnlocked) continue;
-      }
-      if (quantityFor(stand) < minimum) continue;
-      candidates.add(stand);
     }
 
     // Mantener el cooldown preparado si no existen
@@ -678,7 +713,8 @@ class CustomerMarket {
 
     // 5. Determinar cuántos productos diferentes solicitar.
 
-    final n = candidates.length;
+    // Un pedido no trae más productos que cuando era de un solo piso.
+    final n = math.min(candidates.length, floor.products.length);
     final count = advanced
         ? _advancedLineCount(n, advancedLevel!)
         : _randomLineCount(n);
@@ -719,22 +755,39 @@ class CustomerMarket {
 
     if (lines.isEmpty) return null;
 
-    final first = lines.removeAt(0);
+    var first = lines.removeAt(0);
+
+    final express = _shouldOfferExpress(
+      queue,
+      kind,
+      lines.fold<int>(
+        first.quantity,
+        (largest, line) => math.max(largest, line.quantity),
+      ),
+      maximum,
+    );
+
+    // Un pedido exprés trae el doble de cada fruta, aunque supere el máximo
+    // normal del pedido.
+    if (express) {
+      first = (
+        stand: first.stand,
+        quantity: first.quantity * BoostBalance.expressSizeMultiplier,
+      );
+      for (var i = 0; i < lines.length; i++) {
+        lines[i] = (
+          stand: lines[i].stand,
+          quantity: lines[i].quantity * BoostBalance.expressSizeMultiplier,
+        );
+      }
+    }
 
     return CustomerOrder(
       first.stand,
       first.quantity,
       kind: kind,
       remaining: lines,
-      express: _shouldOfferExpress(
-        queue,
-        kind,
-        lines.fold<int>(
-          first.quantity,
-          (largest, line) => math.max(largest, line.quantity),
-        ),
-        maximum,
-      ),
+      express: express,
     );
   }
 

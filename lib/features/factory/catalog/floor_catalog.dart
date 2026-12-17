@@ -10,10 +10,9 @@ class FloorDefinition {
     required this.spanishName,
     required Iterable<PixelArt> products,
     this.columns = 3,
-    this.backgroundAsset,
-    this.entranceAspectRatio,
     this.backgroundCells = 0,
     this.economyStartTier,
+    this.requiredHarvests = 0,
   }) : products = List.unmodifiable(products) {
     if (this.products.isEmpty || columns < 1 || (economyStartTier ?? 0) < 0) {
       throw ArgumentError('Invalid floor products, columns or economy tier');
@@ -25,14 +24,14 @@ class FloorDefinition {
   final String spanishName;
   final List<PixelArt> products;
   final int columns;
-  final String? backgroundAsset;
 
-  /// When present, the entrance is the top strip of the background artwork.
-  final double? entranceAspectRatio;
   final int backgroundCells;
 
   /// Defaults to the next tier after the preceding floor.
   final int? economyStartTier;
+
+  /// Cosechas que hay que haber hecho para que el piso se abra.
+  final int requiredHarvests;
 
   String name(bool spanish) => spanish ? spanishName : englishName;
   int get columnCount => math.min(columns, products.length);
@@ -91,8 +90,10 @@ class FloorCatalog {
   PixelArt? nextProduct(
     Set<String> completed, {
     bool Function(FloorDefinition)? backgroundReady,
+    int harvests = 0,
   }) {
     for (final floor in floors) {
+      if (floor.requiredHarvests > harvests) return null;
       for (final art in floor.products) {
         if (!completed.contains(art.id)) return art;
       }
@@ -108,8 +109,13 @@ final defaultFloorCatalog = FloorCatalog([
     englishName: 'Fruit shop',
     spanishName: 'Frutería',
     products: campaignArtwork,
-    backgroundAsset: 'assets/images/facade/wood_facade1.webp',
-    entranceAspectRatio: 1792 / 1024,
-    backgroundCells: 2400,
+  ),
+  // La Granja sigue la escalera de la Frutería: sus productos son el 16 al 30.
+  FloorDefinition(
+    id: 'farm',
+    englishName: 'Farm',
+    spanishName: 'Granja',
+    products: farmArtwork,
+    requiredHarvests: 1,
   ),
 ]);

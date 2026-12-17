@@ -23,13 +23,23 @@ class CommunityCompletionEvent {
 /// Keeps pet assignments durable while offline and reconciles them with
 /// Supabase. Legacy ball reservations are cleared after a successful sync.
 class CommunityInventory {
-  CommunityInventory(this.home, this.persist) {
+  CommunityInventory(
+    this.home,
+    this.persist, {
+    CommunityService? service,
+    Future<void> Function()? ensureSession,
+    String? Function()? currentUserId,
+  }) : _service = service ?? CommunityService(),
+       _ensureSession = ensureSession ?? AuthService.ensureSession,
+       _currentUserIdOf = currentUserId ?? _supabaseUserId {
     _restoreCachedPetState();
   }
 
   final HomeSimulation home;
   final Future<void> Function() persist;
-  final _service = CommunityService();
+  final CommunityService _service;
+  final Future<void> Function() _ensureSession;
+  final String? Function() _currentUserIdOf;
   final _petClock = ServerClockService();
   final ValueNotifier<Set<String>> workingPetIds = ValueNotifier(const {});
   final ValueNotifier<List<CommunityCompletionEvent>> completionEvents =
@@ -44,7 +54,9 @@ class CommunityInventory {
 
   bool busy = false;
 
-  String? get _currentUserId => SupabaseService.isReady
+  String? get _currentUserId => _currentUserIdOf();
+
+  static String? _supabaseUserId() => SupabaseService.isReady
       ? SupabaseService.client.auth.currentUser?.id
       : null;
 
@@ -172,9 +184,7 @@ class CommunityInventory {
     final workingIds = activePets.map((pet) => pet.petId).toSet();
     return {
       for (final pet in homePets)
-        if (home.isUnlocked(pet) &&
-            home.isAvailable(pet) &&
-            !workingIds.contains(pet.id))
+        if (home.isUnlocked(pet) && !workingIds.contains(pet.id))
           pet: pet.levelAt(home.progress.homeConstruction(pet.id)),
     };
   }
@@ -209,6 +219,66 @@ class CommunityInventory {
     await _changePets(() => _service.recallPet(id));
   }
 
+  /// Regresa todas las mascotas activas de la cuenta actual. Se usa al cerrar
+  /// sesión de invitado: el avance ya ganado queda en el servidor y las
+  /// mascotas dejan de generar. Si no se puede leer o regresar alguna, lanza
+  /// error para que el cierre de sesión no continúe.
+  Future<void> recallAllPets() async {
+    await _waitUntilIdle();
+    await reconcile();
+    if (!hasPetState) throw StateError('Pet state unavailable');
+    final rooms = {for (final pet in activePets) pet.roomId};
+    var attemptsLeft = activePets.length;
+    while (activePets.isNotEmpty) {
+      if (attemptsLeft-- <= 0) throw StateError('Pets are still working');
+      await recallPet(activePets.first.id);
+    }
+    await _leaveRooms(rooms);
+  }
+
+  /// Libera al instante el lugar en las salas donde el juego regresó todas las
+  /// mascotas por su cuenta (cerrar sesión, cambiar de cuenta). Un retiro
+  /// manual conserva el lugar el plazo habitual. Si la sala aún tiene mascotas
+  /// del jugador, el servidor no la libera.
+  Future<void> _leaveRooms(Iterable<String> roomIds) async {
+    for (final roomId in roomIds.toSet()) {
+      try {
+        await _service.leaveRoom(roomId);
+      } on Object catch (error) {
+        debugPrint('[COMMUNITY] Releasing room $roomId: $error');
+      }
+    }
+  }
+
+  /// Regresa las mascotas de la cuenta que el progreso de este dispositivo no
+  /// tiene desbloqueadas. Se usa al elegir "progreso de este dispositivo" al
+  /// entrar a una cuenta: la partida de la nube se reemplaza, pero las
+  /// asignaciones de Comunidad viven en el servidor y quedarían trabajando con
+  /// mascotas que ya no existen en la partida.
+  Future<void> recallUnownedPets() async {
+    await _waitUntilIdle();
+    await reconcile();
+    if (!hasPetState) throw StateError('Pet state unavailable');
+    final rooms = <String>{};
+    for (final assignment in List.of(activePets)) {
+      final pet = petForId(assignment.petId);
+      if (pet != null && home.isUnlocked(pet)) continue;
+      await recallPet(assignment.id);
+      rooms.add(assignment.roomId);
+    }
+    await _leaveRooms(rooms);
+  }
+
+  Future<void> _waitUntilIdle() async {
+    final deadline = DateTime.now().add(const Duration(seconds: 10));
+    while (busy) {
+      if (DateTime.now().isAfter(deadline)) {
+        throw StateError('A community pet request is still running');
+      }
+      await Future<void>.delayed(const Duration(milliseconds: 50));
+    }
+  }
+
   Future<void> syncPetLevels() async {
     if (busy || !hasPetState) return;
     final updated = <String, int>{};
@@ -226,7 +296,7 @@ class CommunityInventory {
     final userId = _playerStateOwner!;
     busy = true;
     try {
-      await AuthService.ensureSession();
+      await _ensureSession();
       if (userId != _currentUserId) {
         throw StateError('Community account changed');
       }
@@ -306,7 +376,7 @@ class CommunityInventory {
     if (busy) return;
     busy = true;
     try {
-      await AuthService.ensureSession();
+      await _ensureSession();
       final userId = _currentUserId!;
       final previousAssignments = List<CommunityPetAssignment>.of(
         _petAssignments ?? const [],

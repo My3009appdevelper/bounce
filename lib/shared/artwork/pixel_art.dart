@@ -171,6 +171,7 @@ const arenaPalette = [
 final campaignArtwork = List<PixelArt>.unmodifiable(
   _campaignOrder.map(artworkById),
 );
+final farmArtwork = List<PixelArt>.unmodifiable(_farmOrder.map(artworkById));
 final _importedArtworkById = {for (final art in _importedArtwork) art.id: art};
 PixelArt artworkById(String id) =>
     _importedArtworkById[id] ?? (throw StateError('Unknown artwork: $id'));

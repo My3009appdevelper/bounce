@@ -22,6 +22,22 @@ class PlayerProfileRepository {
     return row?['username'] as String?;
   }
 
+  /// Personaje con el que me ven al visitar a un amigo.
+  Future<int> loadCharacter() async {
+    final userId = _client.auth.currentUser?.id;
+    if (userId == null) return 1;
+
+    final row = await _client
+        .from('profiles')
+        .select('visitor_character')
+        .eq('id', userId)
+        .maybeSingle();
+    return (row?['visitor_character'] as num?)?.toInt() ?? 1;
+  }
+
+  Future<void> updateCharacter(int character) =>
+      _client.rpc('set_my_character', params: {'p_character': character});
+
   Future<String> updateUsername(String value) async {
     final username = value.trim();
     if (username.isEmpty ||

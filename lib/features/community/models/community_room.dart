@@ -1,4 +1,5 @@
 import 'community_artwork.dart';
+import 'community_boosts.dart';
 import 'community_pet.dart';
 
 class CommunityRoom {
@@ -34,7 +35,8 @@ class CommunityRoom {
       availableSlots = (json['available_slots'] as num?)?.toInt(),
       maxPlayers = (json['max_players'] as num?)?.toInt() ?? 100,
       joinable = json['is_joinable'] as bool?,
-      isMember = json['is_member'] as bool?;
+      isMember = json['is_member'] as bool?,
+      boosts = CommunityBoosts.tryParse(json);
 
   factory CommunityRoom.forArtwork(
     CommunityArtwork artwork, {
@@ -99,6 +101,9 @@ class CommunityRoom {
   final int maxPlayers;
   final bool? joinable;
   final bool? isMember;
+
+  /// Boosts comunitarios; null si el servidor aún no los entrega.
+  final CommunityBoosts? boosts;
   bool get hasRoom => id.isNotEmpty;
 
   int? get openSlots =>
@@ -142,6 +147,7 @@ class CommunityRoom {
       'max_players': heartbeat['max_players'] ?? maxPlayers,
       'is_joinable': joinable,
       'is_member': isMember,
+      ...?boosts?.toJson(),
     };
     return CommunityRoom.fromJson(heartbeatMap);
   }
@@ -154,6 +160,10 @@ class CommunityRoom {
       if (nextReturnAt != null && nextReturnAt!.isBefore(until)) {
         until = nextReturnAt!;
       }
+      // Al terminar un boost el ritmo baja: se deja de extrapolar ahí y la
+      // siguiente lectura del servidor retoma con el ritmo correcto.
+      final boostEnd = boosts?.nextEnd;
+      if (boostEnd != null && boostEnd.isBefore(until)) until = boostEnd;
       final seconds = until.difference(calculatedAt).inMilliseconds / 1000;
       if (seconds > 0) pixels += rate * seconds;
     }

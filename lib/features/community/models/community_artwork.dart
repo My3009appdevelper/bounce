@@ -11,8 +11,7 @@ class CommunityArtwork {
     this.id = id;
     name = local?.name ?? json['name']?.toString() ?? '';
     description = local?.description ?? json['description']?.toString();
-    imagePath =
-        local?.imagePath ?? json['image_path']?.toString().trim() ?? '';
+    imagePath = local?.imagePath ?? json['image_path']?.toString().trim() ?? '';
     width = local?.size ?? _positiveInt(json['width']) ?? 1;
     height = local?.size ?? _positiveInt(json['height']) ?? 1;
     requiredPixels =

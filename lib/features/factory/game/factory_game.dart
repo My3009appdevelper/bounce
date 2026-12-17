@@ -7,7 +7,10 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/scheduler.dart';
 import 'arena_simulation.dart';
+import 'ball_painter.dart';
 import '../../home/domain/home_simulation.dart';
+import '../../away/domain/away_clock.dart';
+import '../../away/domain/away_progress.dart';
 import '../../boosts/domain/boost_balance.dart';
 import '../../boosts/domain/boost_manager.dart';
 import '../../../core/formatting/economy_amount.dart';
@@ -36,14 +39,18 @@ class FactoryGame extends FlameGame {
     progress,
     harvestsPerMinute: _simulation.harvestsPerMinute,
   );
-  final boosts = BoostManager();
+
+  /// Se restaura del guardado y se vuelve a escribir en [Progress.boostState]
+  /// al menos una vez por segundo y en cada cambio de oferta.
+  late final boosts = BoostManager.fromJson(progress.boostState);
   double _boostRefresh = 0;
   bool _rushEligible = false;
   double _nextRushCheck = 0;
   void claimBoost(BoostKind kind) {
-    if (boosts.offer != kind) return;
+    if (!boosts.isOffered(kind)) return;
     progress.creditBoostReward(boosts.claim(kind));
     _applyBoosts();
+    progress.boostState = boosts.toJson();
     onEconomyChanged();
   }
 
@@ -52,9 +59,51 @@ class FactoryGame extends FlameGame {
     _arrivalClock.value++;
   }
 
+  void dismissPetBoost() {
+    boosts.dismissPetOffer();
+    progress.boostState = boosts.toJson();
+    onEconomyChanged();
+  }
+
   void dismissBoost() {
     boosts.dismiss();
+    progress.boostState = boosts.toJson();
     onEconomyChanged();
+  }
+
+  /// Compradores especiales (pedido exprés) que esperan ahora mismo, en todos
+  /// los pisos desbloqueados.
+  List<CustomerOrder> expressOrders() => [
+    for (final floor in progress.catalog.floors.take(progress.arenaLevel))
+      for (final order in _market.ordersAt(floor))
+        if (order.canExpress) order,
+  ];
+
+  /// Compra una mejora del mercado y prepara lo que desbloquea (primera
+  /// llegada de un vehículo nuevo). Devuelve si se compró.
+  bool applyMarketUpgrade(
+    FloorDefinition floor,
+    bool Function(FloorDefinition) buy,
+  ) {
+    final previous = {
+      for (final kind in MarketOrderKind.values.skip(3))
+        kind: progress.marketUnlocked(floor, kind),
+    };
+    final hadTrucks = progress.truckArrivalUnlocked(floor);
+    final hadShips = progress.shipArrivalUnlocked(floor);
+    if (!buy(floor)) return false;
+    for (final entry in previous.entries) {
+      if (!entry.value && progress.marketUnlocked(floor, entry.key)) {
+        prepareFirstArrival(floor, entry.key);
+      }
+    }
+    if (!hadTrucks && progress.truckArrivalUnlocked(floor)) {
+      prepareFirstArrival(floor, MarketOrderKind.truck);
+    }
+    if (!hadShips && progress.shipArrivalUnlocked(floor)) {
+      prepareFirstArrival(floor, MarketOrderKind.ship);
+    }
+    return true;
   }
 
   void claimExpress(CustomerOrder order) {
@@ -69,6 +118,7 @@ class FactoryGame extends FlameGame {
     progress.incomeMultiplier = boosts.goldMultiplier;
     progress.productiveSpeedMultiplier = boosts.speedMultiplier;
     _market.rushActive = boosts.rushActive;
+    home.constructionMultiplier = boosts.constructionMultiplier;
   }
 
   int customerRevision = 0;
@@ -145,8 +195,6 @@ class FactoryGame extends FlameGame {
     onEconomyChanged();
   }
 
-  Color _ballColor(MovingBall ball) => Color(ball.colored.pigment.argb);
-
   void applyBalance(GameBalance balance) {
     _simulation.applyBalance(balance);
     onEconomyChanged();
@@ -167,6 +215,32 @@ class FactoryGame extends FlameGame {
     }
     if (bought > 0) onEconomyChanged();
     return bought;
+  }
+
+  /// Compra una bola de [stand] pagando [cost] (ya calculado con
+  /// `progress.price`). Devuelve si se compró.
+  bool buyBallPaying(FruitStand stand, BigInt cost) {
+    if (!_simulation.buyBallPaying(stand, cost)) return false;
+    onEconomyChanged();
+    return true;
+  }
+
+  /// Suma lo ganado mientras el jugador no estaba y vacía la fila de clientes.
+  /// Las mascotas necesitan que [HomeSimulation.area] ya esté medida.
+  AwayReport settleAway(Duration away) {
+    final report = settleAwayProgress(
+      away: away,
+      progress: progress,
+      arena: _simulation,
+      home: home,
+    );
+    if (awayEffectiveSeconds(away) > 0) {
+      _market.clearQueues();
+      customerRevision++;
+      _arrivalClock.value++;
+      onEconomyChanged();
+    }
+    return report;
   }
 
   @override
@@ -192,20 +266,28 @@ class FactoryGame extends FlameGame {
     _simulation.syncArena();
     // Split slow frames and limit catch-up after a long stall.
     final elapsed = math.min(dt, 0.25);
-    home.advance(elapsed);
+    // La superproducción también acelera las bolas especiales de las mascotas.
+    // Las bolas especiales (nivel de las mascotas) van más rápido con la
+    // superproducción; las camas las construyen las mascotas en tiempo real.
+    home.advance(
+      elapsed * progress.productiveSpeedMultiplier,
+      workSeconds: elapsed,
+    );
     final steps =
         (elapsed * progress.productiveSpeedMultiplier / ArenaSimulation.maxStep)
             .ceil();
     for (var step = 0; step < steps && !completed; step++) {
       final seconds = elapsed / steps;
       _time += seconds;
-      final result = _simulation.step(seconds);
+      final result = _simulation.step(seconds, visibleFloor: displayedFloor);
       completed = result.completed;
       if (result.backgroundChanged) backgroundChanged = true;
-      if (completed && wasOnActiveFloor) selectedStand = progress.currentStand;
-    }
-    if (startingFloor != progress.activeFloor && wasOnActiveFloor) {
-      selectedStand = progress.currentStand;
+      // Al abrirse un piso nuevo no se cambia solo: lo avisa la pantalla.
+      if (completed &&
+          wasOnActiveFloor &&
+          progress.activeFloor == startingFloor) {
+        selectedStand = progress.currentStand;
+      }
     }
     while (_income.isNotEmpty &&
         _income.first.time <= _time - _productionWindow) {
@@ -217,6 +299,7 @@ class FactoryGame extends FlameGame {
       _rushEligible = _market.rushEligible(displayedFloor);
     }
     final oldOffer = boosts.offer;
+    final oldPetOffer = boosts.petOffer;
     boosts.advance(
       elapsed,
       normalGold: progress.normalIncomeCounter - startingNormal,
@@ -224,10 +307,15 @@ class FactoryGame extends FlameGame {
         (s) => progress.isArtworkComplete(s.art),
       ),
       rushEligible: _rushEligible,
+      petsEligible: home.hasConstructionUnderway,
     );
     _applyBoosts();
     _boostRefresh += elapsed;
-    final boostChanged = oldOffer != boosts.offer || _boostRefresh >= 1;
+    final boostChanged =
+        oldOffer != boosts.offer ||
+        oldPetOffer != boosts.petOffer ||
+        _boostRefresh >= 1;
+    if (boostChanged) progress.boostState = boosts.toJson();
     if (_boostRefresh >= 1) _boostRefresh = 0;
     if (elapsed > 0 &&
         !completed &&
@@ -262,11 +350,6 @@ class FactoryGame extends FlameGame {
   }
 
   final _bedPaint = Paint()..filterQuality = FilterQuality.none;
-  final _ballPaint = Paint();
-  final _highlightPaint = Paint()..color = Colors.white70;
-  final _rimPaint = Paint()
-    ..style = PaintingStyle.stroke
-    ..strokeWidth = 1;
   final _selectionPaint = Paint();
 
   @override
@@ -324,24 +407,7 @@ class FactoryGame extends FlameGame {
       );
     }
 
-    for (final ball in arena.balls) {
-      final radius = ball.radius * worldScale;
-      final position = screen(ball.position);
-      final color = _ballColor(ball);
-      canvas.drawCircle(position, radius, _ballPaint..color = color);
-      if (ball.weight > 1) {
-        canvas.drawCircle(
-          position,
-          radius * .82,
-          _rimPaint..color = const Color(0xfff9cc6a),
-        );
-      }
-      canvas.drawCircle(
-        position - Offset(radius * 0.25, radius * 0.25),
-        radius * 0.28,
-        _highlightPaint,
-      );
-    }
+    paintBalls(canvas, arena.balls, screen: screen, scale: worldScale);
 
     canvas.restore();
   }

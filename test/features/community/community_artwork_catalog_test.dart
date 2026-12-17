@@ -16,18 +16,21 @@ void main() {
     }
   });
 
-  test('every community artwork maps to a scenario and a home construction', () {
-    for (final artwork in CommunityArtworkCatalog.all) {
-      expect(
-        CommunityArtworkScenarioMap.scenarioIdsByArtworkId,
-        containsPair(artwork.id, artwork.scenarioId),
-      );
-      expect(
-        CommunityArtworkScenarioMap.constructionAssetIdsByArtworkId,
-        containsPair(artwork.id, artwork.constructionAssetId),
-      );
-    }
-  });
+  test(
+    'every community artwork maps to a scenario and a home construction',
+    () {
+      for (final artwork in CommunityArtworkCatalog.all) {
+        expect(
+          CommunityArtworkScenarioMap.scenarioIdsByArtworkId,
+          containsPair(artwork.id, artwork.scenarioId),
+        );
+        expect(
+          CommunityArtworkScenarioMap.constructionAssetIdsByArtworkId,
+          containsPair(artwork.id, artwork.constructionAssetId),
+        );
+      }
+    },
+  );
 
   test('server row keeps only the id and required pixels', () {
     final artwork = CommunityArtwork.fromJson({

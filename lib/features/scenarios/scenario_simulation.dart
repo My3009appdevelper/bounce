@@ -39,6 +39,9 @@ class ScenarioSimulation {
   Rect? walkableBounds;
   final List<PetRoamingActor> actors = [];
   List<Rect> _obstacles = const [];
+
+  /// Objetos por los que no se puede pasar, en coordenadas del mundo.
+  List<Rect> get obstacles => _obstacles;
   Size get worldSize => worldSizeOverride ?? scene.worldSize;
 
   void updateDefinition(

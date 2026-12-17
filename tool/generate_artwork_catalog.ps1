@@ -27,10 +27,15 @@ function GetWebpSize([string]$path) {
 $lines = [System.Collections.Generic.List[string]]::new()
 $lines.Add('// Generated from artwork/catalog.json.')
 $lines.Add("part of 'pixel_art.dart';")
+$campaign = @($catalog.campaign)
+$farm = @($catalog.farm)
+$order = $campaign + $farm
+if ($campaign.Count -eq 0 -or $farm.Count -eq 0 -or @($order | Select-Object -Unique).Count -ne $order.Count) { throw 'Invalid floors' }
 $lines.Add('const _campaignOrder = [')
-$order = @($catalog.campaign)
-if ($order.Count -eq 0 -or @($order | Select-Object -Unique).Count -ne $order.Count) { throw 'Invalid campaign' }
-foreach ($id in $order) { $lines.Add("  $(DartString $id),") }
+foreach ($id in $campaign) { $lines.Add("  $(DartString $id),") }
+$lines.Add('];')
+$lines.Add('const _farmOrder = [')
+foreach ($id in $farm) { $lines.Add("  $(DartString $id),") }
 $lines.Add('];')
 $lines.Add('final _importedArtwork = <PixelArt>[')
 foreach ($id in $order) {
@@ -38,9 +43,12 @@ foreach ($id in $order) {
   if ($matches.Count -ne 1) { throw "Missing or duplicate ID: $id" }
   $e = $matches[0]
   if ($e.file -cnotmatch '^[a-zA-Z0-9_-]+\.webp$' -or $e.color -notmatch '^[0-9a-fA-F]{6}$' -or $e.size -lt 1 -or $e.size -ne [int]$e.size -or $e.sides -lt 3 -or $e.sides -ne [int]$e.sides) { throw "Invalid entry: $id" }
-  $asset = "assets/images/fruits/$($e.file)"
+  $folder = if ($e.folder) { $e.folder } else { 'fruits' }
+  if ($folder -cnotmatch '^[a-z_]+$') { throw "Invalid folder: $id" }
+  $asset = "assets/images/$folder/$($e.file)"
   $image = GetWebpSize (Join-Path $root $asset)
-  if ($image.Width -ne $e.size -or $image.Height -ne $e.size) { throw "Invalid dimensions: $id" }
+  # "size" es la cuadrícula del juego; la imagen puede tener cualquier resolución.
+  if ($image.Width -ne $image.Height) { throw "Image must be square: $id" }
   $lines.Add('  PixelArt.fromAsset(')
   $lines.Add("    $(DartString $e.id), $(DartString $e.title), $(DartString $e.englishTitle),")
   $lines.Add("    asset: $(DartString $asset),")

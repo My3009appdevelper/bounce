@@ -114,7 +114,7 @@ espera permisos de escritura por jugador en Supabase.
 
 1. Conserva las fuentes editables dentro de `artwork/` y coloca la imagen WebP final en `assets/images/fruits/`.
 2. Agrega una ficha a `artwork/catalog.json`, siguiendo el ejemplo del limón. Usa un ID único para la imagen y otro por pigmento. La lista `campaign` ordena los productos de la frutería.
-3. Ejecuta `./tool/generate_artwork_catalog.ps1` en Windows con Dart en el PATH. El generador valida las dimensiones WebP y actualiza `lib/shared/artwork/catalog_data.dart`.
+3. Ejecuta `./tool/generate_artwork_catalog.ps1` en Windows con Dart en el PATH. En la ficha, `size` es la cuadrícula del juego (un `size` de 12 se completa en 12×12), sin importar la resolución de la imagen, que solo debe ser cuadrada. El generador lo comprueba y actualiza `lib/shared/artwork/catalog_data.dart`.
 
 Conserva los IDs al reordenar las obras o editar sus nombres visibles. El guardado usa los IDs para reconocer la obra activa, las completadas y el avance de cada pigmento.
 

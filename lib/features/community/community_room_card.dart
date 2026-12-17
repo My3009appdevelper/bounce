@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../shared/widgets/game_icons.dart';
 import '../../shared/widgets/wood_plaque.dart';
 import '../../shared/widgets/wood_plaque_config.dart';
 import '../../shared/widgets/wood_plaque_text.dart';
@@ -109,12 +110,16 @@ class CommunityRoomCard extends StatelessWidget {
 
   Widget _metricBadge(
     BuildContext context,
-    IconData icon,
+    String asset,
     String value,
     double size,
     String label,
-  ) =>
-      _CommunityMetricBadge(icon: icon, value: value, size: size, label: label);
+  ) => _CommunityMetricBadge(
+    asset: asset,
+    value: value,
+    size: size,
+    label: label,
+  );
 
   @override
   Widget build(BuildContext context) {
@@ -125,13 +130,13 @@ class CommunityRoomCard extends StatelessWidget {
     final indicatorSize = 32.0;
     final playerIndicator = _metricBadge(
       context,
-      Icons.groups_rounded,
+      GameIcon.community,
       room.playerCount == null ? '—' : formatCompactQuantity(room.playerCount!),
       indicatorSize,
       'Players / Jugadores',
     );
     final petIndicator = _CommunityMetricBadge(
-      icon: Icons.pets_rounded,
+      asset: GameIcon.pets,
       value: room.petCount == null
           ? '—'
           : formatCompactQuantity(room.petCount!),
@@ -258,7 +263,7 @@ class CommunityCatalogRoomCard extends StatelessWidget {
       construction: _construction(fraction),
       showProgress: showProgress,
       playerIndicator: _CommunityMetricBadge(
-        icon: Icons.groups_rounded,
+        asset: GameIcon.community,
         value: room.playerCount == null
             ? '—'
             : formatCompactQuantity(room.playerCount!),
@@ -273,13 +278,13 @@ class CommunityCatalogRoomCard extends StatelessWidget {
 
 class _CommunityMetricBadge extends StatelessWidget {
   const _CommunityMetricBadge({
-    required this.icon,
+    required this.asset,
     required this.value,
     required this.size,
     required this.label,
   });
 
-  final IconData icon;
+  final String asset;
   final String value;
   final double size;
   final String label;
@@ -293,7 +298,7 @@ class _CommunityMetricBadge extends StatelessWidget {
       clipBehavior: Clip.none,
       children: [
         Center(
-          child: Icon(icon, size: size * .48, color: FactoryPalette.plaqueText),
+          child: GameIcon(asset, size: size * .66),
         ),
         Positioned(
           top: -3,
@@ -326,7 +331,7 @@ class _CommunityPetBadge extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => _CommunityMetricBadge(
-    icon: Icons.pets_rounded,
+    asset: GameIcon.pets,
     value: room.petCount == null ? '—' : formatCompactQuantity(room.petCount!),
     size: size,
     label: Localizations.localeOf(context).languageCode == 'es'
@@ -350,11 +355,7 @@ class _CommunityWorkingIndicator extends StatelessWidget {
     return CircularIndicator(
       size: size,
       tooltip: tooltip,
-      child: Icon(
-        Icons.construction_rounded,
-        size: size * .48,
-        color: FactoryPalette.plaqueText,
-      ),
+      child: GameIcon(GameIcon.constructions, size: size * .66),
     );
   }
 }

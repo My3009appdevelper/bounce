@@ -1,3 +1,5 @@
+import '../../core/formatting/coin_amount.dart';
+import '../widgets/game_icons.dart';
 import '../rendering/construction_picture.dart';
 import 'dart:math' as math;
 
@@ -12,8 +14,7 @@ import '../../features/factory/domain/special_ball_balance.dart';
 import '../widgets/emblems/fruit_emblem.dart';
 import '../widgets/dialogs/bounce_dialog.dart';
 import '../widgets/dialogs/completion_celebration.dart';
-import '../widgets/wood_plaque.dart';
-import '../widgets/wood_plaque_config.dart';
+import '../widgets/stat_plaque.dart';
 import '../widgets/wood_plaque_text.dart';
 
 Color _fruitPlaqueColor(PixelArt art) => FactoryPalette.fruit(art).foreground;
@@ -195,9 +196,13 @@ class PurchaseAppearance extends StatelessWidget {
 }
 
 class _FruitDetail {
-  const _FruitDetail(this.icon, this.label, this.value);
+  const _FruitDetail(this.icon, this.label, this.value) : asset = null;
+  const _FruitDetail.image(this.asset, this.label, this.value) : icon = null;
 
-  final IconData icon;
+  final IconData? icon;
+
+  /// Ícono del juego, en lugar de [icon].
+  final String? asset;
   final String label;
   final String value;
 }
@@ -219,20 +224,20 @@ abstract final class ArtworkDialog {
       context,
       stand.art,
       [
-        _FruitDetail(
-          Icons.palette_outlined,
+        _FruitDetail.image(
+          GameIcon.pixels,
           spanish
               ? 'Pigmentos por rebote de color'
               : 'Pigments per color bounce',
           formatWholeNumber(stand.pigmentMultiplier),
         ),
-        _FruitDetail(
-          Icons.storefront_outlined,
+        _FruitDetail.image(
+          GameIcon.customerSale,
           spanish ? 'Oro por fruta vendida' : 'Gold per fruit sold',
           formatWholeNumber(progress.fruitSalePrice(stand)),
         ),
-        _FruitDetail(
-          Icons.monetization_on_outlined,
+        _FruitDetail.image(
+          GoldCoinIcon.asset,
           spanish ? 'Oro por rebote' : 'Gold per bounce',
           formatRewardCoins(progress.rewardAt(stand)),
         ),
@@ -249,18 +254,18 @@ abstract final class ArtworkDialog {
   ) {
     final spanish = Localizations.localeOf(context).languageCode == 'es';
     return _showFruitDetails(context, art, [
-      _FruitDetail(
-        Icons.layers_outlined,
+      _FruitDetail.image(
+        GameIcon.level,
         spanish ? 'Nivel' : 'Level',
         formatWholeNumber(level),
       ),
-      _FruitDetail(
-        Icons.bolt_rounded,
+      _FruitDetail.image(
+        GameIcon.pixels,
         spanish ? 'Valor por rebote' : 'Value per bounce',
         '${formatWholeNumber(SpecialBallBalance.valueAt(level))} px',
       ),
-      _FruitDetail(
-        Icons.speed_rounded,
+      _FruitDetail.image(
+        GameIcon.speed,
         spanish ? 'Velocidad' : 'Speed',
         '${formatWholeNumber(SpecialBallBalance.speedAt(level).round())} px/s',
       ),
@@ -298,7 +303,11 @@ abstract final class ArtworkDialog {
             SingleChildScrollView(
               padding: const EdgeInsets.fromLTRB(20, 42, 20, 20),
               child: SizedBox(
-                width: frameWidth,
+                // Las tres placas necesitan más ancho que el emblema.
+                width: math.max(
+                  frameWidth,
+                  3 * StatPlaque.side + 2 * StatPlaque.gap,
+                ),
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [
@@ -316,30 +325,35 @@ abstract final class ArtworkDialog {
                         ),
                       ),
                     ] else
-                      FruitEmblem(
-                        fruit: fruitImage,
-                        plaque: CelebrationNamePlaque(
-                          name,
-                          colors: FactoryPalette.fruit(art),
+                      SizedBox(
+                        width: frameWidth,
+                        child: FruitEmblem(
+                          fruit: fruitImage,
+                          plaque: CelebrationNamePlaque(
+                            name,
+                            colors: FactoryPalette.fruit(art),
+                          ),
+                          showChip: false,
                         ),
-                        showChip: false,
                       ),
                     SizedBox(height: showFruitTitleAboveEmblem ? 16 : 12),
-                    Row(
-                      children: [
-                        for (final (index, detail) in details.indexed) ...[
-                          if (index > 0) const SizedBox(width: 6),
-                          Expanded(
-                            child: _FruitDetailStat(
-                              detail.icon,
-                              detail.label,
-                              detail.value,
-                              color: fruitColor,
-                            ),
+                    StatPlaqueRow([
+                      for (final detail in details)
+                        if (detail.asset case final asset?)
+                          FruitDetailStat.image(
+                            asset,
+                            detail.label,
+                            detail.value,
+                            color: fruitColor,
+                          )
+                        else
+                          FruitDetailStat(
+                            detail.icon!,
+                            detail.label,
+                            detail.value,
+                            color: fruitColor,
                           ),
-                        ],
-                      ],
-                    ),
+                    ]),
                   ],
                 ),
               ),
@@ -416,14 +430,27 @@ abstract final class ArtworkDialog {
   }
 }
 
-class _FruitDetailStat extends StatelessWidget {
-  const _FruitDetailStat(
+/// Cuadrado de madera con icono y valor, usado por los diálogos de frutas y
+/// de mascotas para mostrar características.
+class FruitDetailStat extends StatelessWidget {
+  const FruitDetailStat(
     this.icon,
     this.label,
     this.value, {
     required this.color,
-  });
-  final IconData icon;
+    super.key,
+  }) : asset = null;
+
+  const FruitDetailStat.image(
+    this.asset,
+    this.label,
+    this.value, {
+    required this.color,
+    super.key,
+  }) : icon = null;
+
+  final IconData? icon;
+  final String? asset;
   final String label;
   final String value;
   final Color color;
@@ -437,28 +464,25 @@ class _FruitDetailStat extends StatelessWidget {
       child: Semantics(
         label: '$label: $value',
         excludeSemantics: true,
-        child: WoodPlaque(
-          size: WoodPlaqueSize.medium,
-          variant: WoodPlaqueConfig.fruitDetailStat,
-          contentInsets: const EdgeInsets.all(4),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Icon(icon, size: 18, color: color, shadows: _plaqueTextShadows),
-              const SizedBox(height: 2),
-              WoodPlaqueText.content(
-                type: WoodPlaqueTextType.smallChip,
-                text: value,
-                maxLines: 1,
-                style: theme.textTheme.labelSmall?.copyWith(
-                  color: color,
-                  shadows: _plaqueTextShadows,
-                  fontWeight: FontWeight.w800,
-                  fontFeatures: const [FontFeature.tabularFigures()],
-                ),
+        child: StatPlaque(
+          children: [
+            if (asset case final asset?)
+              GameIcon(asset, size: 26)
+            else
+              Icon(icon, size: 22, color: color, shadows: _plaqueTextShadows),
+            const SizedBox(height: 2),
+            WoodPlaqueText.content(
+              type: WoodPlaqueTextType.smallChip,
+              text: value,
+              maxLines: 1,
+              style: theme.textTheme.labelSmall?.copyWith(
+                color: color,
+                shadows: _plaqueTextShadows,
+                fontWeight: FontWeight.w800,
+                fontFeatures: const [FontFeature.tabularFigures()],
               ),
-            ],
-          ),
+            ),
+          ],
         ),
       ),
     );

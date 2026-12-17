@@ -7,7 +7,8 @@ void main() {
   test('laboratory profile restores a rich valid progression', () {
     final progress = DevelopmentProfile.createLaboratoryProgress();
 
-    expect(progress.completedArt, progress.artworks.length);
+    // La Granja pide cosechar: el laboratorio solo completa la Frutería.
+    expect(progress.completedArt, progress.catalog.floors.first.products.length);
     expect(progress.currentArt, isNull);
     expect(progress.coins, BigInt.from(1000000000000));
     expect(progress.ballCount, greaterThan(50000));

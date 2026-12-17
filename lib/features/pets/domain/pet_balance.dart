@@ -3,6 +3,19 @@ class PetBalance {
 
   static const hamsterPixels = 128 * 128;
 
+  // Producción de las mascotas en px/s. Es balance del juego y vive en la app,
+  // como el resto del catálogo. Supabase usa la misma fórmula
+  // (`private.community_pet_rate`) para contar el trabajo en Comunidad con la
+  // app cerrada; un test comprueba que ambos lados coincidan.
+  static const baseRate = 0.5;
+  static const maxLevelBonus = 10.0;
+  static const levelsForHalfBonus = 39;
+
+  static double rateForLevel(int level) => level < 1
+      ? 0
+      : baseRate +
+            maxLevelBonus * (level - 1) / (level - 1 + levelsForHalfBonus);
+
   static int requiredPixels(int targetLevel, int basePixels) =>
       basePixels * targetLevel;
 

@@ -1,7 +1,10 @@
 import 'package:flutter/foundation.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
+import 'package:uuid/uuid.dart';
 
 import 'community_service.dart';
 import 'models/community_artwork.dart';
+import 'models/community_boosts.dart';
 import 'models/community_member.dart';
 import 'models/community_room.dart';
 
@@ -173,6 +176,32 @@ class CommunityRepository {
   }
 
   Future<void> leaveRoom(String roomId) => _service.leaveRoom(roomId);
+
+  /// Identificador para una activación de boost. El mismo identificador se
+  /// puede reenviar sin duplicar el boost si no se sabe si la petición llegó.
+  static String newBoostRequestId() => const Uuid().v4();
+
+  /// Activa un boost comunitario y devuelve la sala ya actualizada.
+  /// Lanza [CommunityBoostException] cuando el servidor lo rechaza.
+  Future<CommunityRoom> activateBoost(
+    String roomId, {
+    required String requestId,
+  }) async {
+    final dynamic raw;
+    try {
+      raw = await _service.activateBoost(roomId, requestId);
+    } on PostgrestException catch (error) {
+      final failure = CommunityBoostException.fromServer(
+        error.message,
+        error.details?.toString(),
+      );
+      if (failure.failure == CommunityBoostFailure.unknown) rethrow;
+      throw failure;
+    }
+    final map = _firstMap(raw);
+    if (map == null) throw const FormatException('Invalid boost response');
+    return CommunityRoom.fromJson(map);
+  }
 
   Future<CommunityRoom?> heartbeatRoom(
     String roomId, {

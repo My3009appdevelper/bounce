@@ -3,10 +3,13 @@ import '../domain/pet_balance.dart';
 enum PetAction { idle, walk, sit, eat, happy, lieDown, sleep, surprise }
 
 class PetClip {
-  const PetClip(this.file, this.frames, this.seconds);
+  const PetClip(this.file, this.frames, this.seconds, {this.firstFrame = 0});
   final String file;
   final int frames;
   final double seconds;
+
+  /// Cuadro de la tira donde empieza este movimiento.
+  final int firstFrame;
 }
 
 const defaultPetClips = <PetAction, PetClip>{
@@ -47,8 +50,6 @@ class PetDefinition {
     this.assetExtension = 'webp',
     this.assetExtensionOverrides = const {},
     this.clips = defaultPetClips,
-    this.requiredPetId,
-    this.requiredPetLevel = 0,
   });
   final String id, nameEs, nameEn, folder, constructionFile;
   final int constructionWidth, constructionHeight, frameIndex;
@@ -71,8 +72,6 @@ class PetDefinition {
   final String assetExtension;
   final Map<PetAction, String> assetExtensionOverrides;
   final Map<PetAction, PetClip> clips;
-  final String? requiredPetId;
-  final int requiredPetLevel;
 }
 
 const whiteHamster = PetDefinition(
@@ -102,8 +101,6 @@ const cappuccinoHamster = PetDefinition(
   displaySize: 24,
   speed: 24,
   assetExtension: 'webp',
-  requiredPetId: whiteHamsterId,
-  requiredPetLevel: 1,
 );
 
 const whiteRabbit = PetDefinition(
@@ -119,8 +116,6 @@ const whiteRabbit = PetDefinition(
   displaySize: 28,
   speed: 24,
   assetExtension: 'webp',
-  requiredPetId: cappuccinoHamsterId,
-  requiredPetLevel: 1,
 );
 
 const grayLopRabbit = PetDefinition(
@@ -136,8 +131,6 @@ const grayLopRabbit = PetDefinition(
   displaySize: 28,
   speed: 24,
   assetExtension: 'webp',
-  requiredPetId: whiteRabbitId,
-  requiredPetLevel: 1,
 );
 
 const sableFerret = PetDefinition(
@@ -153,8 +146,6 @@ const sableFerret = PetDefinition(
   displaySize: 32,
   speed: 24,
   assetExtension: 'webp',
-  requiredPetId: grayLopRabbitId,
-  requiredPetLevel: 1,
 );
 
 const orangeTabbyCat = PetDefinition(
@@ -170,8 +161,6 @@ const orangeTabbyCat = PetDefinition(
   displaySize: 40,
   speed: 24,
   assetExtension: 'webp',
-  requiredPetId: sableFerretId,
-  requiredPetLevel: 1,
 );
 
 const blackCat = PetDefinition(
@@ -187,8 +176,6 @@ const blackCat = PetDefinition(
   displaySize: 40,
   speed: 24,
   assetExtension: 'webp',
-  requiredPetId: orangeTabbyCatId,
-  requiredPetLevel: 1,
 );
 
 const siameseCat = PetDefinition(
@@ -204,8 +191,6 @@ const siameseCat = PetDefinition(
   displaySize: 40,
   speed: 24,
   assetExtension: 'webp',
-  requiredPetId: blackCatId,
-  requiredPetLevel: 1,
 );
 
 const bengalCat = PetDefinition(
@@ -221,8 +206,6 @@ const bengalCat = PetDefinition(
   displaySize: 40,
   speed: 24,
   assetExtension: 'webp',
-  requiredPetId: siameseCatId,
-  requiredPetLevel: 1,
 );
 
 const orientalShorthairCat = PetDefinition(
@@ -238,8 +221,6 @@ const orientalShorthairCat = PetDefinition(
   displaySize: 40,
   speed: 24,
   assetExtension: 'webp',
-  requiredPetId: bengalCatId,
-  requiredPetLevel: 1,
 );
 
 const homePets = [

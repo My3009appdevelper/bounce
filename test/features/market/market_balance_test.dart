@@ -8,6 +8,7 @@ import 'package:bounce_ball/features/settings/domain/game_balance.dart';
 import 'package:bounce_ball/features/market/domain/market_balance_rules.dart';
 import 'package:bounce_ball/features/market/domain/market_patience.dart';
 import 'package:bounce_ball/features/factory/domain/progress.dart';
+import 'package:bounce_ball/features/missions/domain/mission.dart';
 
 void main() {
   test('fruit order quotas unlock one campaign fruit per level', () {
@@ -36,7 +37,7 @@ void main() {
       expect(balance[BalanceField.customerWholesaleMax], 500);
       expect(balance[BalanceField.customerArrivalUpgradeBase], 1000);
       expect(balance[BalanceField.truckArrivalUpgradeBase], 2000);
-      expect(balance[BalanceField.shipArrivalUpgradeBase], 100000);
+      expect(balance[BalanceField.shipArrivalUpgradeBase], 1000000);
       expect(balance[BalanceField.advancedTrainInterval], 260);
       expect(balance[BalanceField.advancedTrainMinimumInterval], 20);
       expect(balance[BalanceField.advancedPlaneInterval], 305);
@@ -53,8 +54,8 @@ void main() {
       expect(balance[BalanceField.advancedRocketMinimumInterval], 35);
       expect(balance[BalanceField.advancedSpaceshipMinimumInterval], 40);
       expect(balance[BalanceField.advancedRocketIntervalReduction], 45);
-      expect(balance[BalanceField.rocketUpgradePriceBase], 10000000000000);
-      expect(balance[BalanceField.spaceshipUpgradePriceBase], 100000000000000);
+      expect(balance[BalanceField.rocketUpgradePriceBase], 100000000000000);
+      expect(balance[BalanceField.spaceshipUpgradePriceBase], 1000000000000000);
     },
   );
 
@@ -63,10 +64,10 @@ void main() {
     final floor = progress.activeFloor;
 
     expect(formatCoins(progress.truckArrivalUpgradePrice(floor)), '2k');
-    expect(formatCoins(progress.shipArrivalUpgradePrice(floor)), '100k');
+    expect(formatCoins(progress.shipArrivalUpgradePrice(floor)), '1m');
     expect(
       formatCoins(progress.extraPrice(floor, MarketOrderKind.train)),
-      '100m',
+      '500m',
     );
     expect(
       formatCoins(progress.extraPrice(floor, MarketOrderKind.plane)),
@@ -74,15 +75,15 @@ void main() {
     );
     expect(
       formatCoins(progress.extraPrice(floor, MarketOrderKind.cruise)),
-      '1t',
+      '5t',
     );
     expect(
       formatCoins(progress.extraPrice(floor, MarketOrderKind.rocket)),
-      '10t',
+      '100t',
     );
     expect(
       formatCoins(progress.extraPrice(floor, MarketOrderKind.spaceship)),
-      '100t',
+      '1qa',
     );
     expect(formatCoins(progress.queueUpgradePrice(floor)), '100k');
   });
@@ -307,6 +308,7 @@ void main() {
         remaining: <QueuedCustomerOrder>[],
         priorityArtId: null,
         failedAttempts: 0,
+        express: false,
         payout: BigInt.zero,
       ),
     ]);
@@ -316,7 +318,10 @@ void main() {
   });
 
   test('advanced vehicle intervals use their own reduction per level', () {
-    final progress = Progress()..coins = BigInt.from(10).pow(100);
+    // Con las cosechas que abren la nave.
+    final progress = Progress()
+      ..coins = BigInt.from(10).pow(100)
+      ..harvests = 8;
     final floor = progress.activeFloor;
 
     expect(progress.upgradeTruckArrival(floor), isTrue);
@@ -339,7 +344,7 @@ void main() {
   });
 
   test(
-    'checkout serves open orders by customer, cargo, then advanced priority',
+    'checkout serves retail first and a later vehicle never skips an earlier one',
     () {
       final progress = DevelopmentProfile.createLaboratoryProgress();
       final floor = progress.activeFloor;
@@ -355,6 +360,7 @@ void main() {
           remaining: empty,
           priorityArtId: null,
           failedAttempts: 0,
+          express: false,
           payout: BigInt.zero,
         ),
         (
@@ -364,6 +370,7 @@ void main() {
           remaining: empty,
           priorityArtId: null,
           failedAttempts: 0,
+          express: false,
           payout: BigInt.zero,
         ),
         (
@@ -373,11 +380,16 @@ void main() {
           remaining: empty,
           priorityArtId: null,
           failedAttempts: 0,
+          express: false,
           payout: BigInt.zero,
         ),
       ]);
 
-      final market = CustomerMarket(progress, harvestsPerMinute: (_) => 0);
+      final market = CustomerMarket(
+        progress,
+        harvestsPerMinute: (_) => 0,
+        random: math.Random(1),
+      );
       market.advance(1.1);
 
       final orders = market.ordersAt(floor);
@@ -389,7 +401,7 @@ void main() {
       );
       expect(
         orders.singleWhere((order) => order.kind == MarketOrderKind.ship).phase,
-        CustomerPhase.selling,
+        CustomerPhase.waiting,
       );
       expect(
         orders
@@ -397,7 +409,189 @@ void main() {
             .phase,
         CustomerPhase.waiting,
       );
-      expect(stand.stock, 0);
+      // Solo el minorista se atendió: la nave llegó después del cohete y no
+      // puede quedarse con la fruta que este espera.
+      expect(stand.stock, 30);
     },
   );
+
+  group('entrega por orden de llegada', () {
+    MarketTicket ticket(
+      FruitStand stand,
+      int quantity, {
+      MarketOrderKind kind = MarketOrderKind.truck,
+    }) => (
+      artId: stand.art.id,
+      quantity: quantity,
+      kind: kind,
+      remaining: const <QueuedCustomerOrder>[],
+      priorityArtId: null,
+      failedAttempts: 0,
+      express: false,
+      payout: BigInt.zero,
+    );
+
+    ({CustomerMarket market, Progress progress, FruitStand stand}) setUp({
+      required List<MarketTicket> Function(FruitStand stand) orders,
+      required int stock,
+      FruitStand Function(Progress)? standOf,
+    }) {
+      final progress = DevelopmentProfile.createLaboratoryProgress();
+      final stand = (standOf ?? (p) => p.fruitStands.last)(progress)
+        ..stock = stock;
+      progress.saveMarketTimeline(progress.activeFloor, orders(stand));
+      return (
+        market: CustomerMarket(
+          progress,
+          harvestsPerMinute: (_) => 0,
+          random: math.Random(1),
+        ),
+        progress: progress,
+        stand: stand,
+      );
+    }
+
+    CustomerPhase phaseOf(
+      CustomerMarket market,
+      Progress progress,
+      int index,
+    ) => market.ordersAt(progress.activeFloor)[index].phase;
+
+    test('un camión pequeño no se adelanta a uno grande que llegó antes', () {
+      final game = setUp(
+        orders: (stand) => [ticket(stand, 100), ticket(stand, 10)],
+        stock: 10,
+      );
+
+      game.market.advance(1.1);
+
+      // Hay fruta para el pequeño, pero el grande llegó primero y espera.
+      expect(phaseOf(game.market, game.progress, 0), CustomerPhase.waiting);
+      expect(phaseOf(game.market, game.progress, 1), CustomerPhase.waiting);
+      expect(game.stand.stock, 10);
+    });
+
+    test('al reunirse la fruta se entrega primero al que llegó antes', () {
+      final game = setUp(
+        orders: (stand) => [ticket(stand, 100), ticket(stand, 10)],
+        stock: 100,
+      );
+
+      game.market.advance(1.1);
+
+      expect(phaseOf(game.market, game.progress, 0), CustomerPhase.selling);
+      expect(phaseOf(game.market, game.progress, 1), CustomerPhase.waiting);
+      expect(game.stand.stock, 0);
+    });
+
+    test('si alcanza para ambos, se atiende a los dos en orden', () {
+      final game = setUp(
+        orders: (stand) => [ticket(stand, 100), ticket(stand, 10)],
+        stock: 110,
+      );
+
+      game.market.advance(1.1);
+
+      expect(phaseOf(game.market, game.progress, 0), CustomerPhase.selling);
+      expect(phaseOf(game.market, game.progress, 1), CustomerPhase.selling);
+      expect(game.stand.stock, 0);
+    });
+
+    test('el pequeño que llegó primero sí se atiende antes', () {
+      final game = setUp(
+        orders: (stand) => [ticket(stand, 10), ticket(stand, 100)],
+        stock: 10,
+      );
+
+      game.market.advance(1.1);
+
+      expect(phaseOf(game.market, game.progress, 0), CustomerPhase.selling);
+      expect(phaseOf(game.market, game.progress, 1), CustomerPhase.waiting);
+    });
+
+    test('el orden de llegada manda también entre tipos de vehículo', () {
+      final game = setUp(
+        orders: (stand) => [
+          ticket(stand, 100, kind: MarketOrderKind.ship),
+          ticket(stand, 10),
+        ],
+        stock: 10,
+      );
+
+      game.market.advance(1.1);
+
+      // El camión es un tipo "menor", pero la nave llegó antes.
+      expect(phaseOf(game.market, game.progress, 0), CustomerPhase.waiting);
+      expect(phaseOf(game.market, game.progress, 1), CustomerPhase.waiting);
+    });
+
+    test('compradores de otra fruta no esperan', () {
+      final progress = DevelopmentProfile.createLaboratoryProgress();
+      final big = progress.fruitStands.first..stock = 1;
+      final small = progress.fruitStands.last..stock = 10;
+      progress.saveMarketTimeline(progress.activeFloor, [
+        ticket(big, 100),
+        ticket(small, 10),
+      ]);
+      final market = CustomerMarket(
+        progress,
+        harvestsPerMinute: (_) => 0,
+        random: math.Random(1),
+      );
+
+      market.advance(1.1);
+
+      expect(phaseOf(market, progress, 0), CustomerPhase.waiting);
+      expect(phaseOf(market, progress, 1), CustomerPhase.selling);
+    });
+
+    test('un minorista no queda detrás de un camión', () {
+      final game = setUp(
+        orders: (stand) => [
+          ticket(stand, 100),
+          ticket(stand, 5, kind: MarketOrderKind.retail),
+        ],
+        stock: 10,
+      );
+
+      game.market.advance(1.1);
+
+      expect(phaseOf(game.market, game.progress, 0), CustomerPhase.waiting);
+      expect(phaseOf(game.market, game.progress, 1), CustomerPhase.selling);
+    });
+
+    test('dos minoristas también se atienden por orden de llegada', () {
+      final game = setUp(
+        orders: (stand) => [
+          ticket(stand, 8, kind: MarketOrderKind.retail),
+          ticket(stand, 3, kind: MarketOrderKind.retail),
+        ],
+        stock: 5,
+      );
+
+      game.market.advance(1.1);
+
+      expect(phaseOf(game.market, game.progress, 0), CustomerPhase.waiting);
+      expect(phaseOf(game.market, game.progress, 1), CustomerPhase.waiting);
+    });
+
+    test('cuando el primero se va sin fruta, se atiende al siguiente', () {
+      final game = setUp(
+        orders: (stand) => [ticket(stand, 100), ticket(stand, 10)],
+        stock: 10,
+      );
+
+      game.market.advance(1.1);
+      expect(phaseOf(game.market, game.progress, 1), CustomerPhase.waiting);
+
+      // El camión grande se cansa de esperar y se va.
+      game.market.ordersAt(game.progress.activeFloor).first.leave();
+
+      game.market.advance(1.1);
+      final small = game.market
+          .ordersAt(game.progress.activeFloor)
+          .singleWhere((order) => order.quantity == 10);
+      expect(small.phase, CustomerPhase.selling);
+    });
+  });
 }

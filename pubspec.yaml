@@ -27,14 +27,20 @@ flutter:
   assets:
     - assets/scenarios/
     - assets/scenarios/resources/
+    - assets/scenarios/rebote/
     - assets/images/trees/
     - assets/images/houses/
     - assets/images/beds/
+    - assets/images/buildings/
+    - assets/images/materials/sources/
     - assets/images/rocks/
     - assets/images/lanterns/
     - assets/images/fruits/
+    - assets/images/granja/
     - assets/images/floors/
     - assets/images/vehicles/
+    - assets/images/vehicles/walk/visitante1_walk.webp
+    - assets/images/vehicles/walk/visitante2_walk.webp
     - assets/images/pets/hamster/white/
     - assets/images/pets/hamster/cappuccino/
     - assets/images/pets/rabbit/white/
@@ -46,8 +52,12 @@ flutter:
     - assets/images/pets/cat/bengal/
     - assets/images/pets/cat/oriental_shorthair/
     - assets/images/marcos/
+    - assets/images/marcos/defense/
     - assets/images/backgrounds/
+    - assets/images/backgrounds/paths/
     - assets/images/facade/
     - assets/images/plots/
     - assets/images/ui/
+    - assets/images/gachas/
+    - assets/images/materials/
 

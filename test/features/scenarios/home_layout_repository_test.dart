@@ -57,6 +57,36 @@ void main() {
   });
 
   test(
+    'clearing local layouts removes saved layouts and the selection',
+    () async {
+      final layouts = await repository.loadLayouts(
+        unlockedArtworkIds: const {},
+      );
+      await repository.save(layouts[1], unlockedArtworkIds: const {});
+      await repository.saveSelectedLayoutId('home_layout_2');
+      final savedFile = File(
+        '${profileDirectory.path}${Platform.pathSeparator}home-layouts'
+        '${Platform.pathSeparator}home_layout_2.json',
+      );
+      expect(await savedFile.exists(), isTrue);
+
+      await repository.clearLocalLayouts();
+
+      expect(await savedFile.parent.exists(), isFalse);
+      expect(await repository.loadSelectedLayoutId(), 'home_layout_1');
+      final fresh = await repository.loadLayouts(unlockedArtworkIds: const {});
+      expect(fresh.map((layout) => layout.objects.length), [0, 0, 0]);
+    },
+  );
+
+  test('clearing local layouts is harmless when none were saved', () async {
+    await repository.clearLocalLayouts();
+    await repository.clearLocalLayouts();
+
+    expect(await repository.loadSelectedLayoutId(), 'home_layout_1');
+  });
+
+  test(
     'saves each layout separately and only reloads unlocked artwork',
     () async {
       const appleArtworkId = 'apple_tree';

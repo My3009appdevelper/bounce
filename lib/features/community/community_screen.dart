@@ -15,15 +15,22 @@ import '../scenarios/scenario_ground_backdrop.dart';
 import '../scenarios/scenario_repository.dart';
 import '../scenarios/scenario_scene_view.dart';
 import '../scenarios/scenario_definition.dart';
+import '../social/social_sync.dart';
 
 class CommunityScreen extends StatefulWidget {
   const CommunityScreen({
     super.key,
     required this.inventory,
     required this.tabs,
+    required this.tabIndex,
+    this.sync,
   });
   final TabController tabs;
+  final int tabIndex;
   final CommunityInventory inventory;
+
+  /// El latido con el que se recargan las salas mientras se ven.
+  final SocialSync? sync;
   @override
   State<CommunityScreen> createState() => _CommunityScreenState();
 }
@@ -37,7 +44,7 @@ class _CommunityScreenState extends State<CommunityScreen>
   CommunityInventory get _inventory => widget.inventory;
   final _clock = ServerClockService();
   Timer? _timer;
-  int _ticks = 0;
+  final _sinceLoad = Stopwatch()..start();
   final _rooms = <CommunityRoom>[];
   final _openingArtworks = <String>{};
   bool _busy = false;
@@ -48,33 +55,48 @@ class _CommunityScreenState extends State<CommunityScreen>
   void initState() {
     super.initState();
     widget.tabs.addListener(_tabChanged);
+    widget.sync?.addListener(_synced);
     _rooms.addAll(CommunityRepository.cachedFirstPage);
     _load(reset: true);
     _timer = Timer.periodic(const Duration(seconds: 1), (_) {
       if (!mounted ||
-          widget.tabs.index != widget.tabs.length - 1 ||
-          !(ModalRoute.of(context)?.isCurrent ?? false))
+          widget.tabs.index != widget.tabIndex ||
+          !(ModalRoute.of(context)?.isCurrent ?? false)) {
         return;
+      }
+      // Solo mueve las cuentas regresivas; las salas llegan con el latido.
       setState(() {});
-      if (++_ticks % 30 == 0) _load(reset: true);
     });
   }
 
+  void _synced() {
+    if (!mounted ||
+        widget.tabs.index != widget.tabIndex ||
+        !(ModalRoute.of(context)?.isCurrent ?? false) ||
+        // Al entrar ya se cargó: no repetir enseguida.
+        _sinceLoad.elapsed < const Duration(seconds: 10)) {
+      return;
+    }
+    _load(reset: true);
+  }
+
   void _tabChanged() {
-    if (widget.tabs.index == widget.tabs.length - 1 &&
-        !widget.tabs.indexIsChanging)
+    if (widget.tabs.index == widget.tabIndex && !widget.tabs.indexIsChanging) {
       _load(reset: true);
+    }
   }
 
   @override
   void dispose() {
     widget.tabs.removeListener(_tabChanged);
+    widget.sync?.removeListener(_synced);
     _timer?.cancel();
     super.dispose();
   }
 
   Future<void> _load({bool reset = false}) async {
     if (_busy) return;
+    _sinceLoad.reset();
     setState(() {
       _busy = true;
       _error = null;
@@ -88,8 +110,9 @@ class _CommunityScreenState extends State<CommunityScreen>
       final page = await _controller.load();
       if (!mounted) return;
       setState(() {
-        if (page.isNotEmpty && page.first.serverTime != null)
+        if (page.isNotEmpty && page.first.serverTime != null) {
           _clock.synchronize(page.first.serverTime!);
+        }
         _loaded = true;
         _rooms.clear();
         _rooms.addAll(page);
@@ -261,7 +284,7 @@ class _CommunityScreenState extends State<CommunityScreen>
     return FactoryGrass(
       child: ListView(
         physics: const AlwaysScrollableScrollPhysics(),
-        padding: const EdgeInsets.all(16),
+        padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
         children: [
           if (_error != null) ...[
             Text(

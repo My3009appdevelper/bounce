@@ -137,6 +137,12 @@ class CommunityService {
   Future<dynamic> syncPetLevels(Map<String, int> pixels) =>
       _rpcOrUnavailable('sync_community_pet_levels', {'p_pet_pixels': pixels});
 
+  Future<dynamic> activateBoost(String roomId, String requestId) =>
+      _rpcOrUnavailable('activate_community_boost', {
+        'p_room_id': roomId,
+        'p_request_id': requestId,
+      });
+
   Future<dynamic> claimReward(String roomId) =>
       _rpcOrUnavailable('claim_community_reward', {'p_room_id': roomId});
 

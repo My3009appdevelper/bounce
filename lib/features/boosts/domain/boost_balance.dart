@@ -1,4 +1,16 @@
-enum BoostKind { rushHour, goldRush, superProduction, goldRain }
+/// Dónde se ofrece y se ve cada boost: en el Edificio o en Mascotas.
+enum BoostScope { factory, pets }
+
+enum BoostKind {
+  rushHour(BoostScope.factory),
+  goldRush(BoostScope.factory),
+  superProduction(BoostScope.factory),
+  goldRain(BoostScope.factory),
+  construction(BoostScope.pets);
+
+  const BoostKind(this.scope);
+  final BoostScope scope;
+}
 
 abstract final class BoostBalance {
   // Duración de los boosts temporales.
@@ -29,7 +41,15 @@ abstract final class BoostBalance {
   // Superproducción.
   static const speedMultiplier = 2.0;
 
+  // Construcciones: las mascotas levantan las construcciones locales (hoy,
+  // sus camas) al doble de velocidad.
+  static const constructionMultiplier = 2.0;
+
   // Pedido exprés.
   static const expressChance = .5;
   static const expressMultiplier = 2;
+
+  // Un pedido exprés trae el doble de cada fruta, aunque supere el máximo
+  // normal del pedido.
+  static const expressSizeMultiplier = 2;
 }

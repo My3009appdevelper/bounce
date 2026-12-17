@@ -1,6 +1,9 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
+import '../../shared/widgets/wood_plaque_snackbar.dart';
+import 'community_boost_panel.dart';
 import 'community_inventory.dart';
+import '../friends/friends_repository.dart';
 import 'community_leaderboard_dialog.dart';
 import 'community_pets.dart';
 import 'community_square_action_button.dart';
@@ -10,6 +13,7 @@ import 'community_service.dart';
 import '../../core/services/server_clock_service.dart';
 import 'community_repository.dart';
 import 'community_room_card.dart';
+import 'models/community_boosts.dart';
 import 'models/community_room.dart';
 import 'models/community_member.dart';
 
@@ -48,6 +52,8 @@ class _CommunityRoomScreenState extends State<CommunityRoomScreen>
   bool _closing = false;
   bool _leaveAttempted = false;
   bool _rewardAttempted = false;
+  bool _boostBusy = false;
+  String? _boostRequestId;
   int _ticks = 0;
   late String _activeRoomId;
   bool get es => Localizations.localeOf(context).languageCode == 'es';
@@ -361,12 +367,42 @@ class _CommunityRoomScreenState extends State<CommunityRoomScreen>
                             onPressed: _closing ? null : _close,
                           );
 
-                          if (constraints.maxWidth >= singleRowWidth) {
+                          // El boost va en la esquina superior derecha, a
+                          // la derecha de las placas; si no cabe ahí, baja el
+                          // encabezado para que no se tapen.
+                          final boost =
+                              room != null &&
+                                  room.status == 'active' &&
+                                  room.boosts != null
+                              ? CommunityBoostPanel(
+                                  boosts: room.boosts!,
+                                  now: _clock.now ?? DateTime.now(),
+                                  spanish: es,
+                                  busy: _boostBusy,
+                                  onActivate:
+                                      _closing ||
+                                          !(_membershipReserved ||
+                                              _hasLocalParticipation)
+                                      ? null
+                                      : () => unawaited(_activateBoost()),
+                                )
+                              : null;
+                          final boostRoom = boost == null
+                              ? 0.0
+                              : headerGap + CommunityBoostPanel.offerDiameter;
+
+                          if (constraints.maxWidth >=
+                              singleRowWidth + boostRoom) {
                             return Row(
+                              crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
-                                backButton,
+                                SizedBox(
+                                  height: CommunityRoomCard.headerHeight,
+                                  child: Center(child: backButton),
+                                ),
                                 const SizedBox(width: headerGap),
                                 roomHeader,
+                                if (boost != null) ...[const Spacer(), boost],
                               ],
                             );
                           }
@@ -374,7 +410,10 @@ class _CommunityRoomScreenState extends State<CommunityRoomScreen>
                           return Column(
                             mainAxisSize: MainAxisSize.min,
                             children: [
-                              Row(children: [backButton, const Spacer()]),
+                              Row(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [backButton, const Spacer(), ?boost],
+                              ),
                               const SizedBox(height: 8),
                               Center(child: roomHeader),
                             ],
@@ -399,6 +438,94 @@ class _CommunityRoomScreenState extends State<CommunityRoomScreen>
     );
   }
 
+  void _say(String text) {
+    if (!mounted) return;
+    WoodPlaqueSnackBar.show(context, text, replaceCurrent: true);
+  }
+
+  /// Activa un boost para toda la sala. El identificador se conserva si no se
+  /// sabe si la petición llegó (error de red), así reintentar no duplica el
+  /// boost; un rechazo del servidor sí lo descarta.
+  Future<void> _activateBoost() async {
+    if (_boostBusy || _room == null) return;
+    setState(() => _boostBusy = true);
+    final requestId = _boostRequestId ??=
+        CommunityRepository.newBoostRequestId();
+    try {
+      final updated = await widget.repository.activateBoost(
+        _activeRoomId,
+        requestId: requestId,
+      );
+      _boostRequestId = null;
+      if (!mounted) return;
+      if (updated.serverTime != null) _clock.synchronize(updated.serverTime!);
+      setState(() => _room = updated);
+      final minutes = updated.boosts?.durationMinutes ?? 30;
+      _say(
+        t(
+          'Boost on! +$minutes min of faster building for the whole room.',
+          '¡Boost activo! +$minutes min de construcción más rápida para toda '
+              'la sala.',
+        ),
+      );
+    } on CommunityBoostException catch (error) {
+      _boostRequestId = null;
+      _say(_boostFailureText(error));
+      if (mounted && !_busy) unawaited(_load());
+    } on CommunityRpcUnavailableException {
+      _boostRequestId = null;
+      _say(
+        t(
+          'Boosts are not available yet.',
+          'Los boosts aún no están disponibles.',
+        ),
+      );
+    } catch (error, stackTrace) {
+      debugPrint('[COMMUNITY][BOOST] $error');
+      debugPrintStack(stackTrace: stackTrace);
+      _say(
+        t(
+          'Could not activate the boost. Try again.',
+          'No se pudo activar el boost. Inténtalo de nuevo.',
+        ),
+      );
+    } finally {
+      if (mounted) setState(() => _boostBusy = false);
+    }
+  }
+
+  String _boostFailureText(CommunityBoostException error) =>
+      switch (error.failure) {
+        CommunityBoostFailure.cooldown => t(
+          'You helped recently. Wait a bit to boost again.',
+          'Ayudaste hace poco. Espera un momento para volver a impulsar.',
+        ),
+        CommunityBoostFailure.dailyLimit => t(
+          'You reached your daily boost limit.',
+          'Llegaste a tu límite diario de boosts.',
+        ),
+        CommunityBoostFailure.roomFull => t(
+          'The room already has the maximum number of boosts.',
+          'La sala ya tiene el máximo de boosts.',
+        ),
+        CommunityBoostFailure.roomInactive => t(
+          'This room is no longer active.',
+          'Esta sala ya no está activa.',
+        ),
+        CommunityBoostFailure.notMember => t(
+          'Join the room to boost it.',
+          'Únete a la sala para impulsarla.',
+        ),
+        CommunityBoostFailure.receiptRequired => t(
+          'Watch the ad to boost the room.',
+          'Mira el anuncio para impulsar la sala.',
+        ),
+        CommunityBoostFailure.unknown => t(
+          'Could not activate the boost.',
+          'No se pudo activar el boost.',
+        ),
+      };
+
   Future<void> _managePets(CommunityRoom room) async {
     try {
       await showCommunityPets(
@@ -415,11 +542,33 @@ class _CommunityRoomScreenState extends State<CommunityRoomScreen>
     }
   }
 
+  Future<CommunityFriendRequest> _addFriend(CommunityMember member) async {
+    final spanish = Localizations.localeOf(context).languageCode == 'es';
+    try {
+      final result = await FriendsRepository().sendRoomRequest(
+        _activeRoomId,
+        member.userId!,
+      );
+      return (
+        sent: true,
+        message: friendRequestMessage(result, spanish: spanish),
+      );
+    } catch (error, stackTrace) {
+      debugPrint('[FRIENDS][ROOM] $error');
+      debugPrintStack(stackTrace: stackTrace);
+      return (
+        sent: false,
+        message: friendErrorMessage(error, spanish: spanish),
+      );
+    }
+  }
+
   Future<void> _showLeaderboardDialog() async {
     await showDialog<void>(
       context: context,
       builder: (_) => CommunityLeaderboardDialog(
         leaders: List<CommunityMember>.of(_leaders),
+        onAddFriend: _addFriend,
       ),
     );
   }

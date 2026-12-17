@@ -6,7 +6,7 @@ import 'package:bounce_ball/features/factory/domain/progress.dart';
 import 'package:bounce_ball/features/factory/game/arena_simulation.dart';
 
 typedef Price = ({int first, double growth});
-typedef Policy = ({String name, int interval, bool whiteFirst});
+typedef Policy = ({String name, int interval});
 
 const _prices = <Price>[
   (first: 10, growth: 1.3),
@@ -14,9 +14,8 @@ const _prices = <Price>[
   (first: 10, growth: 1.6),
 ];
 const _policies = <Policy>[
-  (name: 'color-only', interval: 1, whiteFirst: false),
-  (name: 'white-first', interval: 1, whiteFirst: true),
-  (name: 'occasional', interval: 5, whiteFirst: true),
+  (name: 'color-only', interval: 1),
+  (name: 'occasional', interval: 5),
 ];
 
 ({double firstBall, double cherry, double lemon, double apple, int purchases})
@@ -57,9 +56,8 @@ _play(Price price, Policy policy, int seed) {
         lemon = time;
       }
     }
-    // One purchase per visit. Both ball types increase value and speed.
+    // One purchase per visit.
     if (tick % (policy.interval * ticksPerSecond) != 0) continue;
-    if (policy.whiteFirst && arena.buy(Upgrade.whiteBall)) continue;
     if (arena.buy(Upgrade.ball)) {
       firstBall ??= time;
       purchases++;

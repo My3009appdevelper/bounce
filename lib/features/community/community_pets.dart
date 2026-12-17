@@ -3,6 +3,7 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
+import '../../shared/widgets/game_icons.dart';
 import '../../shared/widgets/buttons/wood_plaque_button.dart';
 import '../../shared/widgets/dialogs/bounce_dialog.dart';
 import '../../shared/widgets/emblems/pet_emblem.dart';
@@ -547,11 +548,7 @@ class _PetAssignmentDialogState extends State<_PetAssignmentDialog> {
                       BorderSide(color: Color(0xFFFFD76A), width: 1.5),
                     ),
                   ),
-                  child: const Icon(
-                    Icons.check_rounded,
-                    size: 14,
-                    color: Color(0xFFFFD76A),
-                  ),
+                  child: const GameIcon(GameIcon.check, size: 16),
                 ),
               ),
             ),
@@ -565,11 +562,7 @@ class _PetAssignmentDialogState extends State<_PetAssignmentDialog> {
                       size: WoodPlaqueSize.small,
                       variant: WoodPlaqueConfig.communityPetAction,
                       tooltip: actionTooltip,
-                      child: const Icon(
-                        Icons.undo_rounded,
-                        size: 16,
-                        color: FactoryPalette.plaqueText,
-                      ),
+                      child: const GameIcon(GameIcon.undo, size: 20),
                     )
                   : _workingPetReturnButton(workingAssignment, actionTooltip),
             ),
@@ -678,11 +671,7 @@ class _PetReturnProgress extends StatelessWidget {
     return Column(
       mainAxisAlignment: MainAxisAlignment.center,
       children: [
-        const Icon(
-          Icons.undo_rounded,
-          size: 8,
-          color: FactoryPalette.plaqueText,
-        ),
+        const GameIcon(GameIcon.undo, size: 10),
         const SizedBox(height: 1),
         Semantics(
           label: _timeSemantics(remaining),

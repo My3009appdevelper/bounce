@@ -8,6 +8,24 @@ import 'package:flutter/services.dart';
 import '../catalog/pet_catalog.dart';
 import 'pet_roaming_actor.dart';
 
+/// Un mueble en medio de las mascotas: no lo pisan y lo pasan por delante o
+/// por detrás según dónde estén sus pies.
+class PetSceneProp {
+  const PetSceneProp({
+    required this.rect,
+    required this.sortY,
+    required this.child,
+    this.hitbox,
+    this.onTap,
+  });
+
+  final Rect rect;
+  final Rect? hitbox;
+  final double sortY;
+  final Widget child;
+  final VoidCallback? onTap;
+}
+
 /// Draws and animates a bounded roster of pets using Home's roaming behavior.
 ///
 /// A single ticker and one decoded sprite per clip are shared by the whole
@@ -18,7 +36,11 @@ class PetRoamingScene extends StatefulWidget {
     required this.pets,
     required this.active,
     this.pageAnimation,
+    this.prop,
   });
+
+  /// Arma el mueble para el tamaño de la escena.
+  final PetSceneProp Function(Size area)? prop;
 
   final List<PetDefinition> pets;
   final bool active;
@@ -38,6 +60,7 @@ class _PetRoamingSceneState extends State<PetRoamingScene>
   Duration? _lastTick;
   Size _size = Size.zero;
   bool _ready = false;
+  PetSceneProp? _prop;
   bool _reducedMotion = false;
   bool _tickerModeEnabled = true;
   Object? _assetError;
@@ -207,8 +230,15 @@ class _PetRoamingSceneState extends State<PetRoamingScene>
     _lastTick = now;
     if (previous == null) return;
     final dt = math.min(.05, (now - previous).inMicroseconds / 1000000);
+    final hitbox = _prop?.hitbox;
+    final obstacles = [?hitbox];
     for (final actor in _actors) {
-      actor.update(dt, _size);
+      // Si quedó encima (el mueble se movió), primero se sale.
+      actor.update(
+        dt,
+        _size,
+        obstacles: actor.standsOn(_size, obstacles) ? const [] : obstacles,
+      );
     }
     _paintRevision.value++;
   }
@@ -225,6 +255,13 @@ class _PetRoamingSceneState extends State<PetRoamingScene>
         closest = actor;
         closestDistance = distance;
       }
+    }
+    final prop = _prop;
+    if (prop != null &&
+        prop.rect.contains(position) &&
+        (closest == null || closest.feetY(_size) <= prop.sortY)) {
+      prop.onTap?.call();
+      return;
     }
     closest?.tap();
     if (closest != null) _paintRevision.value++;
@@ -249,25 +286,40 @@ class _PetRoamingSceneState extends State<PetRoamingScene>
         return const SizedBox.shrink();
       }
       _setSize(size);
+      final prop = _prop = widget.prop?.call(size);
+      if (prop?.hitbox case final hitbox?) {
+        // Ninguna aparece dentro de la base del mueble.
+        for (final actor in _actors) {
+          if (actor.moveOff(size, [hitbox])) _paintRevision.value++;
+        }
+      }
+      _PetRoamingPainter painter([bool? behind]) => _PetRoamingPainter(
+        actors: _actors,
+        images: _images,
+        repaint: _paintRevision,
+        size: size,
+        splitY: prop?.sortY,
+        behind: behind,
+      );
+      final taps = GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTapUp: (details) => _tap(details.localPosition),
+        child: const SizedBox.expand(),
+      );
       return Stack(
         fit: StackFit.expand,
         clipBehavior: Clip.hardEdge,
         children: [
-          RepaintBoundary(
-            child: CustomPaint(
-              painter: _PetRoamingPainter(
-                actors: _actors,
-                images: _images,
-                repaint: _paintRevision,
-                size: size,
-              ),
-              child: GestureDetector(
-                behavior: HitTestBehavior.opaque,
-                onTapUp: (details) => _tap(details.localPosition),
-                child: const SizedBox.expand(),
-              ),
-            ),
-          ),
+          if (prop == null)
+            RepaintBoundary(
+              child: CustomPaint(painter: painter(), child: taps),
+            )
+          else ...[
+            RepaintBoundary(child: CustomPaint(painter: painter(true))),
+            Positioned.fromRect(rect: prop.rect, child: prop.child),
+            RepaintBoundary(child: CustomPaint(painter: painter(false))),
+            taps,
+          ],
           if (_assetError != null)
             Positioned(
               bottom: 8,
@@ -289,7 +341,13 @@ class _PetRoamingPainter extends CustomPainter {
     required this.images,
     required this.size,
     required Listenable repaint,
+    this.splitY,
+    this.behind,
   }) : super(repaint: repaint);
+
+  /// Con [behind] solo se pintan las que quedan detrás (o delante) de [splitY].
+  final double? splitY;
+  final bool? behind;
 
   final List<PetRoamingActor> actors;
   final Map<String, ui.Image> images;
@@ -298,6 +356,7 @@ class _PetRoamingPainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size _) {
     for (final actor in actors) {
+      if (behind != null && (actor.feetY(size) <= splitY!) != behind) continue;
       final clip = actor.pet.clips[actor.action]!;
       final image = images[actor.pet.assetFor(actor.action)];
       if (image == null) continue;
@@ -339,5 +398,7 @@ class _PetRoamingPainter extends CustomPainter {
   bool shouldRepaint(covariant _PetRoamingPainter oldDelegate) =>
       oldDelegate.actors != actors ||
       oldDelegate.images != images ||
-      oldDelegate.size != size;
+      oldDelegate.size != size ||
+      oldDelegate.splitY != splitY ||
+      oldDelegate.behind != behind;
 }

@@ -11,13 +11,15 @@ abstract final class CommunityCompletionDialog {
   }) => CompletionCelebration.show(
     context,
     name: room.artwork.name,
-    image: ClipOval(
-      child: CommunityArtworkConstruction(
-        imagePath: room.artwork.imagePath,
-        width: room.artwork.width,
-        height: room.artwork.height,
-        progress: 1,
-      ),
+    image: image(room),
+  );
+
+  static Widget image(CommunityRoom room) => ClipOval(
+    child: CommunityArtworkConstruction(
+      imagePath: room.artwork.imagePath,
+      width: room.artwork.width,
+      height: room.artwork.height,
+      progress: 1,
     ),
   );
 }

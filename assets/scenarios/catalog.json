@@ -525,6 +525,206 @@
       "asset_path": "assets/images/beds/cat_oriental_shorthair_bed.webp",
       "logical_height": 56,
       "blocks_movement": true
+    },
+    {
+      "id": "ramas_tronco_hueco",
+      "name_es": "Tronco hueco",
+      "name_en": "Hollow log",
+      "kind": "image",
+      "object_kind": "decoration",
+      "asset_path": "assets/images/materials/sources/ramas_tronco_hueco.webp",
+      "logical_height": 64,
+      "blocks_movement": true
+    },
+    {
+      "id": "ramas_arbol",
+      "name_es": "Árbol con farol",
+      "name_en": "Lantern tree",
+      "kind": "image",
+      "object_kind": "decoration",
+      "asset_path": "assets/images/materials/sources/ramas_arbol.webp",
+      "logical_height": 64,
+      "blocks_movement": true
+    },
+    {
+      "id": "ramas_caja",
+      "name_es": "Caja de ramas",
+      "name_en": "Twig crate",
+      "kind": "image",
+      "object_kind": "decoration",
+      "asset_path": "assets/images/materials/sources/ramas_caja.webp",
+      "logical_height": 64,
+      "blocks_movement": true
+    },
+    {
+      "id": "hojas_arbusto_otono",
+      "name_es": "Montón de hojas de otoño",
+      "name_en": "Autumn leaf pile",
+      "kind": "image",
+      "object_kind": "decoration",
+      "asset_path": "assets/images/materials/sources/hojas_arbusto_otono.webp",
+      "logical_height": 64,
+      "blocks_movement": true
+    },
+    {
+      "id": "hojas_refugio",
+      "name_es": "Refugio de hojas",
+      "name_en": "Leaf shelter",
+      "kind": "image",
+      "object_kind": "decoration",
+      "asset_path": "assets/images/materials/sources/hojas_refugio.webp",
+      "logical_height": 64,
+      "blocks_movement": true
+    },
+    {
+      "id": "madera_tocones",
+      "name_es": "Tocones",
+      "name_en": "Tree stumps",
+      "kind": "image",
+      "object_kind": "decoration",
+      "asset_path": "assets/images/materials/sources/madera_tocones.webp",
+      "logical_height": 64,
+      "blocks_movement": true
+    },
+    {
+      "id": "madera_almacen",
+      "name_es": "Almacén de leña",
+      "name_en": "Log shed",
+      "kind": "image",
+      "object_kind": "decoration",
+      "asset_path": "assets/images/materials/sources/madera_almacen.webp",
+      "logical_height": 64,
+      "blocks_movement": true
+    },
+    {
+      "id": "piedra_madriguera",
+      "name_es": "Madriguera de piedra",
+      "name_en": "Rock burrow",
+      "kind": "image",
+      "object_kind": "decoration",
+      "asset_path": "assets/images/materials/sources/piedra_madriguera.webp",
+      "logical_height": 64,
+      "blocks_movement": true
+    },
+    {
+      "id": "piedra_rocas_musgo",
+      "name_es": "Rocas con musgo",
+      "name_en": "Mossy rocks",
+      "kind": "image",
+      "object_kind": "decoration",
+      "asset_path": "assets/images/materials/sources/piedra_rocas_musgo.webp",
+      "logical_height": 64,
+      "blocks_movement": true
+    },
+    {
+      "id": "mineral_mina",
+      "name_es": "Mina de cristales",
+      "name_en": "Crystal mine",
+      "kind": "image",
+      "object_kind": "decoration",
+      "asset_path": "assets/images/materials/sources/mineral_mina.webp",
+      "logical_height": 64,
+      "blocks_movement": true
+    },
+    {
+      "id": "cerca_ramas",
+      "name_es": "Cerca de ramas",
+      "name_en": "Branch fence",
+      "kind": "image",
+      "object_kind": "decoration",
+      "asset_path": "assets/images/buildings/cerca_ramas.webp",
+      "logical_height": 40,
+      "blocks_movement": true
+    },
+    {
+      "id": "banco_rustico",
+      "name_es": "Banco rústico",
+      "name_en": "Rustic bench",
+      "kind": "image",
+      "object_kind": "decoration",
+      "asset_path": "assets/images/buildings/banco_rustico.webp",
+      "logical_height": 48,
+      "blocks_movement": true
+    },
+    {
+      "id": "arco_bosque",
+      "name_es": "Arco del bosque",
+      "name_en": "Forest arch",
+      "kind": "image",
+      "object_kind": "decoration",
+      "asset_path": "assets/images/buildings/arco_bosque.webp",
+      "logical_height": 96,
+      "blocks_movement": false
+    },
+    {
+      "id": "refugio_palitos",
+      "name_es": "Refugio de palitos",
+      "name_en": "Stick shelter",
+      "kind": "image",
+      "object_kind": "decoration",
+      "asset_path": "assets/images/buildings/refugio_palitos.webp",
+      "logical_height": 96,
+      "blocks_movement": true
+    },
+    {
+      "id": "pabellon_bosque",
+      "name_es": "Pabellón del bosque",
+      "name_en": "Forest pavilion",
+      "kind": "image",
+      "object_kind": "decoration",
+      "asset_path": "assets/images/buildings/pabellon_bosque.webp",
+      "logical_height": 150,
+      "blocks_movement": true
+    },
+    {
+      "id": "refugio_hojas",
+      "name_es": "Jardinera silvestre",
+      "name_en": "Wild planter",
+      "kind": "image",
+      "object_kind": "decoration",
+      "asset_path": "assets/images/buildings/refugio_hojas.webp",
+      "logical_height": 48,
+      "blocks_movement": true
+    },
+    {
+      "id": "columpio_bosque",
+      "name_es": "Columpio del bosque",
+      "name_en": "Forest swing",
+      "kind": "image",
+      "object_kind": "decoration",
+      "asset_path": "assets/images/buildings/columpio_bosque.webp",
+      "logical_height": 96,
+      "blocks_movement": true
+    },
+    {
+      "id": "arco_vegetal",
+      "name_es": "Túnel vegetal",
+      "name_en": "Leafy tunnel",
+      "kind": "image",
+      "object_kind": "decoration",
+      "asset_path": "assets/images/buildings/arco_vegetal.webp",
+      "logical_height": 96,
+      "blocks_movement": false
+    },
+    {
+      "id": "mirador_elevado",
+      "name_es": "Cabaña de hojas",
+      "name_en": "Leaf cabin",
+      "kind": "image",
+      "object_kind": "decoration",
+      "asset_path": "assets/images/buildings/mirador_elevado.webp",
+      "logical_height": 128,
+      "blocks_movement": true
+    },
+    {
+      "id": "santuario_bosque",
+      "name_es": "Santuario del bosque",
+      "name_en": "Forest sanctuary",
+      "kind": "image",
+      "object_kind": "decoration",
+      "asset_path": "assets/images/buildings/santuario_bosque.webp",
+      "logical_height": 150,
+      "blocks_movement": true
     }
   ],
   "environments": [
@@ -658,6 +858,40 @@
         "cat_siamese_bed",
         "cat_bengal_bed",
         "cat_oriental_shorthair_bed"
+      ]
+    },
+    {
+      "id": "home_objects",
+      "name_es": "Objetos de materiales",
+      "name_en": "Material objects",
+      "asset_ids": [
+        "ramas_tronco_hueco",
+        "ramas_arbol",
+        "ramas_caja",
+        "hojas_arbusto_otono",
+        "hojas_refugio",
+        "madera_tocones",
+        "madera_almacen",
+        "piedra_madriguera",
+        "piedra_rocas_musgo",
+        "mineral_mina"
+      ]
+    },
+    {
+      "id": "shop",
+      "name_es": "Tienda",
+      "name_en": "Shop",
+      "asset_ids": [
+        "cerca_ramas",
+        "banco_rustico",
+        "arco_bosque",
+        "refugio_palitos",
+        "pabellon_bosque",
+        "refugio_hojas",
+        "columpio_bosque",
+        "arco_vegetal",
+        "mirador_elevado",
+        "santuario_bosque"
       ]
     }
   ],

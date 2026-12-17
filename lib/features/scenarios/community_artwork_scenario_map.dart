@@ -20,6 +20,5 @@ abstract final class CommunityArtworkScenarioMap {
   };
 
   static String scenarioIdForArtwork(String artworkId) =>
-      CommunityArtworkCatalog.byId(artworkId)?.scenarioId ??
-      fallbackScenarioId;
+      CommunityArtworkCatalog.byId(artworkId)?.scenarioId ?? fallbackScenarioId;
 }

@@ -161,17 +161,7 @@ class _FruitSaleParticlesState extends State<FruitSaleParticles>
             child: SizedBox.square(
               dimension: particle.size,
               child: coin
-                  ? DecoratedBox(
-                      decoration: BoxDecoration(
-                        shape: BoxShape.circle,
-                        color: FactoryPalette.fruit(widget.art).background,
-                      ),
-                      child: Icon(
-                        Icons.monetization_on_rounded,
-                        size: particle.size,
-                        color: FactoryPalette.fruit(widget.art).foreground,
-                      ),
-                    )
+                  ? GoldCoinIcon(size: particle.size)
                   : PixelPicture(
                       widget.art,
                       (pigment) => widget.art.requirements[pigment]!,

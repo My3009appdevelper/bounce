@@ -7,20 +7,26 @@ import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:flutter/material.dart';
 import 'package:uuid/uuid.dart';
 
+import '../../shared/widgets/game_icons.dart';
+import '../gacha/presentation/gacha_machine_editor.dart';
+import 'scenario_editor_widgets.dart';
 import '../../shared/artwork/fruit_palette.dart';
 import '../home/domain/home_simulation.dart';
-import '../home/domain/home_object_catalog.dart';
 import '../home/domain/home_territory.dart';
-import '../factory/domain/progress.dart' show formatCoinsForPrice;
+import '../factory/domain/progress.dart'
+    show formatCoins, formatCoinsForPrice, formatCompactMoney;
+import '../materials/domain/home_material.dart';
+import '../materials/presentation/home_materials_panel.dart';
+import '../shop/domain/building_shop_catalog.dart';
+import '../friends/home_visitors.dart';
+import '../social/social_sync.dart';
 import '../pets/catalog/pet_catalog.dart';
 import '../../shared/widgets/factory_chrome.dart';
-import '../../shared/widgets/progress/factory_progress_bar.dart';
 import '../../shared/widgets/wood_plaque.dart';
 import '../../shared/widgets/wood_plaque_config.dart';
 import '../../shared/widgets/wood_plaque_dropdown.dart';
 import '../../shared/widgets/wood_plaque_scrollbar.dart';
 import '../../shared/widgets/wood_plaque_segmented_button.dart';
-import '../../shared/widgets/wood_plaque_slider.dart';
 import '../../shared/widgets/wood_plaque_switch.dart';
 import '../../shared/widgets/wood_plaque_snackbar.dart';
 import '../../shared/widgets/wood_plaque_text_form_field.dart';
@@ -41,14 +47,18 @@ import 'scenario_repository.dart';
 import 'scenario_scene_view.dart';
 
 class ScenarioEditorScreen extends StatefulWidget {
-  const ScenarioEditorScreen({super.key})
+  const ScenarioEditorScreen({super.key, this.ownedPetIds = const {}})
     : profileDirectory = null,
       unlockedArtworkIds = const {},
       onHomeEnvironmentChanged = null,
       onHomeProgressChanged = null,
       homeSimulation = null,
       workingCommunityPetIds = null,
-      active = true;
+      loadVisitors = null,
+      sync = null,
+      active = true,
+      previewing = false,
+      onPreviewChanged = null;
 
   const ScenarioEditorScreen.home({
     super.key,
@@ -57,9 +67,17 @@ class ScenarioEditorScreen extends StatefulWidget {
     required this.homeSimulation,
     required this.workingCommunityPetIds,
     required this.active,
+    this.loadVisitors,
+    this.sync,
     this.onHomeEnvironmentChanged,
     this.onHomeProgressChanged,
-  }) : assert(profileDirectory != null);
+    this.previewing = false,
+    this.onPreviewChanged,
+  }) : ownedPetIds = const {},
+       assert(profileDirectory != null);
+
+  /// Mascotas del jugador, para probar cómo se ve un objeto junto a una.
+  final Set<String> ownedPetIds;
 
   final Directory? profileDirectory;
   final Set<String> unlockedArtworkIds;
@@ -67,7 +85,18 @@ class ScenarioEditorScreen extends StatefulWidget {
   final VoidCallback? onHomeProgressChanged;
   final HomeSimulation? homeSimulation;
   final ValueListenable<Set<String>>? workingCommunityPetIds;
+
+  /// Amigos que están ahora en la casa.
+  final Future<List<FriendVisitor>> Function()? loadVisitors;
+
+  /// Avisa cuando llega alguien mientras se está en Home.
+  final SocialSync? sync;
   final bool active;
+
+  /// Vista de Home sin estorbos: solo el terreno y el ojito para salir. No se
+  /// puede construir ni recoger nada.
+  final bool previewing;
+  final ValueChanged<bool>? onPreviewChanged;
 
   bool get isHomeLayoutEditor => profileDirectory != null;
 
@@ -87,9 +116,26 @@ class _ScenarioEditorScreenState extends State<ScenarioEditorScreen> {
   HomeLayoutRepository? _homeRepository;
   final List<ScenarioDefinition> _undoHistory = [];
   List<ScenarioDefinition> _scenarios = [];
+  Future<void> _autoSaveQueue = Future<void>.value();
+  bool _movedSinceSave = false;
+
+  /// Lado de las casillas de la cuadrícula (Home y Escenarios), en píxeles del
+  /// mundo.
+  static const _gridCell = 24.0;
+
+  /// Distancia del dedo al punto base del objeto al empezar a arrastrarlo, para
+  /// que no brinque hasta el dedo.
+  Offset _grabOffset = Offset.zero;
   ScenarioDefinition? _scene;
   ScenarioDefinition? _savedScene;
   String? _selectedObjectId;
+
+  /// Mascota de prueba y tamaño del objeto en la vista previa de la
+  /// configuración; se conservan al pasar de un objeto a otro.
+  PetDefinition? _previewPet;
+  double _previewFill = .5;
+  static const _minPreviewFill = .15;
+  static const _maxPreviewFill = 1.0;
   DateTime? _lastUndoChangeAt;
   bool _showGuides = true;
   bool _loading = true;
@@ -106,6 +152,10 @@ class _ScenarioEditorScreenState extends State<ScenarioEditorScreen> {
 
   bool get _spanish => Localizations.localeOf(context).languageCode == 'es';
   bool get _isHomeLayoutEditor => widget.isHomeLayoutEditor;
+
+  final _visitors = HomeVisitors();
+  var _loadingVisitors = false;
+  var _boostedVisitors = 0;
   ScenarioDefinition? get _current => _scene;
 
   void _bindDialogState(BuildContext context, StateSetter setDialogState) {
@@ -183,6 +233,7 @@ class _ScenarioEditorScreenState extends State<ScenarioEditorScreen> {
       widget.onHomeEnvironmentChanged?.call(previous.groundAsset);
     }
     unawaited(_assetConfigurationRepository.flush());
+    _autoSaveHome();
   }
 
   @override
@@ -193,11 +244,14 @@ class _ScenarioEditorScreenState extends State<ScenarioEditorScreen> {
       _homeRepository = HomeLayoutRepository(profileDirectory);
     }
     _loadScenarios();
+    widget.sync?.addListener(_synced);
+    if (widget.active) unawaited(_welcomeVisitors());
   }
 
   @override
   void didUpdateWidget(covariant ScenarioEditorScreen oldWidget) {
     super.didUpdateWidget(oldWidget);
+    if (widget.active && !oldWidget.active) unawaited(_welcomeVisitors());
     final profileChanged =
         oldWidget.profileDirectory?.path != widget.profileDirectory?.path;
     final unlocksChanged =
@@ -223,6 +277,8 @@ class _ScenarioEditorScreenState extends State<ScenarioEditorScreen> {
     _dialogSetState = null;
     unawaited(_assetConfigurationRepository.flush());
     _cameraController.dispose();
+    widget.sync?.removeListener(_synced);
+    _visitors.dispose();
     super.dispose();
   }
 
@@ -234,7 +290,7 @@ class _ScenarioEditorScreenState extends State<ScenarioEditorScreen> {
           : await homeRepository.loadLayouts(
               unlockedArtworkIds: widget.unlockedArtworkIds,
               unlockedLocalObjectAssetIds:
-                  widget.homeSimulation?.unlockedHomeObjectAssetIds ?? const {},
+                  widget.homeSimulation?.placeableAssetIds ?? const {},
             );
       final selectedLayoutId = homeRepository == null
           ? null
@@ -511,9 +567,18 @@ class _ScenarioEditorScreenState extends State<ScenarioEditorScreen> {
         scene.assetConfigurations[asset.id] ??
         _assetConfigurationRepository.configurationFor(asset.id);
     final variantConfiguration = scene.assetVariants[asset.id];
-    final cameraCenter = _currentCameraCenterInWorld(scene);
-    final x = cameraCenter.dx / scene.worldSize.width;
-    final y = cameraCenter.dy / scene.worldSize.height;
+    var anchor = _currentCameraCenterInWorld(scene);
+    anchor = _isHomeLayoutEditor
+        ? _freeSpotNear(
+            anchor,
+            scene,
+            height: asset.logicalHeight * configuration.scale,
+            anchorX: configuration.anchorX,
+            anchorY: configuration.anchorY,
+          )
+        : _snapToGrid(anchor);
+    final x = anchor.dx / scene.worldSize.width;
+    final y = anchor.dy / scene.worldSize.height;
     final blocks = configuration.blocksMovement;
     final collision = configuration.collisionAt(x, y);
     final object = ScenarioObject(
@@ -551,6 +616,9 @@ class _ScenarioEditorScreenState extends State<ScenarioEditorScreen> {
     }
     _replaceScene(scene.copyWith(objects: [...scene.objects, object]));
     _updateEditorState(() => _selectedObjectId = id);
+    // En Home, construir guarda la distribución al momento para que el objeto
+    // empiece a producir enseguida.
+    _autoSaveHome();
     return true;
   }
 
@@ -563,7 +631,7 @@ class _ScenarioEditorScreenState extends State<ScenarioEditorScreen> {
     while (scene.objects.any((item) => item.id == id)) {
       id = '${object.id}_copy${suffix++}';
     }
-    final cameraCenter = _currentCameraCenterInWorld(scene);
+    final cameraCenter = _snapToGrid(_currentCameraCenterInWorld(scene));
     final x = cameraCenter.dx / scene.worldSize.width;
     final y = cameraCenter.dy / scene.worldSize.height;
     final dx = x - object.x;
@@ -610,6 +678,7 @@ class _ScenarioEditorScreenState extends State<ScenarioEditorScreen> {
       ),
     );
     _updateEditorState(() => _selectedObjectId = null);
+    _autoSaveHome();
   }
 
   Widget _dialogScrollbar(ScrollController controller, Widget child) =>
@@ -675,10 +744,6 @@ class _ScenarioEditorScreenState extends State<ScenarioEditorScreen> {
                               ),
                               children: [
                                 _environmentSelector(scene),
-                                if (_isHomeLayoutEditor) ...[
-                                  const SizedBox(height: 12),
-                                  _homeUnlockableObjectSection(),
-                                ],
                                 const SizedBox(height: 8),
                                 const Divider(height: 28),
                                 _constructorContentSections(dialogContext),
@@ -745,231 +810,136 @@ class _ScenarioEditorScreenState extends State<ScenarioEditorScreen> {
             ),
           for (final category in categories)
             _objectCategorySection(category, dialogContext),
+          if (_isHomeLayoutEditor) _shopSection(),
         ],
       );
     }
 
     final simulation = widget.homeSimulation;
     if (!_isHomeLayoutEditor || simulation == null) return buildSections();
-    return ValueListenableBuilder<int>(
-      valueListenable: simulation.unlockedHomeObjects,
-      builder: (context, _, _) => buildSections(),
+    return ListenableBuilder(
+      listenable: Listenable.merge([
+        simulation.unlockedHomeObjects,
+        simulation.materialsChanged,
+      ]),
+      builder: (context, _) => buildSections(),
     );
   }
 
-  Widget _homeUnlockableObjectSection() {
+  /// Bloque "Tienda" del constructor de Home: cada toque compra una copia con
+  /// diamantes, que queda disponible en "Construcciones" para colocarla.
+  Widget _shopSection() {
     final simulation = widget.homeSimulation;
-    final workingCommunityPetIds = widget.workingCommunityPetIds;
-    if (simulation == null || workingCommunityPetIds == null) {
-      return const SizedBox.shrink();
-    }
+    if (simulation == null) return const SizedBox.shrink();
+    final items = [
+      for (final building in buildingShopCatalog)
+        if (scenarioAssetById(building.assetId) case final asset?)
+          (building: building, asset: asset),
+    ];
+    if (items.isEmpty) return const SizedBox.shrink();
+    const tileSize = WoodPlaqueConfig.homeConstructorObjectSize;
+    final textTheme = Theme.of(context).textTheme;
 
-    return ValueListenableBuilder<int>(
-      valueListenable: simulation.unlockedHomeObjects,
-      builder: (context, _, _) {
-        final unlockableObjects = homeUnlockableObjects
-            .where((object) => !simulation.isHomeObjectUnlocked(object.assetId))
-            .toList(growable: false);
-        if (unlockableObjects.isEmpty) return const SizedBox.shrink();
-        return Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              _spanish ? 'Objetos desbloqueables' : 'Unlockable objects',
-              style: Theme.of(context).textTheme.titleMedium,
-            ),
-            const SizedBox(height: 8),
-            SizedBox(
-              height: 66,
-              child: ValueListenableBuilder<int>(
-                valueListenable: simulation.unlockedPets,
-                builder: (context, _, _) => ValueListenableBuilder<Set<String>>(
-                  valueListenable: workingCommunityPetIds,
-                  builder: (context, workingPetIds, _) => ListView.separated(
-                    scrollDirection: Axis.horizontal,
-                    itemCount: unlockableObjects.length,
-                    separatorBuilder: (context, index) =>
-                        const SizedBox(width: 8),
-                    itemBuilder: (context, index) => _homeUnlockableObjectTile(
-                      unlockableObjects[index],
-                      workingPetIds: workingPetIds,
-                    ),
-                  ),
-                ),
-              ),
-            ),
-          ],
-        );
-      },
-    );
-  }
-
-  Widget _homeUnlockableObjectTile(
-    HomeUnlockableObjectDefinition object, {
-    required Set<String> workingPetIds,
-  }) {
-    final simulation = widget.homeSimulation;
-    final pet = petForId(object.petId);
-    final asset = scenarioAssetById(object.assetId);
-    if (simulation == null || pet == null || asset == null) {
-      return const SizedBox.shrink();
-    }
-    final petUnlocked = simulation.isUnlocked(pet);
-    final progress = petUnlocked
-        ? simulation.homeObjectConstructionFor(object.assetId)
-        : simulation.constructionFor(pet);
-
-    return SizedBox(
-      width: 56,
-      child: ValueListenableBuilder<int>(
-        valueListenable: progress,
-        builder: (context, pixels, _) {
-          final fraction = (pixels / pet.basePixels).clamp(0.0, 1.0).toDouble();
-          return Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              SizedBox.square(
-                dimension: WoodPlaqueSize.medium.squareSide,
-                child: WoodPlaqueButton(
-                  tooltip: asset.name(_spanish),
-                  onPressed: () {
-                    if (!simulation.isHomeObjectUnlocked(object.assetId)) {
-                      unawaited(_showHomeObjectProgressDialog(object));
-                    }
-                  },
-                  size: WoodPlaqueSize.medium,
-                  variant: WoodPlaqueConfig.editorAction,
-                  child: Stack(
-                    fit: StackFit.expand,
-                    children: [
-                      Center(child: _assetThumbnail(asset, size: 40)),
-                      if (!simulation.isUnlocked(pet))
-                        Positioned.fill(
-                          child: ColoredBox(
-                            color: Colors.black.withValues(alpha: .48),
-                          ),
-                        ),
-                      if (!simulation.isUnlocked(pet))
-                        const Center(child: Icon(Icons.lock_rounded, size: 18)),
-                      if (workingPetIds.contains(pet.id))
-                        const Positioned(
-                          right: 1,
-                          bottom: 1,
-                          child: Icon(Icons.work_outline_rounded, size: 14),
-                        ),
-                    ],
-                  ),
-                ),
-              ),
-              const SizedBox(height: 4),
-              FactoryProgressBar(
-                value: fraction,
-                height: 7,
-                showPercentage: false,
-              ),
-            ],
-          );
-        },
-      ),
-    );
-  }
-
-  Future<void> _showHomeObjectProgressDialog(
-    HomeUnlockableObjectDefinition object,
-  ) async {
-    final simulation = widget.homeSimulation;
-    final workingCommunityPetIds = widget.workingCommunityPetIds;
-    final pet = petForId(object.petId);
-    final asset = scenarioAssetById(object.assetId);
-    if (simulation == null ||
-        workingCommunityPetIds == null ||
-        pet == null ||
-        asset == null) {
-      return;
-    }
-
-    await showDialog<void>(
-      context: context,
-      builder: (dialogContext) => ValueListenableBuilder<int>(
-        valueListenable: simulation.unlockedPets,
-        builder: (context, _, _) {
-          final petUnlocked = simulation.isUnlocked(pet);
-          final progress = petUnlocked
-              ? simulation.homeObjectConstructionFor(object.assetId)
-              : simulation.constructionFor(pet);
-          return ValueListenableBuilder<int>(
-            valueListenable: progress,
-            builder: (context, pixels, _) => ValueListenableBuilder<Set<String>>(
-              valueListenable: workingCommunityPetIds,
-              builder: (context, workingPetIds, _) {
-                final petAvailable = simulation.isAvailable(pet);
-                final visiblePixels = pixels.clamp(0, pet.basePixels);
-                final fraction = (visiblePixels / pet.basePixels)
-                    .clamp(0.0, 1.0)
-                    .toDouble();
-                final requiredPet = pet.requiredPetId == null
-                    ? null
-                    : petForId(pet.requiredPetId!);
-                final status = !petAvailable
-                    ? (_spanish
-                          ? 'Primero desbloquea a ${requiredPet?.nameEs ?? 'la mascota anterior'}.'
-                          : 'Unlock ${requiredPet?.nameEn ?? 'the previous pet'} first.')
-                    : !petUnlocked
-                    ? (_spanish
-                          ? 'Desbloquea a ${pet.nameEs} para comenzar a construir su cama.'
-                          : 'Unlock ${pet.nameEn} to start building its bed.')
-                    : workingPetIds.contains(pet.id)
-                    ? (_spanish
-                          ? 'Esta mascota está en una construcción comunitaria. Su cama no avanza mientras está fuera de Home.'
-                          : 'This pet is at a community construction. Its bed pauses while it is away from Home.')
-                    : (_spanish
-                          ? '${pet.nameEs} está construyendo su cama en Home.'
-                          : '${pet.nameEn} is building its bed in Home.');
-
-                return BounceAlertDialog(
-                  maxWidth: 380,
-                  title: Text(
-                    asset.name(_spanish),
-                    textAlign: TextAlign.center,
-                  ),
-                  content: SizedBox(
-                    width: 320,
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 20),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(_spanish ? 'Tienda' : 'Shop', style: textTheme.titleMedium),
+          const SizedBox(height: 8),
+          SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                for (final item in items)
+                  Padding(
+                    padding: const EdgeInsets.only(right: 8),
                     child: Column(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        SizedBox(
-                          width: 128,
-                          height: 128,
-                          child: Image.asset(
-                            asset.path!,
-                            fit: BoxFit.contain,
-                            filterQuality: FilterQuality.none,
+                        WoodPlaqueButton(
+                          key: ValueKey('shop-${item.building.assetId}'),
+                          tooltip: item.asset.name(_spanish),
+                          onPressed:
+                              simulation.progress.canAfford(item.building)
+                              ? () => _buyBuilding(item.building, item.asset)
+                              : null,
+                          size: tileSize,
+                          variant: WoodPlaqueConfig.editorAction,
+                          child: _assetThumbnail(
+                            item.asset,
+                            size: tileSize.squareSide,
                           ),
                         ),
-                        const SizedBox(height: 12),
-                        Text(status, textAlign: TextAlign.center),
-                        const SizedBox(height: 12),
-                        FactoryProgressBar(value: fraction, height: 20),
-                        const SizedBox(height: 8),
-                        Text(
-                          '$visiblePixels / ${pet.basePixels} px',
-                          textAlign: TextAlign.center,
+                        const SizedBox(height: 4),
+                        Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Image.asset(
+                              HomeMaterial.diamante.asset,
+                              width: 18,
+                              height: 18,
+                              filterQuality: FilterQuality.medium,
+                              semanticLabel: HomeMaterial.diamante.name(
+                                _spanish,
+                              ),
+                            ),
+                            const SizedBox(width: 4),
+                            Text(
+                              formatCompactMoney(item.building.cost),
+                              style: textTheme.labelMedium,
+                            ),
+                          ],
                         ),
                       ],
                     ),
                   ),
-                  actions: [
-                    WoodPlaqueDialogButton(
-                      label: _spanish ? 'Cerrar' : 'Close',
-                      onPressed: () => Navigator.pop(dialogContext),
-                    ),
-                  ],
-                );
-              },
+              ],
             ),
-          );
-        },
+          ),
+        ],
       ),
+    );
+  }
+
+  Future<void> _buyBuilding(
+    ShopBuilding building,
+    ScenarioAssetDefinition asset,
+  ) async {
+    final cost =
+        '${formatCompactMoney(building.cost)} '
+        '${HomeMaterial.diamante.name(_spanish).toLowerCase()}';
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => BounceAlertDialog(
+        title: Text(
+          _spanish ? '¿Comprar?' : 'Buy?',
+          textAlign: TextAlign.center,
+        ),
+        content: Text(
+          _spanish
+              ? '${asset.name(true)} por $cost.'
+              : '${asset.name(false)} for $cost.',
+          textAlign: TextAlign.center,
+        ),
+        actions: [
+          WoodPlaqueDialogButton(
+            onPressed: () => Navigator.pop(dialogContext, true),
+            image: GameIcon.check,
+            label: _spanish ? 'Comprar' : 'Buy',
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+    if (!(widget.homeSimulation?.buyBuilding(building) ?? false)) return;
+    widget.onHomeProgressChanged?.call();
+    _updateEditorState(() {});
+    _showMessage(
+      _spanish
+          ? 'Compraste: ${asset.name(true)}. Está en Construcciones.'
+          : 'Bought: ${asset.name(false)}. Find it under Constructions.',
     );
   }
 
@@ -997,6 +967,19 @@ class _ScenarioEditorScreenState extends State<ScenarioEditorScreen> {
           assetId,
           (quantity) => quantity + 1,
           ifAbsent: () => 1,
+        );
+      }
+    }
+
+    // Lo comprado en la Tienda: tantas copias como compras.
+    for (final entry
+        in widget.homeSimulation?.progress.boughtBuildings.entries ??
+            const <MapEntry<String, int>>[]) {
+      if (scenarioAssetById(entry.key) != null) {
+        grantedByAsset.update(
+          entry.key,
+          (quantity) => quantity + entry.value,
+          ifAbsent: () => entry.value,
         );
       }
     }
@@ -1073,6 +1056,19 @@ class _ScenarioEditorScreenState extends State<ScenarioEditorScreen> {
                       if (availableCount == 0) return;
                       if (_addObject(asset)) Navigator.pop(dialogContext);
                     },
+                    // En el editor de escenarios, mantener pulsado abre la
+                    // configuración sin colocarlo.
+                    onLongPress: _isHomeLayoutEditor
+                        ? null
+                        : () async {
+                            final placed = await _openAssetSettingsDialog(
+                              asset.id,
+                              canPlace: true,
+                            );
+                            if (placed && dialogContext.mounted) {
+                              Navigator.pop(dialogContext);
+                            }
+                          },
                     size: objectTileSize,
                     variant: WoodPlaqueConfig.editorAction,
                     child: _assetThumbnail(
@@ -1196,6 +1192,7 @@ class _ScenarioEditorScreenState extends State<ScenarioEditorScreen> {
     _updateEditorState(() => _selectedObjectId = object?.id);
   }
 
+  /// Mantener pulsado un objeto abre su configuración.
   void _onCanvasLongPress(Offset position) {
     if (_isHomeLayoutEditor) return;
     final scene = _current;
@@ -1203,18 +1200,26 @@ class _ScenarioEditorScreenState extends State<ScenarioEditorScreen> {
     final object = _hitObject(position, scene);
     if (object == null) return;
     _updateEditorState(() => _selectedObjectId = object.id);
-    _openAssetSettingsDialog(object.assetId);
+    unawaited(_openAssetSettingsDialog(object.assetId));
   }
 
   void _onCanvasDrag(Offset position) {
     final scene = _current;
     if (scene == null) return;
-    final x = (position.dx / scene.worldSize.width).clamp(0.01, .99).toDouble();
-    final y = (position.dy / scene.worldSize.height)
-        .clamp(0.01, .99)
-        .toDouble();
     final selectedObjectId = _selectedObjectId;
     if (selectedObjectId == null) return;
+    final selected = _selectedObject;
+    if (selected == null) return;
+    final current = Offset(
+      selected.x * scene.worldSize.width,
+      selected.y * scene.worldSize.height,
+    );
+    var target = position + _grabOffset;
+    // Un temblor del dedo no mueve el objeto.
+    if ((target - current).distance < _gridCell / 2) return;
+    target = _snapToGrid(target);
+    final x = (target.dx / scene.worldSize.width).clamp(0.01, .99).toDouble();
+    final y = (target.dy / scene.worldSize.height).clamp(0.01, .99).toDouble();
     _updateObject(selectedObjectId, (object) {
       final dx = x - object.x;
       final dy = y - object.y;
@@ -1239,8 +1244,128 @@ class _ScenarioEditorScreenState extends State<ScenarioEditorScreen> {
           )) {
         return object;
       }
+      // Los sprites se pueden encimar, pero no las bases (hitboxes).
+      if (_isHomeLayoutEditor &&
+          _hitboxClashes(moved, scene) &&
+          !_hitboxClashes(object, scene)) {
+        return object;
+      }
+      _movedSinceSave = true;
       return moved;
     });
+  }
+
+  void _onCanvasDragStart(Offset position) {
+    _grabOffset = Offset.zero;
+    final scene = _current;
+    final selected = _selectedObject;
+    if (scene == null || selected == null) return;
+    _grabOffset =
+        Offset(
+          selected.x * scene.worldSize.width,
+          selected.y * scene.worldSize.height,
+        ) -
+        position;
+  }
+
+  Offset _snapToGrid(Offset point) => Offset(
+    (point.dx / _gridCell).round() * _gridCell,
+    (point.dy / _gridCell).round() * _gridCell,
+  );
+
+  /// Si la base (hitbox) de [object] queda sobre la base de otro objeto. Los
+  /// que dejan pasar (como los arcos) no cuentan.
+  bool _hitboxClashes(ScenarioObject object, ScenarioDefinition scene) {
+    if (!object.blocksMovement) return false;
+    final rect = object.collisionRectIn(scene.worldSize);
+    if (rect == null) return false;
+    return scene.objects.any(
+      (other) =>
+          other.id != object.id &&
+          other.blocksMovement &&
+          (other.collisionRectIn(scene.worldSize)?.overlaps(rect) ?? false),
+    );
+  }
+
+  /// Al soltar un objeto que se movió en Home, se guarda la distribución.
+  void _onCanvasDragEnd() {
+    if (!_movedSinceSave) return;
+    _movedSinceSave = false;
+    _autoSaveHome();
+  }
+
+  /// Guardado automático de Home (construir, mover, borrar, deshacer). Se hacen
+  /// en fila para que dos guardados seguidos no escriban a la vez.
+  void _autoSaveHome() {
+    if (!_isHomeLayoutEditor) return;
+    _autoSaveQueue = _autoSaveQueue.then((_) => _save(silent: true)).catchError(
+      (Object error) {
+        debugPrint('[HOME][LAYOUT] Autosave failed: $error');
+      },
+    );
+  }
+
+  /// Rectángulo del sprite de un objeto colocado, en coordenadas del mundo.
+  Rect _spriteRect(
+    Offset anchor,
+    double height,
+    double anchorX,
+    double anchorY,
+  ) => Rect.fromLTWH(
+    anchor.dx - height * anchorX,
+    anchor.dy - height * anchorY,
+    height,
+    height,
+  );
+
+  /// El sitio libre más cercano a [center] para un objeto nuevo: se busca en
+  /// círculos cada vez más grandes, dentro del terreno desbloqueado y sin
+  /// encimarse con lo ya colocado. Si no hay hueco, devuelve [center].
+  Offset _freeSpotNear(
+    Offset center,
+    ScenarioDefinition scene, {
+    required double height,
+    required double anchorX,
+    required double anchorY,
+  }) {
+    final world = scene.worldSize;
+    final land = HomeTerritory.boundsForLevel(
+      world,
+      widget.homeSimulation?.homeLandExpansionLevel.value ?? 0,
+    );
+    final taken = <Rect>[
+      for (final object in scene.objects)
+        if (scenarioAssetById(object.assetId) case final other?)
+          _spriteRect(
+            Offset(object.x * world.width, object.y * world.height),
+            other.logicalHeight * object.scale,
+            object.anchorX,
+            object.anchorY,
+          ).deflate(other.logicalHeight * object.scale * .08),
+    ];
+    bool isFree(Offset anchor) {
+      final rect = _spriteRect(anchor, height, anchorX, anchorY);
+      return land.contains(rect.topLeft) &&
+          land.contains(rect.bottomRight) &&
+          !taken.any(rect.deflate(height * .08).overlaps);
+    }
+
+    final start = _snapToGrid(center);
+    if (isFree(start)) return start;
+    final step = math.max(_gridCell, height * .5);
+    for (var ring = 1; ring <= 16; ring++) {
+      final points = ring * 8;
+      for (var index = 0; index < points; index++) {
+        final angle = 2 * math.pi * index / points + math.pi / 2;
+        final candidate = _snapToGrid(
+          start +
+              Offset(math.cos(angle), math.sin(angle)) *
+                  (step * ring.toDouble()),
+        );
+        if (isFree(candidate)) return candidate;
+      }
+    }
+    return start;
   }
 
   ScenarioObject? _hitObject(Offset point, ScenarioDefinition scene) {
@@ -1260,7 +1385,9 @@ class _ScenarioEditorScreenState extends State<ScenarioEditorScreen> {
     return null;
   }
 
-  Future<void> _save() async {
+  /// Guarda la distribución en el dispositivo. [silent] omite el aviso de éxito
+  /// (los errores se muestran siempre).
+  Future<void> _save({bool silent = false}) async {
     final scene = _current;
     if (scene == null) return;
     await _assetConfigurationRepository.flush();
@@ -1282,7 +1409,7 @@ class _ScenarioEditorScreenState extends State<ScenarioEditorScreen> {
           scene,
           unlockedArtworkIds: widget.unlockedArtworkIds,
           unlockedLocalObjectAssetIds:
-              widget.homeSimulation?.unlockedHomeObjectAssetIds ?? const {},
+              widget.homeSimulation?.placeableAssetIds ?? const {},
           homeLandExpansionLevel:
               widget.homeSimulation?.homeLandExpansionLevel.value ?? 0,
         );
@@ -1295,15 +1422,17 @@ class _ScenarioEditorScreenState extends State<ScenarioEditorScreen> {
           _hasUnsavedChanges = !_sameSceneData(_current, scene);
         });
       }
-      _showMessage(
-        _isHomeLayoutEditor
-            ? (_spanish
-                  ? 'Distribución del Home guardada.'
-                  : 'Home layout saved.')
-            : (_spanish
-                  ? 'Escenario guardado localmente.'
-                  : 'Scenario saved locally.'),
-      );
+      if (!silent) {
+        _showMessage(
+          _isHomeLayoutEditor
+              ? (_spanish
+                    ? 'Distribución del Home guardada.'
+                    : 'Home layout saved.')
+              : (_spanish
+                    ? 'Escenario guardado localmente.'
+                    : 'Scenario saved locally.'),
+        );
+      }
     } catch (error) {
       if (!mounted) return;
       if (error is HomeTerritoryViolation) {
@@ -1550,9 +1679,45 @@ class _ScenarioEditorScreenState extends State<ScenarioEditorScreen> {
     }
   }
 
-  Future<void> _openAssetSettingsDialog(String assetId) async {
-    if (_isHomeLayoutEditor) return;
+  /// El objeto cuya configuración se edita: el primero colocado o, si aún no
+  /// hay ninguno, uno imaginario en el centro con la configuración del recurso.
+  ScenarioObject _configurationSubject(
+    ScenarioDefinition scene,
+    String assetId,
+  ) {
+    final placed = _firstObjectForAsset(scene, assetId);
+    if (placed != null) return placed;
+    final configuration = _assetConfigurationRepository.configurationFor(
+      assetId,
+    );
+    final variants = scene.assetVariants[assetId];
+    return ScenarioObject(
+      id: '${assetId}_preview',
+      assetId: assetId,
+      x: .5,
+      y: .5,
+      scale: configuration.scale,
+      anchorX: configuration.anchorX,
+      anchorY: configuration.anchorY,
+      kind: configuration.kind,
+      depthMode: configuration.depthMode,
+      depthOffset: configuration.depthOffset,
+      collision: configuration.collisionAt(.5, .5),
+      blocksMovement: configuration.blocksMovement,
+      variantAssetIds: variants?.assetIds ?? const [],
+      positionJitter: variants?.positionJitter ?? 0,
+    );
+  }
+
+  /// Devuelve true si desde el diálogo se colocó el objeto en la escena.
+  Future<bool> _openAssetSettingsDialog(
+    String assetId, {
+    bool canPlace = false,
+  }) async {
+    if (_isHomeLayoutEditor) return false;
+    final parentSetDialogState = _dialogSetState;
     final scrollController = ScrollController();
+    var placed = false;
     try {
       await showDialog<void>(
         context: context,
@@ -1560,13 +1725,9 @@ class _ScenarioEditorScreenState extends State<ScenarioEditorScreen> {
           builder: (context, setDialogState) {
             _bindDialogState(context, setDialogState);
             final scene = _current;
-            final object = scene == null
-                ? null
-                : _firstObjectForAsset(scene, assetId);
-            if (scene == null || object == null) {
-              return const SizedBox.shrink();
-            }
             final asset = scenarioAssetById(assetId);
+            if (scene == null || asset == null) return const SizedBox.shrink();
+            final object = _configurationSubject(scene, assetId);
             final screenSize = MediaQuery.sizeOf(context);
             final dialogHeight = math
                 .min(820.0, screenSize.height - 48)
@@ -1596,7 +1757,7 @@ class _ScenarioEditorScreenState extends State<ScenarioEditorScreen> {
                               Expanded(
                                 child: BounceDialogTitle(
                                   child: Text(
-                                    asset?.name(_spanish) ?? assetId,
+                                    asset.name(_spanish),
                                     textAlign: TextAlign.center,
                                   ),
                                 ),
@@ -1616,6 +1777,11 @@ class _ScenarioEditorScreenState extends State<ScenarioEditorScreen> {
                               fit: StackFit.expand,
                               children: [
                                 _assetScenePreview(scene, object),
+                                Positioned(
+                                  right: 8,
+                                  top: 8,
+                                  child: _previewControls(),
+                                ),
                                 Positioned(
                                   right: 8,
                                   bottom: 8,
@@ -1672,6 +1838,24 @@ class _ScenarioEditorScreenState extends State<ScenarioEditorScreen> {
                             ),
                           ),
                         ),
+                        if (canPlace)
+                          Padding(
+                            padding: const EdgeInsets.fromLTRB(16, 4, 16, 10),
+                            child: WoodPlaqueDialogButton(
+                              onPressed: () {
+                                if (!_addObject(asset)) return;
+                                placed = true;
+                                unawaited(
+                                  _assetConfigurationRepository.flush(),
+                                );
+                                Navigator.pop(dialogContext);
+                              },
+                              icon: Icons.add_location_alt_rounded,
+                              label: _spanish
+                                  ? 'Colocar en la escena'
+                                  : 'Place in scene',
+                            ),
+                          ),
                       ],
                     ),
                     BounceDialogCloseButton(
@@ -1689,9 +1873,11 @@ class _ScenarioEditorScreenState extends State<ScenarioEditorScreen> {
         ),
       );
     } finally {
-      _dialogSetState = null;
+      _dialogSetState = parentSetDialogState;
+      parentSetDialogState?.call(() {});
       scrollController.dispose();
     }
+    return placed;
   }
 
   Future<void> _openAssetVariantsDialog(
@@ -1707,12 +1893,8 @@ class _ScenarioEditorScreenState extends State<ScenarioEditorScreen> {
           builder: (context, setDialogState) {
             _bindDialogState(context, setDialogState);
             final scene = _current;
-            final object = scene == null
-                ? null
-                : _firstObjectForAsset(scene, assetId);
-            if (scene == null || object == null) {
-              return const SizedBox.shrink();
-            }
+            if (scene == null) return const SizedBox.shrink();
+            final object = _configurationSubject(scene, assetId);
             final screenSize = MediaQuery.sizeOf(context);
             final dialogHeight = math
                 .min(680.0, screenSize.height - 48)
@@ -1904,11 +2086,7 @@ class _ScenarioEditorScreenState extends State<ScenarioEditorScreen> {
                                 const Positioned(
                                   right: 0,
                                   top: 0,
-                                  child: Icon(
-                                    Icons.check_circle,
-                                    size: 15,
-                                    color: Color(0xFF47D17B),
-                                  ),
+                                  child: const GameIcon(GameIcon.check, size: 18),
                                 ),
                             ],
                           ),
@@ -2021,10 +2199,8 @@ class _ScenarioEditorScreenState extends State<ScenarioEditorScreen> {
         targetAssetId: assetId,
       );
       final scene = _current;
-      final source = scene == null
-          ? null
-          : _firstObjectForAsset(scene, assetId);
-      if (source == null) return;
+      if (scene == null) return;
+      final source = _configurationSubject(scene, assetId);
       final collision = configuration.collisionAt(source.x, source.y);
       _updateAssetConfiguration(
         source,
@@ -2083,8 +2259,99 @@ class _ScenarioEditorScreenState extends State<ScenarioEditorScreen> {
         useVariants: false,
         fillViewport: true,
         previewObjectId: previewObject.id,
-        previewZoom: 3,
+        previewFill: _previewFill,
+        previewPet: _previewPet,
       ),
+    );
+  }
+
+  /// Botones sobre la vista previa: mascota de prueba y acercar o alejar.
+  Widget _previewControls() {
+    void zoom(double factor) => _updateEditorState(
+      () => _previewFill = (_previewFill * factor)
+          .clamp(_minPreviewFill, _maxPreviewFill)
+          .toDouble(),
+    );
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        _woodSquareButton(
+          tooltip: _spanish ? 'Mascota de prueba' : 'Test pet',
+          onPressed: _pickPreviewPet,
+          icon: Icons.pets_rounded,
+        ),
+        const SizedBox(width: 6),
+        _woodSquareButton(
+          tooltip: _spanish ? 'Alejar' : 'Zoom out',
+          onPressed: _previewFill <= _minPreviewFill ? null : () => zoom(.8),
+          icon: Icons.zoom_out_rounded,
+        ),
+        const SizedBox(width: 6),
+        _woodSquareButton(
+          tooltip: _spanish ? 'Acercar' : 'Zoom in',
+          onPressed: _previewFill >= _maxPreviewFill ? null : () => zoom(1.25),
+          icon: Icons.zoom_in_rounded,
+        ),
+      ],
+    );
+  }
+
+  /// Elige qué mascota del jugador se pone junto al objeto. Si aún no tiene
+  /// ninguna, se ofrecen todas.
+  Future<void> _pickPreviewPet() async {
+    final owned = [
+      for (final pet in homePets)
+        if (widget.ownedPetIds.contains(pet.id)) pet,
+    ];
+    final pets = owned.isEmpty ? homePets : owned;
+    await showDialog<void>(
+      context: context,
+      builder: (dialogContext) {
+        void choose(PetDefinition? pet) {
+          Navigator.pop(dialogContext);
+          _updateEditorState(() => _previewPet = pet);
+        }
+
+        return BounceAlertDialog(
+          maxWidth: 380,
+          scrollable: true,
+          title: Text(
+            _spanish ? 'Mascota de prueba' : 'Test pet',
+            textAlign: TextAlign.center,
+          ),
+          content: Wrap(
+            alignment: WrapAlignment.center,
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              if (_previewPet != null)
+                _woodSquareButton(
+                  tooltip: _spanish ? 'Quitar mascota' : 'Remove pet',
+                  onPressed: () => choose(null),
+                  image: GameIcon.close,
+                ),
+              for (final pet in pets)
+                SizedBox.square(
+                  dimension: WoodPlaqueSize.medium.squareSide,
+                  child: WoodPlaqueButton(
+                    key: ValueKey('preview-pet-${pet.id}'),
+                    tooltip: _spanish ? pet.nameEs : pet.nameEn,
+                    onPressed: () => choose(pet),
+                    size: WoodPlaqueSize.medium,
+                    variant: WoodPlaqueConfig.editorAction,
+                    child: Image.asset(
+                      pet.constructionAsset,
+                      width: 30,
+                      height: 30,
+                      fit: BoxFit.contain,
+                      filterQuality: FilterQuality.none,
+                    ),
+                  ),
+                ),
+            ],
+          ),
+        );
+      },
     );
   }
 
@@ -2121,18 +2388,16 @@ class _ScenarioEditorScreenState extends State<ScenarioEditorScreen> {
 
   Widget _woodSquareButton({
     required String tooltip,
-    required IconData icon,
+    IconData? icon,
+    String? image,
     required VoidCallback? onPressed,
     Color? iconColor,
-  }) => SizedBox.square(
-    dimension: WoodPlaqueSize.medium.squareSide,
-    child: WoodPlaqueButton(
-      tooltip: tooltip,
-      onPressed: onPressed,
-      size: WoodPlaqueSize.medium,
-      variant: WoodPlaqueConfig.editorAction,
-      child: Icon(icon, color: iconColor ?? factoryPlaqueText, size: 22),
-    ),
+  }) => EditorSquareButton(
+    tooltip: tooltip,
+    icon: icon,
+    image: image,
+    onPressed: onPressed,
+    iconColor: iconColor,
   );
 
   Widget _scenarioSelector(ScenarioDefinition? scene) {
@@ -2205,75 +2470,109 @@ class _ScenarioEditorScreenState extends State<ScenarioEditorScreen> {
   @override
   Widget build(BuildContext context) {
     final scene = _current;
-    return FactoryGrass(
+    final toolbar = <Widget>[
+      _woodSquareButton(
+        tooltip: _spanish ? 'Constructor' : 'Builder',
+        onPressed: scene == null ? null : _openConstructorDialog,
+        image: GameIcon.builder,
+      ),
+      _woodSquareButton(
+        tooltip: _spanish ? 'Guardar en el dispositivo' : 'Save on device',
+        onPressed: scene == null || !_hasUnsavedChanges ? null : _save,
+        image: GameIcon.save,
+      ),
+      _woodSquareButton(
+        tooltip: _spanish ? 'Deshacer último cambio' : 'Undo last change',
+        onPressed: scene == null || _undoHistory.isEmpty
+            ? null
+            : _undoLastChange,
+        image: GameIcon.undo,
+      ),
+      if (_isHomeLayoutEditor)
+        _woodSquareButton(
+          tooltip: _spanish ? 'Ver mi Home' : 'View my Home',
+          onPressed: scene == null ? null : () => _setPreview(true),
+          image: GameIcon.hide,
+        ),
+      if (!_isHomeLayoutEditor)
+        _woodSquareButton(
+          tooltip: _spanish ? 'Máquina de gacha' : 'Gacha machine',
+          onPressed: () =>
+              showGachaMachineEditor(context, petIds: widget.ownedPetIds),
+          icon: Icons.casino_rounded,
+        ),
+      if (!_isHomeLayoutEditor)
+        _woodSquareButton(
+          tooltip: _spanish
+              ? 'Configuración del escenario'
+              : 'Scenario settings',
+          onPressed: scene == null ? null : _openSceneSettingsDialog,
+          image: GameIcon.settings,
+        ),
+      if (!_isHomeLayoutEditor)
+        _woodSquareButton(
+          tooltip: _spanish ? 'Crear escenario' : 'Create scenario',
+          onPressed: _loading || scene == null ? null : _newScenario,
+          icon: Icons.add_rounded,
+        ),
+    ];
+    final editor = FactoryGrass(
       child: Scaffold(
         backgroundColor: Colors.transparent,
-        appBar: AppBar(
-          backgroundColor: Colors.transparent,
-          foregroundColor: factoryPlaqueText,
-          systemOverlayStyle: SystemUiOverlayStyle.light,
-          leadingWidth: _isHomeLayoutEditor ? 0 : 56,
-          leading: _isHomeLayoutEditor
-              ? null
-              : Padding(
-                  padding: const EdgeInsets.only(left: 4),
-                  child: WoodPlaqueButton(
-                    tooltip: _spanish ? 'Regresar' : 'Back',
-                    onPressed: () => Navigator.of(context).maybePop(),
-                    size: WoodPlaqueSize.medium,
-                    variant: WoodPlaqueConfig.editorAction,
-                    child: const Icon(Icons.arrow_back_rounded),
-                  ),
-                ),
-          titleSpacing: 0,
-          title: scene == null
-              ? Text(
-                  _isHomeLayoutEditor
-                      ? 'Home'
-                      : (_spanish ? 'Editor de escenarios' : 'Scenario editor'),
-                )
-              : _isHomeLayoutEditor
-              ? _homeLayoutSelector(scene)
-              : _scenarioSelector(scene),
-          actions: [
-            _woodSquareButton(
-              tooltip: _spanish ? 'Constructor' : 'Builder',
-              onPressed: scene == null ? null : _openConstructorDialog,
-              icon: Icons.construction_rounded,
-            ),
-            _woodSquareButton(
-              tooltip: _spanish
-                  ? 'Guardar en el dispositivo'
-                  : 'Save on device',
-              onPressed: scene == null || !_hasUnsavedChanges ? null : _save,
-              icon: Icons.save_outlined,
-            ),
-            _woodSquareButton(
-              tooltip: _spanish ? 'Deshacer último cambio' : 'Undo last change',
-              onPressed: scene == null || _undoHistory.isEmpty
-                  ? null
-                  : _undoLastChange,
-              icon: Icons.undo_rounded,
-            ),
-            if (!_isHomeLayoutEditor)
-              _woodSquareButton(
-                tooltip: _spanish
-                    ? 'Configuración del escenario'
-                    : 'Scenario settings',
-                onPressed: scene == null ? null : _openSceneSettingsDialog,
-                icon: Icons.settings_rounded,
+        appBar: widget.previewing
+            ? null
+            : AppBar(
+                backgroundColor: Colors.transparent,
+                foregroundColor: factoryPlaqueText,
+                systemOverlayStyle: SystemUiOverlayStyle.light,
+                leadingWidth: _isHomeLayoutEditor ? 0 : 56,
+                leading: _isHomeLayoutEditor
+                    ? null
+                    : Padding(
+                        padding: const EdgeInsets.only(left: 4),
+                        child: WoodPlaqueButton(
+                          tooltip: _spanish ? 'Regresar' : 'Back',
+                          onPressed: () => Navigator.of(context).maybePop(),
+                          size: WoodPlaqueSize.medium,
+                          variant: WoodPlaqueConfig.editorAction,
+                          child: const Icon(Icons.arrow_back_rounded),
+                        ),
+                      ),
+                titleSpacing: 0,
+                // En Home el selector está desde el principio: la barra no cambia de
+                // forma cuando termina de cargar.
+                title: _isHomeLayoutEditor
+                    ? _homeLayoutSelector(scene)
+                    : scene == null
+                    ? Text(
+                        _spanish ? 'Editor de escenarios' : 'Scenario editor',
+                      )
+                    : _scenarioSelector(scene),
+                // En Escenarios los botones van en su propia línea, para que
+                // el selector tenga todo el ancho.
+                actions: [
+                  if (_isHomeLayoutEditor) ...toolbar,
+                  const SizedBox(width: 4),
+                ],
+                bottom: _isHomeLayoutEditor
+                    ? null
+                    : PreferredSize(
+                        preferredSize: Size.fromHeight(
+                          WoodPlaqueSize.medium.squareSide + 8,
+                        ),
+                        child: Padding(
+                          padding: const EdgeInsets.only(bottom: 8),
+                          child: Row(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            children: toolbar,
+                          ),
+                        ),
+                      ),
               ),
-            if (!_isHomeLayoutEditor)
-              _woodSquareButton(
-                tooltip: _spanish ? 'Crear escenario' : 'Create scenario',
-                onPressed: _loading || scene == null ? null : _newScenario,
-                icon: Icons.add_rounded,
-              ),
-            const SizedBox(width: 4),
-          ],
-        ),
-        body: _loading
-            ? const Center(child: CircularProgressIndicator())
+        // Al recargar con un escenario ya en pantalla se conserva hasta tener el
+        // nuevo.
+        body: _loading && scene == null
+            ? _loadingBody()
             : _loadError != null
             ? Center(child: Text('$_loadError'))
             : scene == null
@@ -2287,6 +2586,46 @@ class _ScenarioEditorScreenState extends State<ScenarioEditorScreen> {
             : _previewPane(scene),
       ),
     );
+    // El botón atrás del teléfono sale de la vista en lugar de cerrar la app.
+    return PopScope(
+      canPop: !widget.previewing,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) _setPreview(false);
+      },
+      child: editor,
+    );
+  }
+
+  void _setPreview(bool value) {
+    // Al entrar se suelta el objeto seleccionado: ni cuadro ni cuadrícula.
+    if (value) _updateEditorState(() => _selectedObjectId = null);
+    widget.onPreviewChanged?.call(value);
+  }
+
+  /// Estando en Home, trae a quien acaba de visitar o alarga su estancia.
+  void _synced() {
+    final sync = widget.sync;
+    if (!mounted || !widget.active || sync == null) return;
+    final summary = sync.summary;
+    if (summary.visitors == 0 && summary.boostedVisitors == _boostedVisitors) {
+      return;
+    }
+    _boostedVisitors = summary.boostedVisitors;
+    unawaited(_welcomeVisitors());
+  }
+
+  Future<void> _welcomeVisitors() async {
+    final load = widget.loadVisitors;
+    if (load == null || _loadingVisitors) return;
+    _loadingVisitors = true;
+    try {
+      final visitors = await load();
+      if (mounted) _visitors.add(visitors);
+    } catch (error) {
+      debugPrint('[HOME][VISITORS] $error');
+    } finally {
+      _loadingVisitors = false;
+    }
   }
 
   Widget _scenarioSceneView(ScenarioDefinition scene) {
@@ -2352,9 +2691,33 @@ class _ScenarioEditorScreenState extends State<ScenarioEditorScreen> {
     selectedObjectId: _selectedObjectId,
     onDuplicateSelected: _isHomeLayoutEditor ? null : _duplicateSelectedObject,
     onDeleteSelected: _deleteSelectedObject,
-    onCanvasTap: _onCanvasTap,
+    onCanvasTap: widget.previewing ? null : _onCanvasTap,
     onCanvasLongPress: _isHomeLayoutEditor ? null : _onCanvasLongPress,
+    gridCell: _selectedObjectId != null ? _gridCell : null,
+    visitors: _isHomeLayoutEditor ? _visitors : null,
+    materialBubbles: _isHomeLayoutEditor && !widget.previewing
+        ? widget.homeSimulation?.materialBubbles
+        : null,
+    onMaterialBubbleTap: _isHomeLayoutEditor && !widget.previewing
+        ? _collectMaterial
+        : null,
   );
+
+  /// Tocar el globito (o la mascota) pasa su material al contador.
+  PendingMaterial? _collectMaterial(String petId) {
+    final simulation = widget.homeSimulation;
+    var pending = simulation?.progress.pendingMaterial(petId);
+    if (simulation != null && pending?.material == HomeMaterial.oro) {
+      pending = PendingMaterial(
+        HomeMaterial.oro,
+        pending!.amount,
+        label: formatCoins(simulation.progress.bubbleGold),
+      );
+    }
+    if (simulation == null || !simulation.collectMaterial(petId)) return null;
+    widget.onHomeProgressChanged?.call();
+    return pending;
+  }
 
   Widget _homeLandExpansionButton() {
     final simulation = widget.homeSimulation;
@@ -2380,11 +2743,7 @@ class _ScenarioEditorScreenState extends State<ScenarioEditorScreen> {
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
-              const Icon(
-                Icons.add_location_alt_rounded,
-                color: factoryPlaqueText,
-                size: 15,
-              ),
+              const GameIcon(GameIcon.land, size: 22),
               const SizedBox(width: 3),
               WoodPlaqueText.content(
                 type: WoodPlaqueTextType.smallChip,
@@ -2416,6 +2775,53 @@ class _ScenarioEditorScreenState extends State<ScenarioEditorScreen> {
     }
     widget.onHomeProgressChanged?.call();
   }
+
+  /// Mientras carga, Home ya muestra sus controles en su sitio sobre el césped;
+  /// solo falta el terreno.
+  Widget _loadingBody() {
+    if (!_isHomeLayoutEditor) {
+      return const Center(child: CircularProgressIndicator());
+    }
+    return LayoutBuilder(
+      builder: (context, constraints) => Stack(
+        fit: StackFit.expand,
+        children: _homeOverlays(constraints.maxHeight),
+      ),
+    );
+  }
+
+  /// Botones flotantes de Home: la expansión del terreno y los materiales.
+  List<Widget> _homeOverlays(double viewportHeight) => [
+    if (widget.previewing)
+      Positioned(
+        top: 8,
+        right: 8,
+        child: _woodSquareButton(
+          tooltip: _spanish ? 'Salir de la vista' : 'Exit view',
+          onPressed: () => _setPreview(false),
+          image: GameIcon.hide,
+        ),
+      ),
+    if (_isHomeLayoutEditor && !widget.previewing)
+      Positioned(right: 12, bottom: 12, child: _homeLandExpansionButton()),
+    // Materiales que sueltan las mascotas, bajo los botones del Constructor. Se
+    // pueden esconder con la pestañita.
+    if (_isHomeLayoutEditor &&
+        !widget.previewing &&
+        widget.homeSimulation != null)
+      Positioned(
+        top: 8,
+        right: 6,
+        child: ConstrainedBox(
+          constraints: BoxConstraints(
+            maxHeight: math.max(0.0, viewportHeight - 80),
+          ),
+          child: SingleChildScrollView(
+            child: HomeMaterialsPanel(simulation: widget.homeSimulation!),
+          ),
+        ),
+      ),
+  ];
 
   Widget _previewPane(ScenarioDefinition scene) => LayoutBuilder(
     builder: (context, constraints) {
@@ -2450,6 +2856,10 @@ class _ScenarioEditorScreenState extends State<ScenarioEditorScreen> {
             scaleEnabled: true,
             constrained: false,
             clipBehavior: Clip.hardEdge,
+            onInteractionStart: (details) => _onCanvasDragStart(
+              _cameraController.toScene(details.localFocalPoint),
+            ),
+            onInteractionEnd: (_) => _onCanvasDragEnd(),
             onInteractionUpdate: (details) {
               if (_selectedObjectId != null && details.pointerCount == 1) {
                 _onCanvasDrag(
@@ -2463,12 +2873,7 @@ class _ScenarioEditorScreenState extends State<ScenarioEditorScreen> {
               child: _scenarioSceneView(scene),
             ),
           ),
-          if (_isHomeLayoutEditor)
-            Positioned(
-              right: 12,
-              bottom: 12,
-              child: _homeLandExpansionButton(),
-            ),
+          ..._homeOverlays(viewportSize.height),
         ],
       );
     },
@@ -2581,9 +2986,8 @@ class _ScenarioEditorScreenState extends State<ScenarioEditorScreen> {
                                 Positioned(
                                   top: 2,
                                   right: 2,
-                                  child: Icon(
-                                    Icons.check_circle_rounded,
-                                    color: Colors.white,
+                                  child: GameIcon(
+                                    GameIcon.check,
                                     size: math.min(24.0, previewHeight * .8),
                                   ),
                                 ),
@@ -2679,11 +3083,10 @@ class _ScenarioEditorScreenState extends State<ScenarioEditorScreen> {
                         Positioned(
                           top: verticalInset + 2,
                           right: horizontalInset + 2,
-                          child: Icon(
-                            Icons.check_circle_rounded,
-                            color: Colors.white,
-                            size: math.min(24.0, previewHeight * .8),
-                          ),
+                          child: GameIcon(
+                                    GameIcon.check,
+                                    size: math.min(24.0, previewHeight * .8),
+                                  ),
                         ),
                     ],
                   ),
@@ -3131,6 +3534,14 @@ class _ScenarioEditorScreenState extends State<ScenarioEditorScreen> {
             .toDouble();
       }
     }
+    // Sin objetos colocados se mide desde el centro del mundo.
+    if (!minimum.isFinite || !maximum.isFinite) {
+      final extentInWorld = horizontal
+          ? scene.worldSize.width
+          : scene.worldSize.height;
+      minimum = -extentInWorld * .5 / designExtent;
+      maximum = (extentInWorld * .5 - extent * designExtent) / designExtent;
+    }
     if (minimum > maximum) return (min: 0, max: 0);
     return (min: minimum, max: maximum);
   }
@@ -3166,163 +3577,15 @@ class _ScenarioEditorScreenState extends State<ScenarioEditorScreen> {
     required double max,
     required ValueChanged<double> onChanged,
     Axis axis = Axis.horizontal,
-  }) => Column(
-    crossAxisAlignment: CrossAxisAlignment.start,
-    children: [
-      Row(
-        children: [
-          Expanded(child: Text(label)),
-          _EditableSliderValue(
-            key: ValueKey(label),
-            label: label,
-            value: value,
-            min: min,
-            max: max,
-            spanish: _spanish,
-            onChanged: onChanged,
-          ),
-        ],
-      ),
-      WoodPlaqueSlider(
-        value: value.clamp(min, max).toDouble(),
-        min: min,
-        max: max,
-        onChanged: onChanged,
-        axis: axis,
-      ),
-    ],
+  }) => EditorSlider(
+    label: label,
+    value: value,
+    min: min,
+    max: max,
+    spanish: _spanish,
+    onChanged: onChanged,
+    axis: axis,
   );
-}
-
-class _EditableSliderValue extends StatefulWidget {
-  const _EditableSliderValue({
-    super.key,
-    required this.label,
-    required this.value,
-    required this.min,
-    required this.max,
-    required this.spanish,
-    required this.onChanged,
-  });
-
-  final String label;
-  final double value;
-  final double min;
-  final double max;
-  final bool spanish;
-  final ValueChanged<double> onChanged;
-
-  @override
-  State<_EditableSliderValue> createState() => _EditableSliderValueState();
-}
-
-class _EditableSliderValueState extends State<_EditableSliderValue> {
-  late final TextEditingController _controller;
-  late final FocusNode _focusNode;
-  bool _editing = false;
-
-  @override
-  void initState() {
-    super.initState();
-    _controller = TextEditingController(text: _formattedValue);
-    _focusNode = FocusNode()..addListener(_handleFocusChange);
-  }
-
-  @override
-  void didUpdateWidget(covariant _EditableSliderValue oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    if (!_editing && oldWidget.value != widget.value) {
-      _controller.text = _formattedValue;
-    }
-  }
-
-  String get _formattedValue => widget.value.toStringAsFixed(2);
-
-  void _beginEditing() {
-    final text = _formattedValue;
-    _controller.value = TextEditingValue(
-      text: text,
-      selection: TextSelection(baseOffset: 0, extentOffset: text.length),
-    );
-    setState(() => _editing = true);
-  }
-
-  void _handleFocusChange() {
-    if (!_focusNode.hasFocus && _editing) _finishEditing();
-  }
-
-  void _finishEditing() {
-    if (!_editing) return;
-    final parsed = double.tryParse(
-      _controller.text.trim().replaceAll(',', '.'),
-    );
-    final isValid =
-        parsed != null &&
-        parsed.isFinite &&
-        parsed >= widget.min &&
-        parsed <= widget.max;
-    final nextValue = isValid ? parsed : widget.value;
-
-    setState(() {
-      _editing = false;
-      _controller.text = nextValue.toStringAsFixed(2);
-    });
-    _focusNode.unfocus();
-    if (isValid && nextValue != widget.value) widget.onChanged(nextValue);
-  }
-
-  @override
-  void dispose() {
-    _focusNode.removeListener(_handleFocusChange);
-    _focusNode.dispose();
-    _controller.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    if (_editing) {
-      return SizedBox(
-        width: 56,
-        child: TextField(
-          controller: _controller,
-          focusNode: _focusNode,
-          autofocus: true,
-          textAlign: TextAlign.end,
-          textInputAction: TextInputAction.done,
-          keyboardType: TextInputType.numberWithOptions(
-            decimal: true,
-            signed: widget.min < 0,
-          ),
-          inputFormatters: [
-            FilteringTextInputFormatter.allow(RegExp(r'[-0-9.,]')),
-          ],
-          style: Theme.of(context).textTheme.labelMedium,
-          decoration: const InputDecoration(
-            isDense: true,
-            contentPadding: EdgeInsets.zero,
-            border: InputBorder.none,
-            enabledBorder: InputBorder.none,
-            focusedBorder: InputBorder.none,
-          ),
-          onSubmitted: (_) => _finishEditing(),
-          onEditingComplete: _finishEditing,
-        ),
-      );
-    }
-
-    return Tooltip(
-      message: widget.spanish ? 'Presiona para editar' : 'Tap to edit',
-      child: InkWell(
-        borderRadius: BorderRadius.circular(4),
-        onTap: _beginEditing,
-        child: Text(
-          _formattedValue,
-          style: Theme.of(context).textTheme.labelMedium,
-        ),
-      ),
-    );
-  }
 }
 
 class _EditableSceneNumber extends StatefulWidget {

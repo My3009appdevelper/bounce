@@ -2,6 +2,7 @@ import 'package:flutter/foundation.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../config/supabase_config.dart';
+import 'device_identity.dart';
 
 class SupabaseService {
   static bool _ready = false;
@@ -43,6 +44,9 @@ class SupabaseService {
       await Supabase.initialize(
         url: SupabaseConfig.url,
         publishableKey: SupabaseConfig.publishableKey,
+        // El servidor compara este id con el celular activo de la cuenta y
+        // rechaza guardados de los demás.
+        headers: {'x-device-id': await DeviceIdentity.id()},
       );
 
       _ready = true;

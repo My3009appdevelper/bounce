@@ -86,6 +86,9 @@ class SpecialBallBalance {
     return baseSize + (level - 1) * sizeIncrease;
   }
 
+  // Lo que mide la bola en Pets, en píxeles lógicos.
+  static double diameterAt(int level) => 16.5 / .85 * sizeAt(level);
+
   // Velocidad en píxeles lógicos por segundo.
   static double speedAt(int level) {
     return math.min(maxSpeed, baseSpeed + (level - 1) * speedIncrease);

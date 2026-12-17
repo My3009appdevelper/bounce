@@ -5,30 +5,27 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+import '../../../shared/widgets/game_icons.dart';
 import '../../../core/services/auth_service.dart';
 import '../../../core/services/supabase_service.dart';
 import '../../../shared/artwork/fruit_palette.dart';
 import '../../../shared/widgets/dialogs/bounce_dialog.dart';
+import '../../community/community_square_action_button.dart';
 import '../../../shared/widgets/wood_plaque_text_form_field.dart';
 import '../data/player_profile_repository.dart';
 import '../data/player_save_sync_coordinator.dart';
+import 'character_selector.dart';
+import 'google_login_button.dart';
 
 class PlayerProfileDialog extends StatefulWidget {
   const PlayerProfileDialog({
     super.key,
-    this.signedOut = false,
-    this.onAuthenticated,
     this.cloudSaveStatus,
     this.onSyncCloudSave,
-    this.cloudSaveEnabled = true,
   });
 
-  final bool signedOut;
-  final VoidCallback? onAuthenticated;
   final ValueListenable<PlayerSaveCloudStatus>? cloudSaveStatus;
   final VoidCallback? onSyncCloudSave;
-  final bool cloudSaveEnabled;
-
   @override
   State<PlayerProfileDialog> createState() => _PlayerProfileDialogState();
 }
@@ -43,28 +40,30 @@ class _PlayerProfileDialogState extends State<PlayerProfileDialog>
   bool _saving = false;
   bool _linking = false;
   bool _signingIn = false;
-  bool _sessionRestored = false;
   bool _oauthWaiting = false;
+  bool _lastOAuthWasLink = false;
+  // Cada intento de Google tiene su número: un regreso viejo no pisa al nuevo.
+  int _oauthAttempt = 0;
   bool _googleLinked = false;
   String? _savedUsername;
+  int? _savedCharacter;
+  int? _character;
   String? _status;
   String? _error;
   String? _userId;
   String? _email;
 
   bool get _spanish => Localizations.localeOf(context).languageCode == 'es';
-  bool get _signedOut => widget.signedOut && !_sessionRestored;
+  bool get _busy => _linking || _signingIn;
+  bool get _nameChanged =>
+      _savedUsername != null && _nameController.text.trim() != _savedUsername;
+  bool get _characterChanged => _character != _savedCharacter;
 
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
-    if (_signedOut) {
-      _loading = false;
-      unawaited(_listenForSignIn());
-    } else {
-      unawaited(_loadProfile());
-    }
+    unawaited(_loadProfile());
   }
 
   @override
@@ -79,17 +78,56 @@ class _PlayerProfileDialogState extends State<PlayerProfileDialog>
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state != AppLifecycleState.resumed || !_oauthWaiting) return;
     _oauthWaiting = false;
-    Future<void>.delayed(const Duration(milliseconds: 500), () {
-      if (!mounted || _googleLinked) return;
-      setState(() {
-        _linking = false;
-        _signingIn = false;
-        _status = _text(
-          'Google sign-in was not completed.',
-          'No se completó el acceso con Google.',
-        );
-      });
+    unawaited(
+      _checkGoogleReturn(wasLinking: _lastOAuthWasLink, attempt: _oauthAttempt),
+    );
+  }
+
+  /// Decide qué pasó al volver de Google: vinculó, ingresó o se canceló.
+  Future<void> _checkGoogleReturn({
+    required bool wasLinking,
+    required int attempt,
+  }) async {
+    // El callback de Google puede llegar un poco después de volver a la app.
+    await Future<void>.delayed(const Duration(seconds: 2));
+    if (!mounted || attempt != _oauthAttempt) return;
+
+    User? user;
+    try {
+      user = (await SupabaseService.client.auth.getUser()).user;
+    } catch (error, stackTrace) {
+      debugPrint('[PROFILE][GOOGLE_RETURN] $error');
+      debugPrintStack(stackTrace: stackTrace);
+    }
+    if (!mounted) return;
+
+    setState(() {
+      _linking = false;
+      _signingIn = false;
     });
+    _applyAuthenticatedUser(user ?? SupabaseService.client.auth.currentUser);
+
+    final linked =
+        user != null && !user.isAnonymous && _hasGoogleIdentity(user);
+    if (linked) return;
+    // Si la cuenta ya era de otro jugador, AuthService entra con ella solo.
+    if (wasLinking) return;
+    setState(() {
+      _status = _text(
+        'Google sign-in was not completed.',
+        'No se completó el acceso con Google.',
+      );
+    });
+  }
+
+  /// La cuenta de Google ya pertenece a otro jugador. El mismo botón entra
+  /// con ella, sin preguntar antes. Solo se hace una vez por intento de vincular.
+  Future<void> _continueWithExistingGoogleAccount() async {
+    if (!mounted || !_lastOAuthWasLink) return;
+    _lastOAuthWasLink = false;
+    _oauthWaiting = false;
+    setState(() => _linking = false);
+    await _signInWithExistingGoogleAccount();
   }
 
   Future<void> _loadProfile() async {
@@ -115,6 +153,7 @@ class _PlayerProfileDialogState extends State<PlayerProfileDialog>
         _googleLinked = googleLinked;
         _loading = false;
       });
+      await _loadCharacter();
     } catch (error, stackTrace) {
       debugPrint('[PROFILE][LOAD] $error');
       debugPrintStack(stackTrace: stackTrace);
@@ -129,17 +168,17 @@ class _PlayerProfileDialogState extends State<PlayerProfileDialog>
     }
   }
 
-  Future<void> _listenForSignIn() async {
+  /// Aparte del nombre: si falla, el perfil se abre igual sin el selector.
+  Future<void> _loadCharacter() async {
     try {
-      await SupabaseService.initialize();
-      final auth = SupabaseService.client.auth;
-      _profiles = PlayerProfileRepository();
-      _authSubscription ??= auth.onAuthStateChange.listen(_onAuthStateChanged);
-      if (auth.currentUser != null) {
-        _applyAuthenticatedUser(auth.currentUser);
-      }
+      final character = await _profiles.loadCharacter();
+      if (!mounted) return;
+      setState(() {
+        _savedCharacter = character;
+        _character = character;
+      });
     } catch (error, stackTrace) {
-      debugPrint('[PROFILE][AUTH_LISTENER] $error');
+      debugPrint('[PROFILE][CHARACTER] $error');
       debugPrintStack(stackTrace: stackTrace);
     }
   }
@@ -149,12 +188,10 @@ class _PlayerProfileDialogState extends State<PlayerProfileDialog>
 
   void _applyAuthenticatedUser(User? user) {
     final linked = _hasGoogleIdentity(user);
-    final restoredSession = _signedOut && user != null;
     final switchedPlayer = !_loading && user != null && user.id != _userId;
     if (!mounted) return;
 
     setState(() {
-      if (restoredSession) _sessionRestored = true;
       _googleLinked = linked;
       if (linked) _oauthWaiting = false;
       _linking = linked ? false : _linking;
@@ -169,15 +206,9 @@ class _PlayerProfileDialogState extends State<PlayerProfileDialog>
             'Google name loaded. Save it to show it in the community ranking.',
             'Se cargó el nombre de Google. Guárdalo para mostrarlo en la clasificación.',
           );
-        } else {
-          _status = _text(
-            'Google account linked to this player.',
-            'Cuenta de Google vinculada a este jugador.',
-          );
         }
       }
     });
-    if (restoredSession) widget.onAuthenticated?.call();
     if (switchedPlayer) unawaited(_reloadProfileForCurrentPlayer());
   }
 
@@ -194,6 +225,7 @@ class _PlayerProfileDialogState extends State<PlayerProfileDialog>
             ? suggested
             : saved;
       });
+      await _loadCharacter();
     } catch (error, stackTrace) {
       debugPrint('[PROFILE][RELOAD] $error');
       debugPrintStack(stackTrace: stackTrace);
@@ -207,16 +239,18 @@ class _PlayerProfileDialogState extends State<PlayerProfileDialog>
       _status = null;
     });
 
+    _lastOAuthWasLink = true;
+    _oauthAttempt++;
     try {
-      final launched = await AuthService.linkGoogleIdentity();
+      final launched = await AuthService.continueWithGoogle();
       if (!mounted) return;
       setState(() {
         _oauthWaiting = launched;
         _linking = launched;
         _status = launched
             ? _text(
-                'Continue with Google, then return to Bounce Factory.',
-                'Continúa con Google y después vuelve a Bounce Factory.',
+                'Sign in with Google, then return to Bounce Factory.',
+                'Ingresa con Google y después vuelve a Bounce Factory.',
               )
             : _text(
                 'Google could not be opened. Check the Supabase provider setup.',
@@ -233,6 +267,10 @@ class _PlayerProfileDialogState extends State<PlayerProfileDialog>
           message.contains('identity is already');
       final notConfigured =
           message.contains('provider') || message.contains('identity linking');
+      if (alreadyUsed) {
+        unawaited(_continueWithExistingGoogleAccount());
+        return;
+      }
       setState(() {
         _linking = false;
         _oauthWaiting = false;
@@ -251,6 +289,46 @@ class _PlayerProfileDialogState extends State<PlayerProfileDialog>
                 'No se pudo vincular Google. Revisa tu conexión e inténtalo de nuevo.',
               );
       });
+    }
+  }
+
+  /// Guarda lo que cambió: el personaje, el nombre o ambos.
+  Future<void> _saveProfile() async {
+    if (_characterChanged && !await _saveCharacter()) return;
+    if (mounted && _nameChanged) await _saveUsername();
+  }
+
+  Future<bool> _saveCharacter() async {
+    final character = _character!;
+    setState(() {
+      _saving = true;
+      _error = null;
+      _status = null;
+    });
+    try {
+      await _profiles.updateCharacter(character);
+      if (!mounted) return false;
+      setState(() {
+        _savedCharacter = character;
+        _saving = false;
+        _status = _text(
+          'Saved. Your friends will see this character.',
+          'Guardado. Tus amigos verán este personaje.',
+        );
+      });
+      return true;
+    } catch (error, stackTrace) {
+      debugPrint('[PROFILE][SAVE_CHARACTER] $error');
+      debugPrintStack(stackTrace: stackTrace);
+      if (!mounted) return false;
+      setState(() {
+        _saving = false;
+        _error = _text(
+          'The character could not be saved. Check your connection and try again.',
+          'No se pudo guardar el personaje. Revisa tu conexión e inténtalo de nuevo.',
+        );
+      });
+      return false;
     }
   }
 
@@ -299,33 +377,9 @@ class _PlayerProfileDialogState extends State<PlayerProfileDialog>
   }
 
   Future<void> _signInWithExistingGoogleAccount() async {
-    final confirmed = _signedOut
-        ? true
-        : await showDialog<bool>(
-            context: context,
-            builder: (context) => BounceAlertDialog(
-              title: Text(
-                _text('Use a Google account', 'Usar una cuenta de Google'),
-              ),
-              content: Text(
-                _text(
-                  'This switches to another player account. Accounts are never merged. If this Google account already has a saved game, you will choose between keeping this device\'s progress or using the cloud save. If you choose the cloud save, this device\'s guest progress is replaced. If the Google account has no saved game, this device\'s progress is saved to it.',
-                  'Esto cambia a otra cuenta de jugador. Las cuentas nunca se combinan. Si esta cuenta de Google ya tiene una partida guardada, podrás elegir entre conservar el progreso de este dispositivo o usar la partida de la nube. Si eliges la nube, el progreso de invitado de este dispositivo se reemplaza. Si la cuenta de Google no tiene partida, el progreso de este dispositivo se guardará en ella.',
-                ),
-              ),
-              actions: [
-                WoodPlaqueDialogButton(
-                  label: _text('Cancel', 'Cancelar'),
-                  onPressed: () => Navigator.pop(context, false),
-                ),
-                WoodPlaqueDialogButton(
-                  label: _text('Continue', 'Continuar'),
-                  onPressed: () => Navigator.pop(context, true),
-                ),
-              ],
-            ),
-          );
-    if (confirmed != true || !mounted) return;
+    _lastOAuthWasLink = false;
+    _oauthAttempt++;
+    if (!mounted) return;
 
     setState(() {
       _signingIn = true;
@@ -340,8 +394,8 @@ class _PlayerProfileDialogState extends State<PlayerProfileDialog>
         _signingIn = launched;
         _status = launched
             ? _text(
-                'Continue with Google, then return to Bounce Factory.',
-                'Continúa con Google y después vuelve a Bounce Factory.',
+                'Sign in with Google, then return to Bounce Factory.',
+                'Ingresa con Google y después vuelve a Bounce Factory.',
               )
             : _text(
                 'Google could not be opened. Check the Supabase provider setup.',
@@ -363,67 +417,8 @@ class _PlayerProfileDialogState extends State<PlayerProfileDialog>
     }
   }
 
-  Future<void> _continueAsGuest() async {
-    setState(() {
-      _signingIn = true;
-      _error = null;
-    });
-    try {
-      await AuthService.ensureSession();
-      if (!mounted) return;
-      setState(() {
-        _sessionRestored = true;
-        _signingIn = false;
-        _status = _text(
-          'Guest session restored.',
-          'Se restauró la sesión de invitado.',
-        );
-      });
-      widget.onAuthenticated?.call();
-      unawaited(_loadProfile());
-    } catch (error, stackTrace) {
-      debugPrint('[PROFILE][GUEST_SIGN_IN] $error');
-      debugPrintStack(stackTrace: stackTrace);
-      if (!mounted) return;
-      setState(() {
-        _signingIn = false;
-        _error = _text(
-          'The guest session could not be restored.',
-          'No se pudo restaurar la sesión de invitado.',
-        );
-      });
-    }
-  }
-
   @override
   Widget build(BuildContext context) {
-    if (_signedOut) {
-      return BounceAlertDialog(
-        title: Text(_text('Profile', 'Perfil')),
-        content: Text(
-          _text(
-            'You are signed out. Sign in with Google or continue as a guest.',
-            'La sesión está cerrada. Ingresa con Google o continúa como invitado.',
-          ),
-        ),
-        actions: [
-          WoodPlaqueDialogButton(
-            label: _signingIn
-                ? _text('Opening Google…', 'Abriendo Google…')
-                : _text('Sign in with Google', 'Ingresar con Google'),
-            icon: Icons.login_rounded,
-            onPressed: _signingIn ? null : _signInWithExistingGoogleAccount,
-          ),
-          WoodPlaqueDialogButton(
-            label: _text('Continue as guest', 'Continuar como invitado'),
-            onPressed: _signingIn ? null : _continueAsGuest,
-          ),
-        ],
-      );
-    }
-
-    final hasChanges =
-        _savedUsername != null && _nameController.text.trim() != _savedUsername;
     return BounceAlertDialog(
       title: Text(_text('Profile', 'Perfil')),
       maxWidth: 430,
@@ -431,45 +426,29 @@ class _PlayerProfileDialogState extends State<PlayerProfileDialog>
       content: _content(context),
       actions: [
         if (!_loading && !_googleLinked)
-          WoodPlaqueDialogButton(
-            label: _linking
-                ? _text('Opening Google…', 'Abriendo Google…')
-                : _text('Link Google', 'Vincular Google'),
-            icon: Icons.account_circle_outlined,
-            onPressed: _linking || _signingIn || _saving ? null : _linkGoogle,
+          GoogleLoginButton(
+            busy: _linking || _signingIn,
+            onPressed: _busy || _saving ? null : _linkGoogle,
           ),
-        if (!_loading && !_googleLinked)
-          WoodPlaqueDialogButton(
-            label: _signingIn
-                ? _text('Opening Google…', 'Abriendo Google…')
-                : _text('Sign in with Google', 'Ingresar con Google'),
-            icon: Icons.login_rounded,
-            onPressed: _linking || _signingIn || _saving
-                ? null
-                : _signInWithExistingGoogleAccount,
-          ),
-        if (!_loading && !_signedOut)
-          WoodPlaqueDialogButton(
-            label: _saving
+        if (!_loading)
+          CommunitySquareActionButton(
+            image: GameIcon.save,
+            tooltip: _saving
                 ? _text('Saving…', 'Guardando…')
-                : _text('Save name', 'Guardar nombre'),
-            icon: Icons.save_outlined,
-            onPressed: _saving || _linking || _signingIn || !hasChanges
-                ? null
-                : _saveUsername,
+                : _text('Save', 'Guardar'),
+            onPressed: (_nameChanged || _characterChanged) && !_saving && !_busy
+                ? _saveProfile
+                : null,
           ),
-        if (!_loading &&
-            _googleLinked &&
-            widget.cloudSaveEnabled &&
-            widget.cloudSaveStatus != null)
+        if (!_loading && _googleLinked && widget.cloudSaveStatus != null)
           ValueListenableBuilder<PlayerSaveCloudStatus>(
             valueListenable: widget.cloudSaveStatus!,
-            builder: (context, status, _) => WoodPlaqueDialogButton(
-              label: status == PlayerSaveCloudStatus.syncing
+            builder: (context, status, _) => CommunitySquareActionButton(
+              icon: Icons.cloud_sync_outlined,
+              tooltip: status == PlayerSaveCloudStatus.syncing
                   ? _text('Syncing…', 'Sincronizando…')
                   : _text('Sync now', 'Sincronizar ahora'),
-              icon: Icons.cloud_sync_outlined,
-              onPressed: status == PlayerSaveCloudStatus.syncing
+              onPressed: status == PlayerSaveCloudStatus.syncing || _busy
                   ? null
                   : widget.onSyncCloudSave,
             ),
@@ -489,14 +468,32 @@ class _PlayerProfileDialogState extends State<PlayerProfileDialog>
       color: FactoryPalette.plaqueText,
       fontWeight: FontWeight.w800,
     );
-
     return Column(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
+        // El plaque mide 320 px fijos: se escala para caber en pantallas chicas.
+        FittedBox(fit: BoxFit.scaleDown, child: _nameField(context)),
+        const SizedBox(height: 10),
+        if (_character case final character?) ...[
+          Text(
+            _text('Your visiting character', 'Tu personaje de visita'),
+            textAlign: TextAlign.center,
+            style: labelStyle,
+          ),
+          const SizedBox(height: 4),
+          CharacterSelector(
+            selected: character,
+            spanish: _spanish,
+            onSelected: _saving
+                ? null
+                : (value) => setState(() => _character = value),
+          ),
+          const SizedBox(height: 10),
+        ],
         Text(
           _googleLinked
-              ? _text('Google account linked', 'Cuenta de Google vinculada')
+              ? _text('Google account', 'Cuenta de Google')
               : _text('Guest player', 'Jugador invitado'),
           textAlign: TextAlign.center,
           style: labelStyle,
@@ -505,22 +502,7 @@ class _PlayerProfileDialogState extends State<PlayerProfileDialog>
           const SizedBox(height: 2),
           Text(email, textAlign: TextAlign.center),
         ],
-        if (_googleLinked && !widget.cloudSaveEnabled) ...[
-          const SizedBox(height: 8),
-          Text(
-            _text(
-              'Cloud save is disabled for the laboratory profile.',
-              'El guardado en la nube está desactivado para el perfil de laboratorio.',
-            ),
-            textAlign: TextAlign.center,
-            style: Theme.of(
-              context,
-            ).textTheme.bodySmall?.copyWith(color: FactoryPalette.plaqueMuted),
-          ),
-        ],
-        if (_googleLinked &&
-            widget.cloudSaveEnabled &&
-            widget.cloudSaveStatus != null) ...[
+        if (_googleLinked && widget.cloudSaveStatus != null) ...[
           const SizedBox(height: 8),
           ValueListenableBuilder<PlayerSaveCloudStatus>(
             valueListenable: widget.cloudSaveStatus!,
@@ -533,57 +515,6 @@ class _PlayerProfileDialogState extends State<PlayerProfileDialog>
             ),
           ),
         ],
-        if (_userId case final userId?) ...[
-          const SizedBox(height: 6),
-          SelectableText(
-            '${_text('Player ID', 'ID del jugador')}: $userId',
-            textAlign: TextAlign.center,
-            style: Theme.of(
-              context,
-            ).textTheme.bodySmall?.copyWith(color: FactoryPalette.plaqueMuted),
-          ),
-        ],
-        const SizedBox(height: 12),
-        Text(
-          _text(
-            'Name shown in the community ranking',
-            'Nombre en la clasificación de la comunidad',
-          ),
-          textAlign: TextAlign.center,
-          style: labelStyle,
-        ),
-        const SizedBox(height: 4),
-        WoodPlaqueTextFormField(
-          fieldKey: const ValueKey('player-profile-username'),
-          controller: _nameController,
-          plaqueType: WoodPlaqueTextFormFieldType.longRectangle,
-          maxLines: 1,
-          enabled: !_saving && !_linking && !_signingIn,
-          textInputAction: TextInputAction.done,
-          inputFormatters: [
-            LengthLimitingTextInputFormatter(
-              PlayerProfileRepository.maxUsernameLength,
-            ),
-            FilteringTextInputFormatter.deny(RegExp(r'[\r\n]')),
-          ],
-          style: Theme.of(context).textTheme.titleMedium?.copyWith(
-            color: FactoryPalette.plaqueText,
-            fontWeight: FontWeight.w800,
-          ),
-          onChanged: (_) => setState(() {}),
-          decoration: InputDecoration(
-            hintText: _text('Your name', 'Tu nombre'),
-            helperText: _text(
-              'Up to 24 characters. Other players can see it.',
-              'Hasta 24 caracteres. Los demás jugadores podrán verlo.',
-            ),
-            helperMaxLines: 2,
-            helperStyle: const TextStyle(color: FactoryPalette.plaqueMuted),
-          ),
-          onEditingComplete: _nameController.text.trim() != _savedUsername
-              ? _saveUsername
-              : null,
-        ),
         if (_status != null) ...[
           const SizedBox(height: 6),
           Text(
@@ -600,11 +531,52 @@ class _PlayerProfileDialogState extends State<PlayerProfileDialog>
             style: const TextStyle(color: Color(0xffffd9d3)),
           ),
         ],
+        if (_userId case final userId?) ...[
+          const SizedBox(height: 6),
+          SelectableText(
+            '${_text('Player ID', 'ID del jugador')}: $userId',
+            textAlign: TextAlign.center,
+            style: Theme.of(
+              context,
+            ).textTheme.bodySmall?.copyWith(color: FactoryPalette.plaqueMuted),
+          ),
+        ],
         if (user == null)
           Text(_text('No active player session.', 'No hay una sesión activa.')),
       ],
     );
   }
+
+  Widget _nameField(BuildContext context) => WoodPlaqueTextFormField(
+    fieldKey: const ValueKey('player-profile-username'),
+    controller: _nameController,
+    plaqueType: WoodPlaqueTextFormFieldType.longRectangle,
+    maxLines: 1,
+    enabled: !_saving && !_linking && !_signingIn,
+    textInputAction: TextInputAction.done,
+    inputFormatters: [
+      LengthLimitingTextInputFormatter(
+        PlayerProfileRepository.maxUsernameLength,
+      ),
+      FilteringTextInputFormatter.deny(RegExp(r'[\r\n]')),
+    ],
+    style: Theme.of(context).textTheme.titleMedium?.copyWith(
+      color: FactoryPalette.plaqueText,
+      fontWeight: FontWeight.w800,
+    ),
+    onChanged: (_) => setState(() {}),
+    decoration: InputDecoration(
+      hintText: _text('Your name', 'Tu nombre'),
+      helperText: _text(
+        'Other players will be able to see it.',
+        'Los demás jugadores podrán verlo.',
+      ),
+      helperStyle: const TextStyle(color: FactoryPalette.plaqueMuted),
+    ),
+    onEditingComplete: _nameController.text.trim() != _savedUsername
+        ? _saveUsername
+        : null,
+  );
 
   bool _hasGoogleIdentity(User? user) =>
       user?.identities?.any((identity) => identity.provider == 'google') ??

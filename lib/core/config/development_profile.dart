@@ -40,7 +40,12 @@ class DevelopmentProfile {
   /// all existing screens exercise their normal code paths.
   static Progress createLaboratoryProgress({FloorCatalog? catalog}) {
     final campaign = catalog ?? defaultFloorCatalog;
-    final completedArtworkIds = [for (final art in campaign.products) art.id];
+    // Solo los pisos que se abren sin cosechar.
+    final products = [
+      for (final floor in campaign.floors)
+        if (floor.requiredHarvests == 0) ...floor.products,
+    ];
+    final completedArtworkIds = [for (final art in products) art.id];
     final backgrounds = {
       for (final floor in campaign.floors) floor.id: floor.backgroundCells,
     };
@@ -63,7 +68,7 @@ class DevelopmentProfile {
           },
         },
     };
-    final lastArtwork = campaign.products.last;
+    final lastArtwork = products.last;
 
     final save = <String, dynamic>{
       'homeConstruction': {
@@ -78,7 +83,7 @@ class DevelopmentProfile {
       'backgroundCells': backgrounds,
       'marketTimeline': const <dynamic>[],
       'lastTruckFruit': const <String, String>{},
-      'fruitStands': [for (final art in campaign.products) _standFor(art)],
+      'fruitStands': [for (final art in products) _standFor(art)],
       'cargoPricingVersion': 3,
       'coloredBalls': [
         for (var index = 0; index < _coloredBallPurchases; index++)
@@ -154,15 +159,22 @@ class DevelopmentProfile {
       'marketTimeline': const <dynamic>[],
       'lastTruckFruit': const <String, String>{},
       'fruitStands': [
-        for (final art in campaign.products) _unlockedStandFor(art),
+        for (final floor in campaign.floors)
+          if (floor.requiredHarvests == 0)
+            for (final art in floor.products) _unlockedStandFor(art),
       ],
-      'cargoPricingVersion': 3,
+      // Al día, para que no reemplace un balance elegido a propósito.
+      'cargoPricingVersion': 6,
       'coloredBalls': [
         {'pigment': firstFruit.mainPigment.name},
       ],
       'canvasProgress': 0,
       'pigments': const <String, int>{},
-      'completedArtworkIds': [for (final art in campaign.products) art.id],
+      'completedArtworkIds': [
+        for (final floor in campaign.floors)
+          if (floor.requiredHarvests == 0)
+            for (final art in floor.products) art.id,
+      ],
       'currentArtworkId': '',
       'legacyCompletedArt': 0,
       'classicCompletedArt': 0,
