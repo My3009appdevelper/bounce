@@ -14,14 +14,14 @@ import '../../../shared/widgets/wood_plaque_config.dart';
 
 String marketOrderSprite(MarketOrderKind kind, {int customer = 1}) =>
     switch (kind) {
-      MarketOrderKind.retail => 'assets/images/vehicles/cliente$customer.webp',
-      MarketOrderKind.truck => 'assets/images/vehicles/auto1.webp',
-      MarketOrderKind.ship => 'assets/images/vehicles/camion1.webp',
-      MarketOrderKind.train => 'assets/images/vehicles/tren1.webp',
-      MarketOrderKind.plane => 'assets/images/vehicles/avion1.webp',
-      MarketOrderKind.cruise => 'assets/images/vehicles/crucero1.webp',
-      MarketOrderKind.rocket => 'assets/images/vehicles/cohete1.webp',
-      MarketOrderKind.spaceship => 'assets/images/vehicles/nave1.webp',
+      MarketOrderKind.retail => 'assets/images/edificio/clientes/cliente$customer.webp',
+      MarketOrderKind.truck => 'assets/images/edificio/vehiculos/auto1.webp',
+      MarketOrderKind.ship => 'assets/images/edificio/vehiculos/camion1.webp',
+      MarketOrderKind.train => 'assets/images/edificio/vehiculos/tren1.webp',
+      MarketOrderKind.plane => 'assets/images/edificio/vehiculos/avion1.webp',
+      MarketOrderKind.cruise => 'assets/images/edificio/vehiculos/crucero1.webp',
+      MarketOrderKind.rocket => 'assets/images/edificio/vehiculos/cohete1.webp',
+      MarketOrderKind.spaceship => 'assets/images/edificio/vehiculos/nave1.webp',
     };
 String marketName(MarketOrderKind kind, bool spanish) => switch (kind) {
   MarketOrderKind.retail => spanish ? 'Cliente' : 'Customer',

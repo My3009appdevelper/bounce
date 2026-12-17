@@ -9,7 +9,7 @@ import '../domain/gacha_machine_layout.dart';
 class GachaArt {
   const GachaArt._();
 
-  static const _folder = 'assets/images/gachas';
+  static const _folder = 'assets/images/maquina';
 
   /// El boleto que indica cuántos se tienen.
   static const ticket = '$_folder/boleto_dorado.webp';

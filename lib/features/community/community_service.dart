@@ -3,6 +3,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 
 import '../../core/services/auth_service.dart';
 import '../../core/services/supabase_service.dart';
+import '../pets/catalog/pet_catalog.dart';
 
 class CommunityRpcUnavailableException implements Exception {
   const CommunityRpcUnavailableException(this.name, this.cause);
@@ -123,11 +124,26 @@ class CommunityService {
     String room,
     Map<String, int> pixels,
     String request,
-  ) => _rpcOrUnavailable('assign_community_pets', {
-    'p_room_id': room,
-    'p_pet_pixels': pixels,
-    'p_request_id': request,
-  });
+  ) async {
+    await _registerPets();
+    return _rpcOrUnavailable('assign_community_pets', {
+      'p_room_id': room,
+      'p_pet_pixels': pixels,
+      'p_request_id': request,
+    });
+  }
+
+  /// El catálogo de mascotas es el del juego: se le avisa al servidor de las
+  /// que haya. Si falla, las que ya conoce se pueden mandar igual.
+  Future<void> _registerPets() async {
+    try {
+      await _rpcOrUnavailable('register_community_pets', {
+        'p_pets': {for (final pet in homePets) pet.id: pet.basePixels},
+      });
+    } catch (error) {
+      debugPrint('[COMMUNITY][PETS] $error');
+    }
+  }
 
   Future<dynamic> recallPet(String assignmentId) => _rpcOrUnavailable(
     'recall_community_pet',

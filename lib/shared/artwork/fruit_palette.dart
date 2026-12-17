@@ -24,7 +24,7 @@ abstract final class FactoryPalette {
     'papaya': Color(0xfff18c38),
     'watermelon': Color(0xffe85e70),
     'jackfruit': Color(0xffa2a34d),
-    'wheat': Color(0xffe0b552),
+    'garlic': Color(0xffebdcc3),
     'radish': Color(0xffd8455e),
     'carrot': Color(0xfff08a24),
     'potato': Color(0xffc19a5b),
@@ -37,7 +37,7 @@ abstract final class FactoryPalette {
     'eggplant': Color(0xff6a3d9a),
     'broccoli': Color(0xff4e8f3a),
     'cauliflower': Color(0xffe8e2c4),
-    'corn': Color(0xfff2c43d),
+    'beet': Color(0xffa3275c),
     'pumpkin': Color(0xffee7b23),
   };
   static FruitColors fruit(PixelArt art) =>

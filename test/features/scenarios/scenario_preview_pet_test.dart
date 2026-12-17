@@ -46,7 +46,7 @@ void main() {
       name: 's',
       seed: 1,
       backgroundColor: '#7a9c3f',
-      groundAsset: 'assets/images/backgrounds/cesped_sakura.webp',
+      groundAsset: 'assets/images/hogar/cespedes/cesped_sakura.webp',
       objects: [object],
     );
     Widget view({PetDefinition? pet, double fill = .5}) => MaterialApp(

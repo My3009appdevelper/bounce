@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import '../../factory/domain/progress.dart';
 import '../../materials/domain/home_material.dart';
 import '../../pets/catalog/pet_catalog.dart';
+import 'floor_orbs.dart';
 
 /// Balance de los boletos y las estrellas.
 class GachaBalance {
@@ -57,15 +58,37 @@ class GachaPull {
     required this.pet,
     required this.shards,
     required this.isNew,
+    this.orb,
   });
 
   final PetDefinition pet;
+
+  /// El orbe que salió junto con la mascota; `null` si ya todos los abiertos
+  /// están al máximo.
+  final OrbPull? orb;
 
   /// Pedazos que dio este boleto.
   final int shards;
 
   /// Con este boleto se consiguió la mascota.
   final bool isNew;
+}
+
+/// El orbe de un boleto.
+class OrbPull {
+  const OrbPull({required this.definition, required this.copies});
+
+  final FloorOrbDefinition definition;
+
+  /// Veces que se ha sacado, contando esta.
+  final int copies;
+
+  String get floorId => definition.floorId;
+  bool get isNew => copies == 1;
+  OrbTier get tier => OrbBalance.tierFor(copies);
+
+  /// Con este boleto cambió de nivel.
+  bool get leveledUp => !isNew && tier != OrbBalance.tierFor(copies - 1);
 }
 
 extension PetGacha on Progress {
@@ -120,7 +143,8 @@ extension PetGacha on Progress {
     if (availableTickets <= 0) return null;
     final candidates = [
       for (final pet in homePets)
-        if (petStars(pet) < GachaBalance.maxStars) pet,
+        if (petStars(pet) < GachaBalance.maxStars && (!pet.vip || ownsPet(pet)))
+          pet,
     ];
     if (candidates.isEmpty) return null;
 
@@ -149,7 +173,28 @@ extension PetGacha on Progress {
     } else {
       gachaTickets--;
     }
-    return GachaPull(pet: pet, shards: shards, isNew: isNew);
+    return GachaPull(
+      pet: pet,
+      shards: shards,
+      isNew: isNew,
+      orb: _drawOrb(random),
+    );
+  }
+
+  /// El orbe de uno de los pisos ya abiertos alguna vez, entre los que no
+  /// están al máximo.
+  OrbPull? _drawOrb(math.Random random) {
+    final candidates = [
+      for (final floor in catalog.floors)
+        if (floor.requiredHarvests <= harvests)
+          if (floorOrbById(floor.id) case final orb?)
+            if ((floorOrbs[orb.floorId] ?? 0) < OrbBalance.maxCopies) orb,
+    ];
+    if (candidates.isEmpty) return null;
+    final orb = candidates[random.nextInt(candidates.length)];
+    final copies = (floorOrbs[orb.floorId] ?? 0) + 1;
+    floorOrbs[orb.floorId] = copies;
+    return OrbPull(definition: orb, copies: copies);
   }
 
   /// Conseguirla es tenerla a nivel 1.
@@ -158,6 +203,17 @@ extension PetGacha on Progress {
     pet.basePixels - homeConstruction(pet.id),
     pet.basePixels,
   );
+
+  /// Entrega las mascotas VIP que falten. `true` si dio alguna.
+  bool unlockVipPet() {
+    var given = false;
+    for (final pet in homePets) {
+      if (!pet.vip || ownsPet(pet)) continue;
+      _unlockPet(pet);
+      given = true;
+    }
+    return given;
+  }
 
   /// Da las mascotas de las que ya se tenían pedazos sueltos, de cuando hacían
   /// falta varios para conseguirlas.

@@ -98,10 +98,7 @@ void main() {
       );
       addTearDown(home.dispose);
 
-      expect(
-        pendingHomeConstructions(home, gameFloorById('farm')),
-        isEmpty,
-      );
+      expect(pendingHomeConstructions(home, gameFloorById('farm')), isEmpty);
     });
   });
 
@@ -124,7 +121,7 @@ void main() {
             alignment: Alignment.bottomCenter,
             child: SizedBox(
               width: 360,
-              height: HomePetStrip.heightFor(hasConstructions: true),
+              height: HomePetStrip.height,
               child: HomePetStrip(
                 simulation: home,
                 workingCommunityPetIds: working,
@@ -160,7 +157,7 @@ void main() {
     expect(emblem.imagePath, scenarioAssetById(_hamsterSecond.assetId)!.path);
     expect(emblem.totalPixels, 20);
     expect(emblem.progress.value, 0);
-    expect(find.text('0%'), findsOneWidget);
+    expect(find.textContaining('%'), findsNothing);
 
     home.advance(40); // termina la segunda
     await tester.pump();

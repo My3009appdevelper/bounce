@@ -4,12 +4,15 @@ import 'dart:math' as math;
 import '../../../core/formatting/economy_amount.dart';
 import '../catalog/floor_catalog.dart';
 import '../../materials/domain/home_material.dart';
+import '../game/planting_bed.dart';
+import '../../gacha/domain/floor_orbs.dart';
 import '../../gacha/domain/gacha.dart';
 import '../../missions/domain/mission.dart';
 import '../../pets/catalog/pet_catalog.dart';
 import '../../shop/domain/building_shop_catalog.dart';
 import '../../settings/domain/game_balance.dart';
 import '../../../shared/artwork/pixel_art.dart';
+import 'retired_artworks.dart';
 
 enum Upgrade {
   ball,
@@ -459,6 +462,158 @@ class Progress {
   /// Pedazos juntados de cada mascota (por id), de los boletos.
   final petShards = <String, int>{};
 
+  /// Veces que se ha sacado el orbe de cada piso.
+  final floorOrbs = <String, int>{};
+
+  /// Lo juntado por cada piso mientras se estaba fuera para la siguiente
+  /// unidad extra de su lluvia, en centésimas.
+  final orbCharge = <String, int>{};
+
+  /// El azar de los milagros.
+  math.Random orbLuck = math.Random();
+
+  /// Segundos de juego, para saber cuándo llueve.
+  double orbClock = 0;
+
+  /// Lo que los orbes han hecho y el edificio todavía no ha dibujado.
+  final orbEvents = <OrbEvent>[];
+  static const _maxOrbEvents = 24;
+
+  /// Los píxeles sueltos (menos de uno) que un orbe le debe a cada parcela.
+  final _orbDrops = <FruitStand, double>{};
+
+  ({OrbEffect effect, int percent})? _orbOf(FloorDefinition floor) {
+    final copies = floorOrbs[floor.id] ?? 0;
+    final orb = floorOrbById(floor.id);
+    if (copies == 0 || orb == null) return null;
+    return (
+      effect: orb.effectKind,
+      percent: OrbBalance.extraPercent(OrbBalance.tierFor(copies)),
+    );
+  }
+
+  bool isRaining(FloorDefinition floor) {
+    final orb = _orbOf(floor);
+    return orb != null &&
+        orb.effect == OrbEffect.rain &&
+        orbClock % OrbBalance.rainCycle >=
+            OrbBalance.rainCycle * (100 - orb.percent) / 100;
+  }
+
+  /// Produce [pixels] en el puesto, con lo que añade el orbe de su piso.
+  void _produceAt(FruitStand stand, int pixels, {bool away = false}) {
+    final before = stand.stock;
+    stand._produce(pixels);
+    _orbHarvest(stand, stand.stock - before, away: away);
+  }
+
+  void _orbHarvest(FruitStand stand, int harvests, {bool away = false}) {
+    if (harvests <= 0) return;
+    final floor = catalog.floorOf(stand.art);
+    final orb = _orbOf(floor);
+    if (orb == null) return;
+    switch (orb.effect) {
+      case OrbEffect.rain:
+        // Estando fuera no hay reloj que mirar: cuenta el promedio.
+        if (away) {
+          final charge = (orbCharge[floor.id] ?? 0) + harvests * orb.percent;
+          stand.stock += charge ~/ 100;
+          orbCharge[floor.id] = charge % 100;
+        } else if (isRaining(floor)) {
+          stand.stock += harvests;
+          _emit(OrbEvent(orb.effect, floor.id, stand.art.id), away);
+        }
+      case OrbEffect.sprout:
+      case OrbEffect.irrigation:
+        _spread(stand, harvests, orb, away);
+      case OrbEffect.miracle:
+        _miracle(stand, harvests, orb.percent, away);
+    }
+  }
+
+  /// Brote y riego adelantan una parte q de lo que costó cada cosecha. Como lo
+  /// adelantado vuelve a cosechar, con q = p / (1 + p) el total es p de más.
+  void _spread(
+    FruitStand source,
+    int harvests,
+    ({OrbEffect effect, int percent}) orb,
+    bool away,
+  ) {
+    final share = orb.percent / (100 + orb.percent);
+    var pending = {source: harvests};
+    while (pending.isNotEmpty) {
+      final next = <FruitStand, int>{};
+      for (final MapEntry(key: from, value: count) in pending.entries) {
+        var targets = orb.effect == OrbEffect.irrigation
+            ? _neighbors(from)
+            : const <FruitStand>[];
+        if (targets.isEmpty) targets = [from];
+        final each = share * from.art.canvasCells * count / targets.length;
+        for (final target in targets) {
+          final drops = (_orbDrops[target] ?? 0) + each;
+          final pixels = drops.floor();
+          _orbDrops[target] = drops - pixels;
+          if (pixels == 0) continue;
+          final before = target.stock;
+          target._produce(pixels);
+          final more = target.stock - before;
+          if (more > 0) next[target] = (next[target] ?? 0) + more;
+        }
+        _emit(
+          OrbEvent(orb.effect, catalog.floorOf(from.art).id, from.art.id, [
+            for (final target in targets) target.art.id,
+          ]),
+          away,
+        );
+      }
+      pending = next;
+    }
+  }
+
+  /// La probabilidad pesa el tamaño de la parcela frente a todo el piso: así
+  /// las chicas, que cosechan más seguido, no disparan más de la cuenta.
+  void _miracle(FruitStand source, int harvests, int percent, bool away) {
+    final floor = catalog.floorOf(source.art);
+    final plots = [
+      for (final stand in _stands)
+        if (catalog.floorOf(stand.art) == floor && isArtworkComplete(stand.art))
+          stand,
+    ];
+    final cells = plots.fold(0, (sum, stand) => sum + stand.art.canvasCells);
+    if (cells == 0) return;
+    final chance = percent / 100 * source.art.canvasCells / cells;
+    var miracles = 0;
+    for (var i = 0; i < harvests; i++) {
+      if (orbLuck.nextDouble() < chance) miracles++;
+    }
+    if (miracles == 0) return;
+    for (final stand in plots) {
+      stand.stock += miracles;
+    }
+    _emit(OrbEvent(OrbEffect.miracle, floor.id, source.art.id), away);
+  }
+
+  /// Las parcelas completas pegadas a la de [source], arriba, abajo o al lado.
+  List<FruitStand> _neighbors(FruitStand source) {
+    final floor = catalog.floorOf(source.art);
+    final plot = catalog.plotOf(source.art);
+    bool touches(BedPlot other) =>
+        (other.row - plot.row).abs() + (other.column - plot.column).abs() == 1;
+    return [
+      for (final stand in _stands)
+        if (catalog.floorOf(stand.art) == floor &&
+            isArtworkComplete(stand.art) &&
+            touches(catalog.plotOf(stand.art)))
+          stand,
+    ];
+  }
+
+  void _emit(OrbEvent event, bool away) {
+    if (away) return;
+    if (orbEvents.length >= _maxOrbEvents) orbEvents.removeAt(0);
+    orbEvents.add(event);
+  }
+
   /// Boletos de frutas ya gastados.
   int fruitTicketsUsed = 0;
 
@@ -545,7 +700,7 @@ class Progress {
       ..clear()
       ..add(_newStand(artworks.first));
     _queueUpgrades.clear();
-    _arrivalUpgrades.clear();
+    _arrivalLevel = 0;
     _fleet.clear();
     _customerQueues.clear();
     _wholesaleOrders.clear();
@@ -601,13 +756,13 @@ class Progress {
   BigInt missionGold(FloorDefinition floor, Mission mission) {
     if (!mission.scaledGold) return BigInt.from(mission.gold * 10);
     return price(
-        Upgrade.ball,
-        stand: _stands.lastWhere(
-          (stand) => catalog.floorOf(stand.art) == floor,
-          orElse: () => currentStand,
-        ),
-      ) *
-      BigInt.from(missionGoldBalls);
+          Upgrade.ball,
+          stand: _stands.lastWhere(
+            (stand) => catalog.floorOf(stand.art) == floor,
+            orElse: () => currentStand,
+          ),
+        ) *
+        BigInt.from(missionGoldBalls);
   }
 
   /// Lo que da hoy un globito de oro: la bola más barata que se puede comprar.
@@ -727,7 +882,9 @@ class Progress {
   String? language;
   Appearance appearance = Appearance.dark;
   final _queueUpgrades = <FloorDefinition, int>{};
-  final _arrivalUpgrades = <FloorDefinition, int>{};
+
+  /// Nivel de la llegada de clientes. Se compra una vez para todo el edificio.
+  var _arrivalLevel = 0;
 
   /// Nivel de cada vehículo. Se compran una vez y sirven en todos los pisos.
   final _fleet = <MarketOrderKind, int>{};
@@ -1064,7 +1221,7 @@ class Progress {
   }
 
   double customerArrivalSeconds(FloorDefinition floor, {bool next = false}) {
-    final level = (_arrivalUpgrades[floor] ?? 0) + (next ? 1 : 0);
+    final level = _arrivalLevel + (next ? 1 : 0);
     return math.max(
       2,
       balance[BalanceField.customerInterval] -
@@ -1072,11 +1229,12 @@ class Progress {
     );
   }
 
+  /// Como la flota: un precio para todo el edificio, el de la planta baja.
   BigInt arrivalUpgradePrice(FloorDefinition floor) => _floorUpgradePrice(
-    floor,
+    catalog.floors.first,
     balance.money(BalanceField.customerArrivalUpgradeBase),
     balance[BalanceField.customerArrivalUpgradeGrowth],
-    _arrivalUpgrades[floor] ?? 0,
+    _arrivalLevel,
   );
 
   BigInt _floorUpgradePrice(
@@ -1104,7 +1262,7 @@ class Progress {
   bool upgradeArrival(FloorDefinition floor) {
     if (!canUpgradeArrival(floor)) return false;
     coins -= arrivalUpgradePrice(floor);
-    _arrivalUpgrades.update(floor, (level) => level + 1, ifAbsent: () => 1);
+    _arrivalLevel++;
     return true;
   }
 
@@ -1190,6 +1348,15 @@ class Progress {
         MarketOrderKind.ship => shipArrivalUnlocked(floor),
         _ => extraLevel(floor, kind) > 0,
       };
+
+  /// Si [kind] ya se compró o ya se puede comprar. Los que esperan una misión,
+  /// un Florecer o el vehículo anterior todavía no se enseñan.
+  bool marketOnSale(FloorDefinition floor, MarketOrderKind kind) =>
+      kind == MarketOrderKind.retail ||
+      marketUnlocked(floor, kind) ||
+      (missionLocking(floor, kind) == null &&
+          harvestLocking(kind) == null &&
+          marketUnlocked(floor, MarketOrderKind.values[kind.index - 1]));
   double extraSeconds(
     FloorDefinition floor,
     MarketOrderKind kind, {
@@ -1382,7 +1549,7 @@ class Progress {
 
     // Producción recurrente.
     if (isArtworkComplete(source.art)) {
-      source._produce(pixels);
+      _produceAt(source, pixels);
       return false;
     }
 
@@ -1404,7 +1571,7 @@ class Progress {
 
     // Aplicar los excedentes a la producción recurrente.
     if (completed && overflow > 0) {
-      source._produce(overflow);
+      _produceAt(source, overflow);
     }
 
     return completed;
@@ -1423,10 +1590,12 @@ class Progress {
     final gold = rewardAt(stand) * BigInt.from(bounces);
     _creditGold(gold);
     final pixels = _harvestPixels(stand, stand.pigmentMultiplier * bounces);
-    final stockBefore = stand.stock;
+    // El riego y el milagro dejan unidades también en otras parcelas.
+    int totalStock() => _stands.fold(0, (sum, other) => sum + other.stock);
+    final stockBefore = totalStock();
     String? completedArtId;
     if (isArtworkComplete(stand.art)) {
-      stand._produce(pixels);
+      _produceAt(stand, pixels, away: true);
     } else if (stand.art == currentArt) {
       _canvasProgress += pixels;
       if (_canvasProgress >= stand.art.canvasCells) {
@@ -1434,13 +1603,13 @@ class Progress {
         _canvasProgress = stand.art.canvasCells;
         if (_completeArt()) {
           completedArtId = stand.art.id;
-          if (overflow > 0) stand._produce(overflow);
+          if (overflow > 0) _produceAt(stand, overflow, away: true);
         }
       }
     }
     return (
       gold: gold,
-      harvested: stand.stock - stockBefore,
+      harvested: totalStock() - stockBefore,
       completedArtId: completedArtId,
     );
   }
@@ -1512,6 +1681,7 @@ class Progress {
     );
     finished.stock++;
     _completedArtworkIds.add(art.id);
+    _orbHarvest(finished, 1);
     _advanceProduct();
     return true;
   }
@@ -1540,6 +1710,8 @@ class Progress {
     if (specialUnits.isNotEmpty)
       'specialUnits': Map<String, int>.of(specialUnits),
     if (petShards.isNotEmpty) 'petShards': Map<String, int>.of(petShards),
+    if (floorOrbs.isNotEmpty) 'floorOrbs': Map<String, int>.of(floorOrbs),
+    if (orbCharge.isNotEmpty) 'orbCharge': Map<String, int>.of(orbCharge),
     if (fruitTicketsUsed > 0) 'fruitTicketsUsed': fruitTicketsUsed,
     'homeConstruction': Map<String, int>.of(_homeConstruction),
     'homeObjectConstruction': Map<String, int>.of(_homeObjectConstruction),
@@ -1591,8 +1763,8 @@ class Progress {
       for (final floor in catalog.floors)
         floor.id: {
           'queue': _queueUpgrades[floor] ?? 0,
-          'arrival': _arrivalUpgrades[floor] ?? 0,
-          // La flota se escribe en cada piso: mismo formato de siempre.
+          // Lo del edificio se escribe en cada piso: mismo formato de siempre.
+          'arrival': _arrivalLevel,
           'truckArrival': _fleet[MarketOrderKind.truck] ?? 0,
           'shipArrival': _fleet[MarketOrderKind.ship] ?? 0,
           'extraArrival': {
@@ -1660,6 +1832,7 @@ class Progress {
     required int version,
     FloorCatalog? catalog,
   }) {
+    json = renameRetiredArtworks(json) as Map<String, dynamic>;
     final campaign = catalog ?? defaultFloorCatalog;
     final rawBalance = json['balance'];
     final savedCargoPricing = json['cargoPricingVersion'];
@@ -2265,6 +2438,24 @@ class Progress {
         }
       }
     }
+    if (json['floorOrbs'] case final Map orbs) {
+      for (final entry in orbs.entries) {
+        if (entry.key case final String id) {
+          if (entry.value case final int count when count > 0) {
+            restored.floorOrbs[id] = count;
+          }
+        }
+      }
+    }
+    if (json['orbCharge'] case final Map charges) {
+      for (final entry in charges.entries) {
+        if (entry.key case final String id) {
+          if (entry.value case final int charge when charge > 0) {
+            restored.orbCharge[id] = charge;
+          }
+        }
+      }
+    }
     if (json['specialUnits'] case final Map units) {
       for (final entry in units.entries) {
         if (entry.key case final String id) {
@@ -2372,9 +2563,10 @@ class Progress {
       _queueUpgrades[floor] = savedQueue is int && savedQueue >= 0
           ? savedQueue
           : 0;
-      _arrivalUpgrades[floor] = savedArrival is int && savedArrival >= 0
-          ? savedArrival
-          : 0;
+      // Una partida vieja tenía uno por piso: queda el más alto.
+      if (savedArrival is int && savedArrival > _arrivalLevel) {
+        _arrivalLevel = savedArrival;
+      }
       if (savedShipArrival is int) {
         _keepHighest(MarketOrderKind.ship, savedShipArrival);
       }

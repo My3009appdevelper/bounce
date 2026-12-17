@@ -168,10 +168,13 @@ const arenaPalette = [
   Pigment.pink,
 ];
 
-final campaignArtwork = List<PixelArt>.unmodifiable(
-  _campaignOrder.map(artworkById),
-);
-final farmArtwork = List<PixelArt>.unmodifiable(_farmOrder.map(artworkById));
+/// Los dibujos de un piso, en orden. [list] es su nombre en
+/// artwork/catalog.json.
+List<PixelArt> floorArtwork(String list) =>
+    List.unmodifiable(_floorOrders[list]!.map(artworkById));
+
+final campaignArtwork = floorArtwork('campaign');
+final farmArtwork = floorArtwork('farm');
 final _importedArtworkById = {for (final art in _importedArtwork) art.id: art};
 PixelArt artworkById(String id) =>
     _importedArtworkById[id] ?? (throw StateError('Unknown artwork: $id'));

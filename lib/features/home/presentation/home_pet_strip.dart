@@ -10,13 +10,8 @@ import '../domain/home_object_catalog.dart';
 import '../domain/home_simulation.dart';
 import 'home_construction_row.dart';
 
-/// Mascotas del piso con su construcción local justo debajo, en un solo
-/// deslizador: al mover uno se mueven los dos y cada construcción queda bajo
-/// la mascota que la hace.
-///
-/// Una mascota sin construcciones pendientes deja su hueco vacío para que las
-/// demás columnas no se muevan. Si ninguna tiene una pendiente, la fila de
-/// construcciones desaparece y solo quedan las mascotas.
+/// Las mascotas del piso en un deslizador. La construcción que cada una tiene
+/// en marcha va como un distintivo chico en su esquina de arriba.
 class HomePetStrip extends StatelessWidget {
   const HomePetStrip({
     required this.simulation,
@@ -28,14 +23,14 @@ class HomePetStrip extends StatelessWidget {
   /// Tamaño de todos los emblemas: el de las mascotas.
   static const double emblemSize = 56.0 * 1.12;
   static const double emblemSpacing = 8;
-  static const double rowGap = 6;
   static const double verticalPadding = 8;
 
-  /// Alto que necesita la franja, con o sin construcciones pendientes.
-  static double heightFor({required bool hasConstructions}) =>
-      emblemSize +
-      (hasConstructions ? rowGap + emblemSize : 0) +
-      verticalPadding * 2;
+  /// El distintivo de la construcción y lo que se sale de la esquina.
+  static const double badgeSize = 28;
+  static const double _badgeOverhang = 4;
+
+  /// Alto de la franja.
+  static const double height = emblemSize + verticalPadding * 2;
 
   final HomeSimulation simulation;
   final ValueListenable<Set<String>> workingCommunityPetIds;
@@ -78,7 +73,7 @@ class HomePetStrip extends StatelessWidget {
     Map<String, HomeUnlockableObjectDefinition> pending,
   ) => LayoutBuilder(
     builder: (context, viewport) => SizedBox(
-      height: heightFor(hasConstructions: pending.isNotEmpty),
+      height: height,
       child: SingleChildScrollView(
         key: const ValueKey('home-pet-emblems-scroll'),
         scrollDirection: Axis.horizontal,
@@ -91,16 +86,15 @@ class HomePetStrip extends StatelessWidget {
           child: Row(
             mainAxisSize: MainAxisSize.min,
             mainAxisAlignment: MainAxisAlignment.center,
-            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               for (final pet in floor.pets)
                 Padding(
                   padding: const EdgeInsets.symmetric(
                     horizontal: emblemSpacing / 2,
                   ),
-                  child: Column(
+                  child: Stack(
                     key: ValueKey('home-pet-column-${pet.id}'),
-                    mainAxisSize: MainAxisSize.min,
+                    clipBehavior: Clip.none,
                     children: [
                       PetEmblem(
                         pet: pet,
@@ -112,21 +106,18 @@ class HomePetStrip extends StatelessWidget {
                         size: emblemSize,
                         onTap: () => showPetProgress(context, simulation, pet),
                       ),
-                      if (pending.isNotEmpty) ...[
-                        const SizedBox(height: rowGap),
-                        SizedBox.square(
-                          dimension: emblemSize,
-                          child: pending[pet.id] == null
-                              ? null
-                              : HomeConstructionEmblem(
-                                  simulation: simulation,
-                                  workingCommunityPetIds:
-                                      workingCommunityPetIds,
-                                  object: pending[pet.id]!,
-                                  size: emblemSize,
-                                ),
+                      if (pending[pet.id] case final object?)
+                        Positioned(
+                          top: -_badgeOverhang,
+                          right: -_badgeOverhang,
+                          child: HomeConstructionEmblem(
+                            simulation: simulation,
+                            workingCommunityPetIds: workingCommunityPetIds,
+                            object: object,
+                            size: badgeSize,
+                            compact: true,
+                          ),
                         ),
-                      ],
                     ],
                   ),
                 ),

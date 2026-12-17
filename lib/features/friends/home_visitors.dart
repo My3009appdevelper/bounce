@@ -26,7 +26,7 @@ const visitorCharacters = [1, 2];
 
 /// Tira de 6 cuadros cuadrados del personaje caminando.
 String visitorAsset(int character) =>
-    'assets/images/vehicles/walk/visitante${_known(character)}_walk.webp';
+    'assets/images/hogar/visitantes/visitante${_known(character)}_walk.webp';
 
 int _known(int character) =>
     visitorCharacters.contains(character) ? character : visitorCharacters.first;
@@ -39,7 +39,7 @@ PetDefinition visitorPet(int character) {
     id: 'visitor_$id',
     nameEs: 'Visitante',
     nameEn: 'Visitor',
-    folder: 'assets/images/vehicles/walk',
+    folder: 'assets/images/hogar/visitantes',
     constructionFile: '$file.webp',
     constructionWidth: 1,
     constructionHeight: 1,

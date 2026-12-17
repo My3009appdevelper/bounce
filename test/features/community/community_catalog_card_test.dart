@@ -14,7 +14,7 @@ void main() {
     final artwork = CommunityArtwork.fromJson({
       'id': 'artwork-1',
       'name': 'Sakura',
-      'image_path': 'assets/images/fruits/arandano.webp',
+      'image_path': 'assets/images/edificio/productos/01_fruteria/arandano.webp',
       'width': 12,
       'height': 12,
       'required_pixels': 262144,
@@ -70,7 +70,7 @@ void main() {
       CommunityArtwork.fromJson({
         'id': 'artwork-1',
         'name': 'Sakura',
-        'image_path': 'assets/images/fruits/arandano.webp',
+        'image_path': 'assets/images/edificio/productos/01_fruteria/arandano.webp',
         'width': 512,
         'height': 512,
       }),

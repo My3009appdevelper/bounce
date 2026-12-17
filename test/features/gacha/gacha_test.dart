@@ -61,7 +61,10 @@ void main() {
   });
 
   test('cada boleto da un pedazo y al máximo ya no se gasta', () {
-    final progress = Progress()..gachaTickets = 500;
+    // Con la VIP ya regalada, todas salen en la máquina.
+    final progress = Progress()
+      ..gachaTickets = 500
+      ..unlockVipPet();
     final random = math.Random(7);
 
     while (progress.openTicket(random) != null) {}

@@ -20,8 +20,8 @@ enum HomeMaterial {
   final String nameEs;
 
   String get asset => this == oro
-      ? 'assets/images/materials/moneda_oro.webp'
-      : 'assets/images/materials/$id.webp';
+      ? 'assets/images/materiales/moneda_oro.webp'
+      : 'assets/images/materiales/$id.webp';
 
   String name(bool spanish) => spanish ? nameEs : nameEn;
 
@@ -139,6 +139,7 @@ class MaterialBalance {
       rarity: PetRarity.mythic,
       material: HomeMaterial.diamante,
     ),
+    memoriId: (rarity: PetRarity.mythic, material: HomeMaterial.diamante),
   };
 
   /// Material de cada objeto de Home que lo suelta una vez colocado.

@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:collection';
 import 'dart:math' as math;
 import 'dart:ui' as ui;
@@ -15,9 +16,11 @@ import '../../boosts/domain/boost_balance.dart';
 import '../../boosts/domain/boost_manager.dart';
 import '../../../core/formatting/economy_amount.dart';
 import 'bancal_layout.dart';
+import 'orb_effects.dart';
 import '../../market/domain/customer_market.dart';
 import '../../../core/theme/bounce_theme.dart';
 import '../catalog/floor_catalog.dart';
+import '../../floors/game_floor_catalog.dart';
 import '../../settings/domain/game_balance.dart';
 import 'planting_bed.dart';
 import '../domain/progress.dart';
@@ -181,12 +184,29 @@ class FactoryGame extends FlameGame {
   @override
   Color backgroundColor() => Colors.transparent;
 
-  ui.Image? _bedSprite;
+  final _orbEffects = OrbEffects();
+
+  /// Segundos de la lluvia en el piso que se ve, o null si no llueve. La dibuja
+  /// la pantalla, encima de todo.
+  final rain = ValueNotifier<double?>(null);
+
+  /// El bancal de cada piso, cargado la primera vez que se ve.
+  final _bedSprites = <String, ui.Image>{};
 
   @override
   Future<void> onLoad() async {
     await super.onLoad();
-    _bedSprite = await images.load(PlantingBed.asset);
+    await _loadBed(displayedFloor);
+  }
+
+  Future<void> _loadBed(FloorDefinition floor) async {
+    final asset =
+        gameFloorDefinitions
+            .where((definition) => definition.id == floor.id)
+            .firstOrNull
+            ?.bedAsset ??
+        defaultBedAsset;
+    _bedSprites[floor.id] = await images.load(PlantingBed.imageFor(asset));
   }
 
   void selectStand(FruitStand stand) {
@@ -266,6 +286,9 @@ class FactoryGame extends FlameGame {
     _simulation.syncArena();
     // Split slow frames and limit catch-up after a long stall.
     final elapsed = math.min(dt, 0.25);
+    progress.orbClock += elapsed;
+    rain.value = progress.isRaining(displayedFloor) ? progress.orbClock : null;
+    _orbEffects.advance(elapsed, progress, displayedFloor);
     // La superproducción también acelera las bolas especiales de las mascotas.
     // Las bolas especiales (nivel de las mascotas) van más rápido con la
     // superproducción; las camas las construyen las mascotas en tiempo real.
@@ -363,7 +386,9 @@ class FactoryGame extends FlameGame {
       visibleCount: visible.length,
     );
     if (!layout.hasRoom) return;
-    final sprite = _bedSprite;
+    final sprite = _bedSprites[floor.id];
+    // Mientras llega, el piso se ve sin bancal un instante.
+    if (sprite == null) unawaited(_loadBed(floor));
     if (sprite != null) {
       const source = Rect.fromLTRB(
         PlantingBed.left,
@@ -383,6 +408,10 @@ class FactoryGame extends FlameGame {
     for (final (index, arena) in visible.indexed) {
       _renderStand(canvas, layout, arena, layout.plotAt(index));
     }
+    _orbEffects.render(canvas, {
+      for (final (index, arena) in visible.indexed)
+        arena.stand.art.id: layout.playBounds(layout.plotAt(index)),
+    });
   }
 
   void _renderStand(

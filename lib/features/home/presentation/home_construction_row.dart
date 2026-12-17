@@ -53,8 +53,12 @@ class HomeConstructionEmblem extends StatelessWidget {
     required this.workingCommunityPetIds,
     required this.object,
     required this.size,
+    this.compact = false,
     super.key,
   });
+
+  /// Como distintivo, sin porcentaje.
+  final bool compact;
 
   final HomeSimulation simulation;
   final ValueListenable<Set<String>> workingCommunityPetIds;
@@ -80,6 +84,7 @@ class HomeConstructionEmblem extends StatelessWidget {
       // El progreso es siempre el de la propia construcción: sin mascota desbloqueada es 0.
       progress: simulation.homeObjectConstructionFor(object.assetId),
       size: size,
+      compact: compact,
       state: !petUnlocked
           ? ConstructionEmblemState.locked
           : workingCommunityPetIds.value.contains(pet.id)

@@ -27,24 +27,24 @@ function GetWebpSize([string]$path) {
 $lines = [System.Collections.Generic.List[string]]::new()
 $lines.Add('// Generated from artwork/catalog.json.')
 $lines.Add("part of 'pixel_art.dart';")
-$campaign = @($catalog.campaign)
-$farm = @($catalog.farm)
-$order = $campaign + $farm
-if ($campaign.Count -eq 0 -or $farm.Count -eq 0 -or @($order | Select-Object -Unique).Count -ne $order.Count) { throw 'Invalid floors' }
-$lines.Add('const _campaignOrder = [')
-foreach ($id in $campaign) { $lines.Add("  $(DartString $id),") }
-$lines.Add('];')
-$lines.Add('const _farmOrder = [')
-foreach ($id in $farm) { $lines.Add("  $(DartString $id),") }
-$lines.Add('];')
+$lists = @($catalog.PSObject.Properties | Where-Object { $_.Name -cne 'images' })
+$order = @($lists | ForEach-Object { $_.Value })
+if ($lists.Count -eq 0 -or @($lists | Where-Object { @($_.Value).Count -eq 0 }).Count -ne 0 -or @($order | Select-Object -Unique).Count -ne $order.Count) { throw 'Invalid floors' }
+$lines.Add('const _floorOrders = <String, List<String>>{')
+foreach ($list in $lists) {
+  $lines.Add("  $(DartString $list.Name): [")
+  foreach ($id in $list.Value) { $lines.Add("    $(DartString $id),") }
+  $lines.Add('  ],')
+}
+$lines.Add('};')
 $lines.Add('final _importedArtwork = <PixelArt>[')
 foreach ($id in $order) {
   $matches = @($catalog.images | Where-Object { $_.id -ceq $id })
   if ($matches.Count -ne 1) { throw "Missing or duplicate ID: $id" }
   $e = $matches[0]
   if ($e.file -cnotmatch '^[a-zA-Z0-9_-]+\.webp$' -or $e.color -notmatch '^[0-9a-fA-F]{6}$' -or $e.size -lt 1 -or $e.size -ne [int]$e.size -or $e.sides -lt 3 -or $e.sides -ne [int]$e.sides) { throw "Invalid entry: $id" }
-  $folder = if ($e.folder) { $e.folder } else { 'fruits' }
-  if ($folder -cnotmatch '^[a-z_]+$') { throw "Invalid folder: $id" }
+  $folder = if ($e.folder) { $e.folder } else { 'edificio/productos/01_fruteria' }
+  if ($folder -cnotmatch '^[a-z0-9_]+(/[a-z0-9_]+)*$') { throw "Invalid folder: $id" }
   $asset = "assets/images/$folder/$($e.file)"
   $image = GetWebpSize (Join-Path $root $asset)
   # "size" es la cuadrícula del juego; la imagen puede tener cualquier resolución.

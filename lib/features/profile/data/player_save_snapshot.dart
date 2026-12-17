@@ -6,6 +6,7 @@ import '../../factory/catalog/floor_catalog.dart';
 import '../../factory/domain/progress.dart';
 import '../../scenarios/home_layout_repository.dart';
 import '../../scenarios/scenario_definition.dart';
+import '../../factory/domain/retired_artworks.dart';
 
 /// Compact, versioned representation of durable player progress for cloud
 /// storage. Local SaveStore remains the offline source of truth.
@@ -150,6 +151,10 @@ class PlayerSaveSnapshot {
           'gacha_tickets': _requiredNonNegativeInt(tickets, 'gacha tickets'),
         if (local['petShards'] case final Map shards)
           'pet_shards': _materialsMap(shards),
+        if (local['floorOrbs'] case final Map orbs)
+          'floor_orbs': _materialsMap(orbs),
+        if (local['orbCharge'] case final Map charges)
+          'orb_charge': _materialsMap(charges),
         if (local['harvests'] case final int harvests)
           'harvests': _requiredNonNegativeInt(harvests, 'harvests'),
         if (local['specialUnits'] case final Map units)
@@ -237,7 +242,11 @@ class PlayerSaveSnapshot {
       _decodeMap(jsonEncode(_data['home']), 'Home layouts');
 
   Progress restoreProgress({FloorCatalog? catalog}) {
-    final data = _requiredMap(_data['progress'], 'player progress');
+    final data =
+        renameRetiredArtworks(
+              _requiredMap(_data['progress'], 'player progress'),
+            )
+            as Map<String, dynamic>;
     _validateProgress(data);
     final stands = data['fruit_stands'] as List;
     final campaign = catalog ?? defaultFloorCatalog;
@@ -304,6 +313,8 @@ class PlayerSaveSnapshot {
         'missionClaims': data['mission_claims'],
       if (data['gacha_tickets'] != null) 'gachaTickets': data['gacha_tickets'],
       if (data['pet_shards'] != null) 'petShards': data['pet_shards'],
+      if (data['floor_orbs'] != null) 'floorOrbs': data['floor_orbs'],
+      if (data['orb_charge'] != null) 'orbCharge': data['orb_charge'],
       if (data['harvests'] != null) 'harvests': data['harvests'],
       if (data['special_units'] != null) 'specialUnits': data['special_units'],
       if (data['fruit_tickets_used'] != null)

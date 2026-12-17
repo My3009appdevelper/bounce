@@ -61,7 +61,7 @@ void main() {
     expect(progress.specialUnitsOf(blueberry), 1);
     expect(progress.specialUnitsOf(jackfruit), 1);
     expect(
-      HomeSimulation(progress).availableBalls().map((ball) => ball.art.id),
+      HomeSimulation(progress).availableBalls().map((ball) => ball.art!.id),
       containsAll([blueberry.id, jackfruit.id]),
     );
 

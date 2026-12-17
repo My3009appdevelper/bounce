@@ -113,9 +113,31 @@ final defaultFloorCatalog = FloorCatalog([
   // La Granja sigue la escalera de la Frutería: sus productos son el 16 al 30.
   FloorDefinition(
     id: 'farm',
-    englishName: 'Farm',
-    spanishName: 'Granja',
+    englishName: 'Greengrocer',
+    spanishName: 'Verdulería',
     products: farmArtwork,
     requiredHarvests: 1,
   ),
+  _stageFloor('barnyard', 'Farm', 'Granja', 2),
+  _stageFloor('cereals', 'Grain fields', 'Cereales', 3),
+  _stageFloor('flower-shop', 'Flower shop', 'Florería', 4),
+  _stageFloor('apiary', 'Apiary', 'Apicultura', 5),
+  _stageFloor('mushrooms', 'Mushroom farm', 'Hongos', 6),
+  _stageFloor('nursery', 'Nursery', 'Vivero', 7),
+  _stageFloor('greenhouse', 'Greenhouse', 'Invernadero', 8),
+  _stageFloor('enchanted', 'Enchanted farm', 'Agricultura fantástica', 9),
 ]);
+
+/// Un piso de la etapa: su lista en artwork/catalog.json se llama como él.
+FloorDefinition _stageFloor(
+  String id,
+  String englishName,
+  String spanishName,
+  int harvests,
+) => FloorDefinition(
+  id: id,
+  englishName: englishName,
+  spanishName: spanishName,
+  products: floorArtwork(id),
+  requiredHarvests: harvests,
+);

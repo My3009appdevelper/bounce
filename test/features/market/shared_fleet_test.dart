@@ -15,7 +15,7 @@ import 'package:flutter_test/flutter_test.dart';
 
 /// La Frutería y la Granja, las dos abiertas desde el principio.
 final _catalog = () {
-  final [fruits, farm] = defaultFloorCatalog.floors;
+  final [fruits, farm, ...] = defaultFloorCatalog.floors;
   return FloorCatalog([
     fruits,
     FloorDefinition(
@@ -218,72 +218,45 @@ void main() {
     });
   });
 
-  group('los compradores piden de todos los pisos abiertos', () {
-    CustomerMarket market(Progress progress) => CustomerMarket(
+  group('cada piso vende lo suyo', () {
+    CustomerMarket market(Progress progress, [int seed = 3]) => CustomerMarket(
       progress,
       harvestsPerMinute: (_) => 0,
-      random: math.Random(3),
+      random: math.Random(seed),
     );
 
-    /// Solo la Frutería tiene fruta guardada.
-    Progress onlyFruitStock() {
+    /// Todo completo; con fruta guardada solo en los pisos que se digan.
+    Progress stocked(
+      Iterable<FloorDefinition> floors, {
+      FloorCatalog? catalog,
+    }) {
       final progress = DevelopmentProfile.createLaboratoryProgress(
-        catalog: _catalog,
+        catalog: catalog ?? _catalog,
       );
       for (final stand in progress.fruitStands) {
-        final fruit = _fruits.products.contains(stand.art);
-        stand.stock = fruit ? 100000000 : 0;
+        final has = floors.any((floor) => floor.products.contains(stand.art));
+        stand.stock = has ? 100000000 : 0;
         stand.totalSold = 100000000;
       }
       return progress;
     }
 
-    List<String> requested(
-      CustomerMarket market,
-      FloorDefinition floor,
-      MarketOrderKind kind,
-    ) {
-      market.prepareFirstArrival(floor, kind);
-      market.advance(.1);
-      final order = market
-          .ordersAt(floor)
-          .singleWhere((order) => order.kind == kind);
-      return [for (final line in order.pendingLines) line.stand.art.id];
-    }
+    Iterable<String> arts(CustomerMarket market, FloorDefinition floor) => [
+      for (final order in market.ordersAt(floor))
+        for (final line in order.pendingLines) line.stand.art.id,
+    ];
 
-    test('en la Granja también piden fruta, y la venta sale del puesto', () {
-      final progress = onlyFruitStock();
-      final customers = market(progress);
-      final arts = requested(customers, _farm, MarketOrderKind.retail);
-      expect(
-        arts.every((id) => _fruits.products.any((art) => art.id == id)),
-        isTrue,
-      );
+    test('en la Granja no piden fruta, aunque no tenga nada', () {
+      final customers = market(stocked([_fruits]));
+      customers
+        ..prepareFirstArrival(_farm, MarketOrderKind.retail)
+        ..prepareFirstArrival(_fruits, MarketOrderKind.retail)
+        ..advance(.1);
+      expect(customers.ordersAt(_farm), isEmpty);
+      expect(customers.ordersAt(_fruits), isNotEmpty);
     });
 
-    test('un pedido nunca trae más productos que antes', () {
-      final progress = DevelopmentProfile.createLaboratoryProgress(
-        catalog: _catalog,
-      );
-      for (final stand in progress.fruitStands) {
-        stand.stock = 100000000;
-        stand.totalSold = 100000000;
-      }
-      for (var seed = 0; seed < 20; seed++) {
-        final customers = CustomerMarket(
-          progress,
-          harvestsPerMinute: (_) => 0,
-          random: math.Random(seed),
-        );
-        expect(
-          requested(customers, _farm, MarketOrderKind.ship).length,
-          lessThanOrEqualTo(_farm.products.length),
-        );
-        customers.clearQueues();
-      }
-    });
-
-    test('el avión de nivel 1 pide el primer producto de cualquier piso', () {
+    test('el avión de nivel 1 pide el primer producto de su piso', () {
       final save = DevelopmentProfile.createLaboratoryProgress(
         catalog: _catalog,
       ).toJson();
@@ -298,58 +271,111 @@ void main() {
         stand.stock = 100000000;
         stand.totalSold = 100000000;
       }
-      final firsts = {_fruits.products.first.id, _farm.products.first.id};
-      final seen = <String>{};
-      for (var seed = 0; seed < 40; seed++) {
-        final customers = CustomerMarket(
-          progress,
-          harvestsPerMinute: (_) => 0,
-          random: math.Random(seed),
+      for (var seed = 0; seed < 20; seed++) {
+        final customers = market(progress, seed)
+          ..prepareFirstArrival(_farm, MarketOrderKind.plane)
+          ..advance(.1);
+        final plane = customers
+            .ordersAt(_farm)
+            .singleWhere((order) => order.kind == MarketOrderKind.plane);
+        expect(
+          [for (final line in plane.pendingLines) line.stand.art.id],
+          [_farm.products.first.id],
         );
-        final arts = requested(customers, _farm, MarketOrderKind.plane);
-        expect(firsts.containsAll(arts), isTrue);
-        seen.addAll(arts);
         customers.clearQueues();
       }
-      expect(seen, firsts);
     });
 
-    test('el pedido de otro piso sigue en su fila al guardar y cargar', () {
-      final progress = onlyFruitStock();
+    test('lo que quedó pidiendo otro piso se retira de la fila', () {
+      final progress = stocked([_fruits, _farm]);
+      MarketTicket ticket(String artId) => (
+        artId: artId,
+        quantity: 10,
+        kind: MarketOrderKind.retail,
+        remaining: const <QueuedCustomerOrder>[],
+        priorityArtId: null,
+        failedAttempts: 0,
+        express: false,
+        payout: BigInt.zero,
+      );
+      progress.saveMarketTimeline(_farm, [
+        ticket(_fruits.products.first.id),
+        ticket(_farm.products.first.id),
+      ]);
+      expect(arts(market(progress), _farm), [_farm.products.first.id]);
+    });
+
+    test('en la fila caben 10, de cualquier vehículo', () {
+      final progress = stocked([_fruits, _farm]);
       final customers = market(progress);
-      final arts = requested(customers, _farm, MarketOrderKind.ship);
-      final restored = _reload(progress);
-      expect([
-        for (final order in restored.marketTimeline(_farm))
-          if (order.kind == MarketOrderKind.ship) ...[
-            order.artId,
-            for (final line in order.remaining) line.artId,
-          ],
-      ], arts);
+      for (var round = 0; round < 6; round++) {
+        for (final kind in MarketOrderKind.values) {
+          customers.prepareFirstArrival(_fruits, kind);
+        }
+        customers.advance(.1);
+        expect(
+          customers.ordersAt(_fruits).length,
+          lessThanOrEqualTo(CustomerMarket.lineCapacity),
+        );
+      }
+      expect(CustomerMarket.lineCapacity, 10);
+      expect(customers.ordersAt(_fruits), hasLength(10));
+    });
+
+    test('estando fuera, cada fila vende solo lo de su piso', () {
+      // Cuánta fruta de la Frutería se vende.
+      int sold(Progress progress) {
+        int total() => progress.fruitStands
+            .where((stand) => _fruits.products.contains(stand.art))
+            .fold(0, (sum, stand) => sum + stand.totalSold);
+        final before = total();
+        settleAwayProgress(
+          away: const Duration(minutes: 10),
+          progress: progress,
+          arena: ArenaSimulation(progress),
+          home: HomeSimulation(progress, random: math.Random(1))
+            ..area = const Size(280, 120),
+        );
+        return total() - before;
+      }
+
+      // Que la Granja esté abierta no cambia lo que se vende de fruta.
+      final alone = stocked([_fruits], catalog: FloorCatalog([_fruits]));
+      expect(sold(stocked([_fruits])), sold(alone));
+    });
+  });
+
+  group('la llegada de clientes se compra una vez', () {
+    test('vale en todos los pisos, al mismo precio', () {
+      final progress = _noFleet();
+      final before = progress.customerArrivalSeconds(_fruits);
+      expect(progress.upgradeArrival(_farm), isTrue);
+      expect(progress.customerArrivalSeconds(_fruits), lessThan(before));
       expect(
-        restored
-            .marketTimeline(_fruits)
-            .where((order) => order.kind == MarketOrderKind.ship),
-        isEmpty,
+        progress.customerArrivalSeconds(_fruits),
+        progress.customerArrivalSeconds(_farm),
+      );
+      expect(
+        progress.arrivalUpgradePrice(_fruits),
+        progress.arrivalUpgradePrice(_farm),
       );
     });
 
-    test('estando fuera, la fila de la Granja también vende fruta', () {
-      int sold(Progress progress) => settleAwayProgress(
-        away: const Duration(minutes: 10),
-        progress: progress,
-        arena: ArenaSimulation(progress),
-        home: HomeSimulation(progress, random: math.Random(1))
-          ..area = const Size(280, 120),
-      ).fruitSold;
-
-      final both = onlyFruitStock();
-      final one = DevelopmentProfile.createLaboratoryProgress();
-      for (final stand in one.fruitStands) {
-        stand.stock = 100000000;
-        stand.totalSold = 100000000;
+    test('de una partida vieja se queda con el nivel más alto', () {
+      final save = Progress(catalog: _catalog).toJson();
+      save['floorUpgrades'] = {
+        _fruits.id: {'arrival': 1},
+        _farm.id: {'arrival': 4},
+      };
+      final restored = _reload(Progress(catalog: _catalog), save);
+      final balance = restored.balance;
+      for (final game in [restored, _reload(restored)]) {
+        expect(
+          game.customerArrivalSeconds(_fruits),
+          balance[BalanceField.customerInterval] -
+              4 * balance[BalanceField.customerIntervalReduction],
+        );
       }
-      expect(sold(both), greaterThan(sold(one) * 1.5));
     });
   });
 

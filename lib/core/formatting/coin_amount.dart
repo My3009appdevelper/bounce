@@ -1,10 +1,10 @@
 import 'package:flutter/material.dart';
 
-/// Moneda de oro del juego (`assets/images/materials/moneda_oro.webp`, 128×128).
+/// Moneda de oro del juego (`assets/images/materiales/moneda_oro.webp`, 128×128).
 class GoldCoinIcon extends StatelessWidget {
   const GoldCoinIcon({this.size = 13, this.muted = false, super.key});
 
-  static const asset = 'assets/images/materials/moneda_oro.webp';
+  static const asset = 'assets/images/materiales/moneda_oro.webp';
 
   final double size;
   final bool muted;

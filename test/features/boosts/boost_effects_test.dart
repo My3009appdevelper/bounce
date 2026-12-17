@@ -109,7 +109,9 @@ void main() {
   group('efectos', () {
     test('la superproducción acelera a las mascotas del corral', () {
       Map<String, int> run({required bool boosted}) {
-        final progress = DevelopmentProfile.createLaboratoryProgress();
+        // A las mascotas solo les llegan los orbes.
+        final progress = DevelopmentProfile.createLaboratoryProgress()
+          ..floorOrbs['fruit-shop'] = 1;
         if (boosted) {
           progress.boostState = {
             'active': {'superProduction': BoostBalance.duration},

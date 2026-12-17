@@ -12,7 +12,7 @@ class ShopBuilding {
 }
 
 /// Catálogo de la Tienda, en el orden en que se muestra. Para agregar una
-/// construcción: poner la imagen en `assets/images/buildings/`, registrarla en
+/// construcción: poner la imagen en `assets/images/hogar/construcciones/`, registrarla en
 /// el catálogo de escenarios y añadirla aquí con su costo.
 const buildingShopCatalog = <ShopBuilding>[
   ShopBuilding(assetId: 'cerca_ramas', cost: 25),

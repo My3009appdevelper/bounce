@@ -4,7 +4,7 @@ import 'package:flutter/material.dart';
 class GameIcon extends StatelessWidget {
   const GameIcon(this.asset, {this.size = 24, super.key});
 
-  static const _folder = 'assets/images/materials';
+  static const _folder = 'assets/images/ui/iconos';
   static const building = '$_folder/edificio.webp';
   static const pets = '$_folder/mascotas.webp';
   static const home = '$_folder/home.webp';

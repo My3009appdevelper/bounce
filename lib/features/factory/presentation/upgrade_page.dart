@@ -3,7 +3,6 @@ import 'dart:math' as math;
 import 'package:bounce_ball/shared/widgets/progress/factory_progress_bar.dart';
 import 'package:flutter/material.dart';
 
-import '../../../shared/widgets/game_icons.dart';
 import '../../../shared/artwork/artwork_panel.dart' show PurchaseAppearance;
 import '../../../shared/widgets/wood_plaque.dart';
 import '../../../shared/widgets/wood_plaque_config.dart';
@@ -22,13 +21,9 @@ class MarketUpgrades extends StatelessWidget {
     required this.onSpeedUpTrucks,
     required this.onSpeedUpShips,
     required this.onExtra,
-    this.onlyKind,
-    this.lockedOnly = false,
     super.key,
   });
 
-  final MarketOrderKind? onlyKind;
-  final bool lockedOnly;
   final Progress progress;
   final FloorDefinition floor;
   final Listenable arrivalClock;
@@ -136,72 +131,30 @@ class MarketUpgrades extends StatelessWidget {
           onTap: progress.canUpgradeExtra(floor, kind) ? onExtra(kind) : null,
         ),
     };
-    // Los vehículos con candado dicen qué cosecha o qué misión falta.
-    for (final kind in MarketOrderKind.values.skip(1)) {
-      final harvest = progress.harvestLocking(kind);
-      final mission = progress.missionLocking(floor, kind);
-      final tile = upgrades[kind];
-      if ((harvest == null && mission == null) || tile is! FloorUpgradeTile) {
-        continue;
-      }
-      upgrades[kind] = FloorUpgradeTile(
-        arrivalKind: kind,
-        title: tile.title,
-        detail: harvest != null
-            ? (spanish
-                  ? 'Se abre en el Florecer $harvest'
-                  : 'Opens at Bloom $harvest')
-            : (spanish
-                  ? 'Completa la misión $mission'
-                  : 'Complete mission $mission'),
-        price: tile.price,
-        onTap: null,
-        lockLabel: harvest != null
-            ? '${spanish ? 'F' : 'B'}$harvest'
-            : 'M$mission',
-      );
-    }
-
-    final candidates = upgrades.entries
-        .where(
-          (e) =>
-              (onlyKind == null || e.key == onlyKind) &&
-              (!lockedOnly || !active[e.key]!),
-        )
-        .toList();
-    final visible = lockedOnly ? candidates.take(5).toList() : candidates;
+    // Todas en una sola tira.
+    final visible = [
+      for (final entry in upgrades.entries)
+        if (progress.marketOnSale(floor, entry.key)) entry.value,
+    ];
     if (visible.isEmpty) return const SizedBox.shrink();
     return LayoutBuilder(
       builder: (context, bounds) {
         const gap = 4.0;
-        final columns = lockedOnly
-            ? visible.length
-            : onlyKind == null
-            ? 3
-            : 1;
-        final availableWidth =
-            (bounds.maxWidth - gap * (columns - 1)) / columns;
-
-        final cardSize = math.max(
+        final size = math.max(
           0.0,
           math.min(
             76.0,
-            onlyKind == null
-                ? availableWidth
-                : math.min(availableWidth, bounds.maxHeight),
+            (bounds.maxWidth - gap * (visible.length - 1)) / visible.length,
           ),
         );
-
-        final tiles = Wrap(
-          alignment: WrapAlignment.center,
+        return Row(
+          mainAxisAlignment: MainAxisAlignment.center,
           spacing: gap,
-          runSpacing: gap,
           children: [
-            for (final entry in visible)
-              SizedBox.square(dimension: cardSize, child: entry.value),
+            for (final tile in visible)
+              SizedBox.square(dimension: size, child: tile),
           ],
         );
-        return onlyKind == null ? tiles : Center(child: tiles);
       },
     );
   }
@@ -221,7 +174,6 @@ class FloorUpgradeTile extends StatelessWidget {
     required this.price,
     required this.onTap,
     this.interval,
-    this.lockLabel,
     super.key,
   }) : assert((icon == null) != (arrivalKind == null));
 
@@ -234,9 +186,6 @@ class FloorUpgradeTile extends StatelessWidget {
   final BigInt? price;
   final VoidCallback? onTap;
   final String? interval;
-
-  /// Lo que falta para poder comprarlo: `C3` (cosecha) o `M2` (misión).
-  final String? lockLabel;
 
   @override
   Widget build(BuildContext context) {
@@ -310,29 +259,6 @@ class FloorUpgradeTile extends StatelessWidget {
                                     },
                                   ),
                                 ),
-                                if (lockLabel case final lock?)
-                                  Positioned(
-                                    left: _progressSideInset * scale,
-                                    right: _progressSideInset * scale,
-                                    bottom: _progressBottomInset * scale,
-                                    height: 12 * scale,
-                                    child: FittedBox(
-                                      fit: BoxFit.scaleDown,
-                                      child: Row(
-                                        children: [
-                                          const GameIcon(GameIcon.lock, size: 12),
-                                          Text(
-                                            ' $lock',
-                                            style: theme.textTheme.labelSmall
-                                                ?.copyWith(
-                                                  color: Colors.white,
-                                                  fontWeight: FontWeight.w800,
-                                                ),
-                                          ),
-                                        ],
-                                      ),
-                                    ),
-                                  ),
                                 if (currentInterval != null ||
                                     (arrivalClock != null &&
                                         arrivalProgress != null))

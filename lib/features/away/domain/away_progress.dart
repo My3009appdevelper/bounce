@@ -187,17 +187,16 @@ void _paintBackground(
         ? MarketBalanceRules.advancedOrderCapacity(balance, kind, level)
         : MarketBalanceRules.orderMaximum(balance, kind);
     final size = math.max(1, ((minimum + maximum) / 2).round());
-    // Como en vivo: cada fila pide de todos los pisos abiertos.
+    // Como en vivo: cada fila pide solo de su piso.
     final wanted = {
-      for (final source in progress.catalog.floors.take(progress.arenaLevel))
-        ...source.products.take(
-          advanced
-              ? MarketBalanceRules.unlockedFruitCount(
-                  source.products.length,
-                  level,
-                )
-              : source.products.length,
-        ),
+      ...floor.products.take(
+        advanced
+            ? MarketBalanceRules.unlockedFruitCount(
+                floor.products.length,
+                level,
+              )
+            : floor.products.length,
+      ),
     };
     final stands = [
       for (final stand in progress.fruitStands)

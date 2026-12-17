@@ -11,8 +11,8 @@ import '../../pets/catalog/pet_catalog.dart';
 import '../domain/rebote_run.dart';
 import 'rebote_art.dart';
 
-const _ring = 'assets/images/ui/aro-bola-especial.webp';
-const _plaque = 'assets/images/ui/placa-madera-640x256.webp';
+const _ring = 'assets/images/bolas/aro-bola-especial.webp';
+const _plaque = 'assets/images/ui/placas/placa-madera-640x256.webp';
 
 /// Dibuja la corrida y hace correr el tiempo. Las reglas están en [ReboteRun].
 class ReboteGame extends FlameGame {

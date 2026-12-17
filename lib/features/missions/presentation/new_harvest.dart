@@ -115,7 +115,7 @@ Future<bool> confirmNewHarvest(BuildContext context, Progress progress) async {
               spanish ? 'Mascotas' : 'Pets',
             ),
             _icon(
-              'assets/images/buildings/refugio_palitos.webp',
+              'assets/images/hogar/construcciones/refugio_palitos.webp',
               spanish ? 'Construcciones' : 'Constructions',
             ),
             _icon(

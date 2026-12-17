@@ -15,6 +15,8 @@ PetSceneProp gachaMachineProp(
   Widget? sign,
   double signHeight = 0,
 }) {
+  // En pantallas cortas la máquina se achica para caber con su botón.
+  layout = layout.fitting(area, sign == null ? 0 : signHeight);
   final machine = layout.rectIn(area);
   final signTop = sign == null
       ? machine.top

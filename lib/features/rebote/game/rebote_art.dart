@@ -16,7 +16,7 @@ class ReboteArt extends ChangeNotifier {
   ui.Image? operator [](String asset) => _images[asset];
 
   static String tile(int mask) =>
-      'assets/images/backgrounds/paths/camino_'
+      'assets/images/hogar/caminos/camino_'
       '${mask.toString().padLeft(2, '0')}.webp';
 
   /// Carga [asset] una sola vez, al ancho dado para que no salga dentado.

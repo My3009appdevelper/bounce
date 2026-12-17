@@ -217,11 +217,13 @@ class CustomerMarket {
     }
     final retailLimit = progress.balance[BalanceField.customerRetailMax]
         .toInt();
-    final freeSlot = MarketOrderKind.values.any(
-      (kind) =>
-          queue.orders.where((o) => o.kind == kind).length <
-          _arrivalSettings(floor, kind).$2,
-    );
+    final freeSlot =
+        queue.orders.length < lineCapacity &&
+        MarketOrderKind.values.any(
+          (kind) =>
+              queue.orders.where((o) => o.kind == kind).length <
+              _arrivalSettings(floor, kind).$2,
+        );
     if (!freeSlot) return false;
     return progress.fruitStands.any((stand) {
       if (progress.catalog.floorOf(stand.art) != floor ||
@@ -259,6 +261,10 @@ class CustomerMarket {
   }
 
   static const int truckMinimumOrder = 21;
+
+  /// Compradores que caben en la fila de un piso, de cualquier vehículo. El que
+  /// no cabe espera a que haya lugar.
+  static const int lineCapacity = 10;
 
   List<CustomerOrder> ordersAt(FloorDefinition floor) =>
       List.unmodifiable(_queueAt(floor).orders);
@@ -306,26 +312,39 @@ class CustomerMarket {
     final orders = <CustomerOrder>[];
     String? lastTruckFruit;
     for (final saved in progress.marketTimeline(floor)) {
-      final stand = stands[saved.artId];
-      if (stand == null) continue;
+      // Cada fila es de su piso: lo que una partida vieja pedía de otro se
+      // retira.
+      final lines =
+          [
+                (artId: saved.artId, quantity: saved.quantity),
+                for (final line in saved.remaining)
+                  (artId: line.artId, quantity: line.quantity),
+              ]
+              .map(
+                (line) => (stand: stands[line.artId], quantity: line.quantity),
+              )
+              .where(
+                (line) =>
+                    line.stand != null &&
+                    progress.catalog.floorOf(line.stand!.art) == floor,
+              )
+              .map((line) => (stand: line.stand!, quantity: line.quantity))
+              .toList();
+      if (lines.isEmpty || orders.length >= lineCapacity) continue;
       if (saved.kind == MarketOrderKind.truck) {
-        lastTruckFruit = stand.art.id;
+        lastTruckFruit = lines.first.stand.art.id;
       }
       orders.add(
         CustomerOrder(
-          stand,
-          saved.quantity,
+          lines.first.stand,
+          lines.first.quantity,
           kind: saved.kind,
           restored: true,
           priorityArtId: saved.priorityArtId,
           failedAttempts: saved.failedAttempts,
           payout: saved.payout,
           express: saved.express,
-          remaining: [
-            for (final line in saved.remaining)
-              if (stands[line.artId] case final product?)
-                (stand: product, quantity: line.quantity),
-          ],
+          remaining: lines.skip(1),
         ),
       );
     }
@@ -481,8 +500,9 @@ class CustomerMarket {
         }
         // Keep the arrival ready until a place opens. Do not accumulate orders.
         queue.elapsed[kind] = interval;
-        if (queue.orders.where((order) => order.kind == kind).length >=
-            capacity) {
+        if (queue.orders.length >= lineCapacity ||
+            queue.orders.where((order) => order.kind == kind).length >=
+                capacity) {
           continue;
         }
         final firstArrival = queue.firstArrival.contains(kind);
@@ -503,6 +523,7 @@ class CustomerMarket {
         add(order);
         if (rushActive &&
             _random.nextDouble() < BoostBalance.extraArrivalChance &&
+            queue.orders.length < lineCapacity &&
             queue.orders.where((o) => o.kind == kind).length < capacity) {
           final extra = _newOrder(floor, queue, kind);
           if (extra != null) add(extra);
@@ -676,34 +697,32 @@ class CustomerMarket {
     // The catalog is the source of truth for the campaign order. This keeps
     // vehicle requests predictable even if the saved stand list was restored
     // in a different order.
-    // Cada fila pide de todos los pisos abiertos. El nivel de un vehículo
-    // abre los primeros productos de cada piso.
-    for (final source in progress.catalog.floors.take(progress.arenaLevel)) {
-      final fruitLimit = advanced
-          ? MarketBalanceRules.unlockedFruitCount(
-              source.products.length,
-              advancedLevel!,
-            )
-          : source.products.length;
+    // Cada fila pide solo de su piso. El nivel de un vehículo abre sus primeros
+    // productos.
+    final fruitLimit = advanced
+        ? MarketBalanceRules.unlockedFruitCount(
+            floor.products.length,
+            advancedLevel!,
+          )
+        : floor.products.length;
 
-      for (final art in source.products.take(fruitLimit)) {
-        final stand = standsByArtId[art.id];
-        if (stand == null) continue;
+    for (final art in floor.products.take(fruitLimit)) {
+      final stand = standsByArtId[art.id];
+      if (stand == null) continue;
 
-        if (!progress.isArtworkComplete(stand.art)) {
-          continue;
-        }
-
-        if (kind == MarketOrderKind.truck) {
-          if (!stand.truckMarketUnlocked) continue;
-        }
-
-        if (kind == MarketOrderKind.ship) {
-          if (!stand.shipMarketUnlocked) continue;
-        }
-        if (quantityFor(stand) < minimum) continue;
-        candidates.add(stand);
+      if (!progress.isArtworkComplete(stand.art)) {
+        continue;
       }
+
+      if (kind == MarketOrderKind.truck) {
+        if (!stand.truckMarketUnlocked) continue;
+      }
+
+      if (kind == MarketOrderKind.ship) {
+        if (!stand.shipMarketUnlocked) continue;
+      }
+      if (quantityFor(stand) < minimum) continue;
+      candidates.add(stand);
     }
 
     // Mantener el cooldown preparado si no existen
@@ -713,8 +732,7 @@ class CustomerMarket {
 
     // 5. Determinar cuántos productos diferentes solicitar.
 
-    // Un pedido no trae más productos que cuando era de un solo piso.
-    final n = math.min(candidates.length, floor.products.length);
+    final n = candidates.length;
     final count = advanced
         ? _advancedLineCount(n, advancedLevel!)
         : _randomLineCount(n);

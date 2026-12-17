@@ -12,7 +12,7 @@
     "max_zoom": 1.5
   },
   "background_color": "#87A85C",
-  "ground_asset": "assets/images/backgrounds/cesped_apple.webp",
+  "ground_asset": "assets/images/hogar/cespedes/cesped_apple.webp",
   "seed": 583923,
   "variants_enabled": true,
   "objects": [

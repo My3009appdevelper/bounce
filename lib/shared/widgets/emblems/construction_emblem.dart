@@ -35,8 +35,13 @@ class ConstructionEmblem extends StatelessWidget {
     required this.onTap,
     this.state = ConstructionEmblemState.building,
     this.plaqueVariant,
+    this.compact = false,
     super.key,
   });
+
+  /// Como distintivo en la esquina de otro emblema: sin porcentaje y con el
+  /// dibujo más grande dentro del marco.
+  final bool compact;
 
   final String imagePath;
 
@@ -87,8 +92,8 @@ class ConstructionEmblem extends StatelessWidget {
               children: [
                 Center(
                   child: FractionallySizedBox(
-                    widthFactor: .72,
-                    heightFactor: .72,
+                    widthFactor: compact ? .8 : .72,
+                    heightFactor: compact ? .8 : .72,
                     child: Stack(
                       fit: StackFit.expand,
                       children: [
@@ -109,29 +114,37 @@ class ConstructionEmblem extends StatelessWidget {
                     ),
                   ),
                 ),
-                Positioned(
-                  bottom: -2,
-                  left: 0,
-                  right: 0,
-                  child: Center(
-                    child: WoodPlaqueText(
-                      type: WoodPlaqueTextType.smallChip,
-                      text: '$percent%',
-                      dimensions: Size(size * .62, size * .28),
-                      contentInsets: EdgeInsets.symmetric(
-                        horizontal: size * .04,
-                        vertical: size * .01,
+                if (!compact)
+                  Positioned(
+                    bottom: -2,
+                    left: 0,
+                    right: 0,
+                    child: Center(
+                      child: WoodPlaqueText(
+                        type: WoodPlaqueTextType.smallChip,
+                        text: '$percent%',
+                        dimensions: Size(size * .62, size * .28),
+                        contentInsets: EdgeInsets.symmetric(
+                          horizontal: size * .04,
+                          vertical: size * .01,
+                        ),
                       ),
                     ),
                   ),
-                ),
                 if (stateIcon != null)
                   Positioned.fill(
                     child: IgnorePointer(
                       child: Center(
                         child: state == ConstructionEmblemState.locked
-                            ? const GameIcon(GameIcon.lock, size: 26)
-                            : Icon(stateIcon, size: 18, color: Colors.white),
+                            ? GameIcon(
+                                GameIcon.lock,
+                                size: compact ? size * .5 : 26,
+                              )
+                            : Icon(
+                                stateIcon,
+                                size: compact ? size * .5 : 18,
+                                color: Colors.white,
+                              ),
                       ),
                     ),
                   ),

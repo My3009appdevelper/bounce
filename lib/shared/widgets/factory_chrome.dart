@@ -28,7 +28,7 @@ class FactoryGrass extends StatelessWidget {
       color: FactoryPalette.grass,
       image: DecorationImage(
         image: AssetImage(
-          backgroundAsset ?? 'assets/images/backgrounds/cesped-fruteria.webp',
+          backgroundAsset ?? 'assets/images/edificio/suelos/cesped-fruteria.webp',
         ),
         fit: BoxFit.cover,
         filterQuality: FilterQuality.none,

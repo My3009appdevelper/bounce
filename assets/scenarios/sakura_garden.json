@@ -3,7 +3,7 @@
   "id": "sakura_garden",
   "name": "Jardín Sakura",
   "background_color": "#87A85C",
-  "ground_asset": "assets/images/backgrounds/cesped_sakura.webp",
+  "ground_asset": "assets/images/hogar/cespedes/cesped_sakura.webp",
   "seed": 271828,
   "world_size": {
     "width": 2560.0,

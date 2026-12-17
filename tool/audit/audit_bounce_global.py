@@ -74,7 +74,7 @@ for p in sources:
             if re.search(r'(?<![\w.-])'+re.escape(Path(x).name)+r'(?![\w.-])',t): possible[x].add(rel+' (nombre en texto)')
 # Proteger patrones dinámicos conocidos y recursos nativos.
 for x in files:
-    if x.startswith('assets/images/pets/') or re.fullmatch(r'assets/images/(?:marcos/marco_circular\d+|vehicles/cliente\d+)\.(?:webp|png)',x): possible[x].add('Patrón dinámico de Bounce Factory; verificar catálogo')
+    if x.startswith('assets/images/mascotas/') or re.fullmatch(r'assets/images/(?:marcos/marco_circular\d+|vehicles/cliente\d+)\.(?:webp|png)',x): possible[x].add('Patrón dinámico de Bounce Factory; verificar catálogo')
 dups={x:sorted(v) for v in byhash.values() if len(v)>1 for x in v}
 rows=[]
 for x in sorted(files):

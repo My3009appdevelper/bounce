@@ -30,10 +30,10 @@ import '../domain/rebote_scenario.dart';
 import '../game/rebote_art.dart';
 import '../game/rebote_game.dart';
 
-const _diamond = 'assets/images/materials/diamante.webp';
-const _ring = 'assets/images/ui/aro-bola-especial.webp';
+const _diamond = 'assets/images/materiales/diamante.webp';
+const _ring = 'assets/images/bolas/aro-bola-especial.webp';
 
-const _heart = 'assets/images/materials/corazon.webp';
+const _heart = 'assets/images/materiales/corazon.webp';
 
 /// Todos los emblemas de la pestaña miden lo mismo que los de Home.
 const _emblem = HomePetStrip.emblemSize;
@@ -93,10 +93,11 @@ class _ReboteScreenState extends State<ReboteScreen>
   /// Mis bolas especiales, de la de más nivel a la de menos.
   List<ReboteFruit> get _owned {
     final balls = widget.simulation.availableBalls()
+      ..removeWhere((ball) => ball.art == null)
       ..sort((a, b) => b.level.compareTo(a.level));
     return [
       for (final ball in balls)
-        ReboteFruit(ball.art, ball.level, _blockOf(ball.art)),
+        ReboteFruit(ball.art!, ball.level, _blockOf(ball.art!)),
     ];
   }
 

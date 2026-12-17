@@ -89,9 +89,9 @@ void main() {
     }
     expect(progress.paintedCells(stand.art), 12);
 
-    // Con dos pisos, la segunda cosecha ya no abre otro: x4.5.
+    // La segunda abre otro piso más: x9.
     progress.harvests = 2;
-    expect(progress.rewardAt(stand), base * BigInt.from(9) ~/ BigInt.two);
+    expect(progress.rewardAt(stand), base * BigInt.from(9));
   });
 
   test('la Granja se abre al completar las frutas tras cosechar', () {
@@ -123,10 +123,11 @@ void main() {
   });
 
   test('sin piso nuevo, cada cosecha suma medio a lo que ya se tiene', () {
-    final progress = Progress()..harvests = 2;
     final floors = defaultFloorCatalog.floors;
+    final progress = Progress()..harvests = floors.length;
 
-    expect(progress.harvestMultiplier(floors.first), 4.5);
+    // Los 10 pisos ya están: 3 por cada uno de los 9 de encima, y medio más.
+    expect(progress.harvestMultiplier(floors.first), 19683 * 1.5);
     expect(progress.harvestMultiplier(floors.last), 1.5);
   });
 
@@ -179,7 +180,7 @@ void main() {
   });
 
   test('la cosecha sobrevive a guardar y cargar', () {
-    final progress = _finished();
+    final progress = _finished()..floorOrbs['fruit-shop'] = 2;
     progress.startNewHarvest(progress.activeFloor);
 
     final restored = Progress.fromJson(
@@ -196,5 +197,6 @@ void main() {
       ).toJson(),
     ).restoreProgress();
     expect(cloud.harvests, 1);
+    expect(cloud.floorOrbs, {'fruit-shop': 2});
   });
 }

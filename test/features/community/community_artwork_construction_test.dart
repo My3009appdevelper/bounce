@@ -13,7 +13,7 @@ void main() {
           width: 120,
           height: 120,
           child: CommunityArtworkConstruction(
-            imagePath: 'assets/images/fruits/arandano.webp',
+            imagePath: 'assets/images/edificio/productos/01_fruteria/arandano.webp',
             width: 12,
             height: 12,
             progress: 1,

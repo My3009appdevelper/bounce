@@ -11,14 +11,14 @@ import 'dart:math' as math;
 class ReboteFrame {
   const ReboteFrame(this.id, this.width, this.height, {this.round = false});
 
-  /// Nombre del dibujo en `assets/images/marcos/defense/`.
+  /// Nombre del dibujo en `assets/images/defense/`.
   final String id;
 
   /// Lo que mide en el terreno (la mitad de los píxeles de su madera).
   final double width, height;
   final bool round;
 
-  String get asset => 'assets/images/marcos/defense/$id.webp';
+  String get asset => 'assets/images/defense/$id.webp';
 }
 
 const reboteFrames = [
@@ -357,10 +357,10 @@ class ReboteScenario {
     }
 
     const frame = 'marco_madera_delgado';
-    const trees = 'assets/images/trees';
-    const rock = 'assets/images/rocks/rock_small_01.webp';
-    const bigRock = 'assets/images/rocks/rock_medium_02.webp';
-    const lantern = 'assets/images/lanterns/lantern_small_01.webp';
+    const trees = 'assets/images/hogar/arboles';
+    const rock = 'assets/images/hogar/rocas/rock_small_01.webp';
+    const bigRock = 'assets/images/hogar/rocas/rock_medium_02.webp';
+    const lantern = 'assets/images/hogar/linternas/lantern_small_01.webp';
     ReboteZone at(int col, int row, [int stage = 1]) =>
         ReboteZone(frame, col * cell, row * cell, stage);
     ReboteObject object(
@@ -390,8 +390,8 @@ class ReboteScenario {
     }
 
     return ReboteScenario(
-      ground: 'assets/images/backgrounds/cesped-fruteria.webp',
-      house: 'assets/images/houses/wooden-house1.webp',
+      ground: 'assets/images/edificio/suelos/cesped-fruteria.webp',
+      house: 'assets/images/hogar/casas/wooden-house1.webp',
       path: path,
       zones: [
         for (final row in const [-2, -4, -6])

@@ -27,8 +27,8 @@ class _Memory extends ReboteScenarioRepository {
 }
 
 final _empty = ReboteScenario(
-  ground: 'assets/images/backgrounds/cesped-fruteria.webp',
-  house: 'assets/images/houses/wooden-house1.webp',
+  ground: 'assets/images/edificio/suelos/cesped-fruteria.webp',
+  house: 'assets/images/hogar/casas/wooden-house1.webp',
 );
 
 Future<void> _open(WidgetTester tester, _Memory memory) async {

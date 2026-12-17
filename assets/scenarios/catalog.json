@@ -7,7 +7,7 @@
       "name_en": "Sakura tree 1",
       "kind": "image",
       "object_kind": "decoration",
-      "asset_path": "assets/images/trees/sakura1.webp",
+      "asset_path": "assets/images/hogar/arboles/sakura1.webp",
       "logical_height": 220
     },
     {
@@ -16,7 +16,7 @@
       "name_en": "Sakura tree 2",
       "kind": "image",
       "object_kind": "decoration",
-      "asset_path": "assets/images/trees/sakura2.webp",
+      "asset_path": "assets/images/hogar/arboles/sakura2.webp",
       "logical_height": 220
     },
     {
@@ -25,7 +25,7 @@
       "name_en": "Sakura tree 3",
       "kind": "image",
       "object_kind": "decoration",
-      "asset_path": "assets/images/trees/sakura3.webp",
+      "asset_path": "assets/images/hogar/arboles/sakura3.webp",
       "logical_height": 220
     },
     {
@@ -34,7 +34,7 @@
       "name_en": "Sakura tree 4",
       "kind": "image",
       "object_kind": "decoration",
-      "asset_path": "assets/images/trees/sakura4.webp",
+      "asset_path": "assets/images/hogar/arboles/sakura4.webp",
       "logical_height": 220
     },
     {
@@ -43,7 +43,7 @@
       "name_en": "Classic Sakura tree",
       "kind": "image",
       "object_kind": "decoration",
-      "asset_path": "assets/images/trees/sakura-512.png",
+      "asset_path": "assets/images/comunidad/sakura-512.png",
       "logical_height": 220
     },
     {
@@ -52,7 +52,7 @@
       "name_en": "Apple tree",
       "kind": "image",
       "object_kind": "decoration",
-      "asset_path": "assets/images/trees/apple-tree-512.png",
+      "asset_path": "assets/images/comunidad/apple-tree-512.png",
       "logical_height": 220
     },
     {
@@ -61,7 +61,7 @@
       "name_en": "Apple tree 1",
       "kind": "image",
       "object_kind": "decoration",
-      "asset_path": "assets/images/trees/apple-tree1.webp",
+      "asset_path": "assets/images/hogar/arboles/apple-tree1.webp",
       "logical_height": 220
     },
     {
@@ -70,7 +70,7 @@
       "name_en": "Apple tree 2",
       "kind": "image",
       "object_kind": "decoration",
-      "asset_path": "assets/images/trees/apple-tree2.webp",
+      "asset_path": "assets/images/hogar/arboles/apple-tree2.webp",
       "logical_height": 220
     },
     {
@@ -79,7 +79,7 @@
       "name_en": "Apple tree 3",
       "kind": "image",
       "object_kind": "decoration",
-      "asset_path": "assets/images/trees/apple-tree3.webp",
+      "asset_path": "assets/images/hogar/arboles/apple-tree3.webp",
       "logical_height": 220
     },
     {
@@ -88,7 +88,7 @@
       "name_en": "Apple tree 4",
       "kind": "image",
       "object_kind": "decoration",
-      "asset_path": "assets/images/trees/apple-tree4.webp",
+      "asset_path": "assets/images/hogar/arboles/apple-tree4.webp",
       "logical_height": 220
     },
     {
@@ -97,7 +97,7 @@
       "name_en": "Birch tree",
       "kind": "image",
       "object_kind": "decoration",
-      "asset_path": "assets/images/trees/birch-tree-512.png",
+      "asset_path": "assets/images/comunidad/birch-tree-512.png",
       "logical_height": 220
     },
     {
@@ -106,7 +106,7 @@
       "name_en": "Birch tree 1",
       "kind": "image",
       "object_kind": "decoration",
-      "asset_path": "assets/images/trees/birch_tree1.webp",
+      "asset_path": "assets/images/hogar/arboles/birch_tree1.webp",
       "logical_height": 220
     },
     {
@@ -115,7 +115,7 @@
       "name_en": "Birch tree 2",
       "kind": "image",
       "object_kind": "decoration",
-      "asset_path": "assets/images/trees/birch_tree2.webp",
+      "asset_path": "assets/images/hogar/arboles/birch_tree2.webp",
       "logical_height": 220
     },
     {
@@ -124,7 +124,7 @@
       "name_en": "Birch tree 3",
       "kind": "image",
       "object_kind": "decoration",
-      "asset_path": "assets/images/trees/birch_tree3.webp",
+      "asset_path": "assets/images/hogar/arboles/birch_tree3.webp",
       "logical_height": 220
     },
     {
@@ -133,7 +133,7 @@
       "name_en": "Birch tree 4",
       "kind": "image",
       "object_kind": "decoration",
-      "asset_path": "assets/images/trees/birch_tree4.webp",
+      "asset_path": "assets/images/hogar/arboles/birch_tree4.webp",
       "logical_height": 220
     },
     {
@@ -142,7 +142,7 @@
       "name_en": "Oak tree",
       "kind": "image",
       "object_kind": "decoration",
-      "asset_path": "assets/images/trees/oak-tree-512.png",
+      "asset_path": "assets/images/comunidad/oak-tree-512.png",
       "logical_height": 220
     },
     {
@@ -151,7 +151,7 @@
       "name_en": "Oak tree 1",
       "kind": "image",
       "object_kind": "decoration",
-      "asset_path": "assets/images/trees/oak_tree1.webp",
+      "asset_path": "assets/images/hogar/arboles/oak_tree1.webp",
       "logical_height": 220
     },
     {
@@ -160,7 +160,7 @@
       "name_en": "Oak tree 2",
       "kind": "image",
       "object_kind": "decoration",
-      "asset_path": "assets/images/trees/oak_tree2.webp",
+      "asset_path": "assets/images/hogar/arboles/oak_tree2.webp",
       "logical_height": 220
     },
     {
@@ -169,7 +169,7 @@
       "name_en": "Oak tree 3",
       "kind": "image",
       "object_kind": "decoration",
-      "asset_path": "assets/images/trees/oak_tree3.webp",
+      "asset_path": "assets/images/hogar/arboles/oak_tree3.webp",
       "logical_height": 220
     },
     {
@@ -178,7 +178,7 @@
       "name_en": "Oak tree 4",
       "kind": "image",
       "object_kind": "decoration",
-      "asset_path": "assets/images/trees/oak_tree4.webp",
+      "asset_path": "assets/images/hogar/arboles/oak_tree4.webp",
       "logical_height": 220
     },
     {
@@ -187,7 +187,7 @@
       "name_en": "Pine tree",
       "kind": "image",
       "object_kind": "decoration",
-      "asset_path": "assets/images/trees/pine-tree-512.png",
+      "asset_path": "assets/images/comunidad/pine-tree-512.png",
       "logical_height": 220
     },
     {
@@ -196,7 +196,7 @@
       "name_en": "Pine tree 1",
       "kind": "image",
       "object_kind": "decoration",
-      "asset_path": "assets/images/trees/pine-tree1.webp",
+      "asset_path": "assets/images/hogar/arboles/pine-tree1.webp",
       "logical_height": 220
     },
     {
@@ -205,7 +205,7 @@
       "name_en": "Pine tree 2",
       "kind": "image",
       "object_kind": "decoration",
-      "asset_path": "assets/images/trees/pine-tree2.webp",
+      "asset_path": "assets/images/hogar/arboles/pine-tree2.webp",
       "logical_height": 220
     },
     {
@@ -214,7 +214,7 @@
       "name_en": "Pine tree 3",
       "kind": "image",
       "object_kind": "decoration",
-      "asset_path": "assets/images/trees/pine-tree3.webp",
+      "asset_path": "assets/images/hogar/arboles/pine-tree3.webp",
       "logical_height": 220
     },
     {
@@ -223,7 +223,7 @@
       "name_en": "Pine tree 4",
       "kind": "image",
       "object_kind": "decoration",
-      "asset_path": "assets/images/trees/pine-tree4.webp",
+      "asset_path": "assets/images/hogar/arboles/pine-tree4.webp",
       "logical_height": 220
     },
     {
@@ -232,7 +232,7 @@
       "name_en": "Weeping willow",
       "kind": "image",
       "object_kind": "decoration",
-      "asset_path": "assets/images/trees/weeping-willow.png",
+      "asset_path": "assets/images/comunidad/weeping-willow.png",
       "logical_height": 220
     },
     {
@@ -241,7 +241,7 @@
       "name_en": "Weeping willow 1",
       "kind": "image",
       "object_kind": "decoration",
-      "asset_path": "assets/images/trees/weeping-willow1.webp",
+      "asset_path": "assets/images/hogar/arboles/weeping-willow1.webp",
       "logical_height": 220
     },
     {
@@ -250,7 +250,7 @@
       "name_en": "Weeping willow 2",
       "kind": "image",
       "object_kind": "decoration",
-      "asset_path": "assets/images/trees/weeping-willow2.webp",
+      "asset_path": "assets/images/hogar/arboles/weeping-willow2.webp",
       "logical_height": 220
     },
     {
@@ -259,7 +259,7 @@
       "name_en": "Weeping willow 3",
       "kind": "image",
       "object_kind": "decoration",
-      "asset_path": "assets/images/trees/weeping-willow3.webp",
+      "asset_path": "assets/images/hogar/arboles/weeping-willow3.webp",
       "logical_height": 220
     },
     {
@@ -268,7 +268,7 @@
       "name_en": "Weeping willow 4",
       "kind": "image",
       "object_kind": "decoration",
-      "asset_path": "assets/images/trees/weeping-willow4.webp",
+      "asset_path": "assets/images/hogar/arboles/weeping-willow4.webp",
       "logical_height": 220
     },
     {
@@ -277,7 +277,7 @@
       "name_en": "Wooden facade",
       "kind": "image",
       "object_kind": "building",
-      "asset_path": "assets/images/backgrounds/fachada-madera-cesped.webp",
+      "asset_path": "assets/images/hogar/cespedes/fachada-madera-cesped.webp",
       "logical_height": 190
     },
     {
@@ -302,7 +302,7 @@
       "name_en": "Small rock 1",
       "kind": "image",
       "object_kind": "decoration",
-      "asset_path": "assets/images/rocks/rock_small_01.webp",
+      "asset_path": "assets/images/hogar/rocas/rock_small_01.webp",
       "logical_height": 24,
       "blocks_movement": false
     },
@@ -312,7 +312,7 @@
       "name_en": "Small rock 2",
       "kind": "image",
       "object_kind": "decoration",
-      "asset_path": "assets/images/rocks/rock_small_02.webp",
+      "asset_path": "assets/images/hogar/rocas/rock_small_02.webp",
       "logical_height": 24,
       "blocks_movement": false
     },
@@ -322,7 +322,7 @@
       "name_en": "Small rock 3",
       "kind": "image",
       "object_kind": "decoration",
-      "asset_path": "assets/images/rocks/rock_small_03.webp",
+      "asset_path": "assets/images/hogar/rocas/rock_small_03.webp",
       "logical_height": 24,
       "blocks_movement": false
     },
@@ -332,7 +332,7 @@
       "name_en": "Medium rock 1",
       "kind": "image",
       "object_kind": "decoration",
-      "asset_path": "assets/images/rocks/rock_medium_01.webp",
+      "asset_path": "assets/images/hogar/rocas/rock_medium_01.webp",
       "logical_height": 38,
       "blocks_movement": false
     },
@@ -342,7 +342,7 @@
       "name_en": "Medium rock 2",
       "kind": "image",
       "object_kind": "decoration",
-      "asset_path": "assets/images/rocks/rock_medium_02.webp",
+      "asset_path": "assets/images/hogar/rocas/rock_medium_02.webp",
       "logical_height": 38,
       "blocks_movement": false
     },
@@ -352,7 +352,7 @@
       "name_en": "Medium rock 3",
       "kind": "image",
       "object_kind": "decoration",
-      "asset_path": "assets/images/rocks/rock_medium_03.webp",
+      "asset_path": "assets/images/hogar/rocas/rock_medium_03.webp",
       "logical_height": 38,
       "blocks_movement": false
     },
@@ -362,7 +362,7 @@
       "name_en": "Small lantern 1",
       "kind": "image",
       "object_kind": "decoration",
-      "asset_path": "assets/images/lanterns/lantern_small_01.webp",
+      "asset_path": "assets/images/hogar/linternas/lantern_small_01.webp",
       "logical_height": 38,
       "blocks_movement": false
     },
@@ -372,7 +372,7 @@
       "name_en": "Small lantern 2",
       "kind": "image",
       "object_kind": "decoration",
-      "asset_path": "assets/images/lanterns/lantern_small_02.webp",
+      "asset_path": "assets/images/hogar/linternas/lantern_small_02.webp",
       "logical_height": 38,
       "blocks_movement": false
     },
@@ -382,7 +382,7 @@
       "name_en": "Small lantern 3",
       "kind": "image",
       "object_kind": "decoration",
-      "asset_path": "assets/images/lanterns/lantern_small_03.webp",
+      "asset_path": "assets/images/hogar/linternas/lantern_small_03.webp",
       "logical_height": 38,
       "blocks_movement": false
     },
@@ -392,7 +392,7 @@
       "name_en": "Medium lantern 1",
       "kind": "image",
       "object_kind": "decoration",
-      "asset_path": "assets/images/lanterns/lantern_medium_01.webp",
+      "asset_path": "assets/images/hogar/linternas/lantern_medium_01.webp",
       "logical_height": 56,
       "blocks_movement": false
     },
@@ -402,7 +402,7 @@
       "name_en": "Medium lantern 2",
       "kind": "image",
       "object_kind": "decoration",
-      "asset_path": "assets/images/lanterns/lantern_medium_02.webp",
+      "asset_path": "assets/images/hogar/linternas/lantern_medium_02.webp",
       "logical_height": 56,
       "blocks_movement": false
     },
@@ -412,7 +412,7 @@
       "name_en": "Medium lantern 3",
       "kind": "image",
       "object_kind": "decoration",
-      "asset_path": "assets/images/lanterns/lantern_medium_03.webp",
+      "asset_path": "assets/images/hogar/linternas/lantern_medium_03.webp",
       "logical_height": 56,
       "blocks_movement": false
     },
@@ -422,7 +422,7 @@
       "name_en": "Wooden house 1",
       "kind": "image",
       "object_kind": "building",
-      "asset_path": "assets/images/houses/wooden-house1.webp",
+      "asset_path": "assets/images/hogar/casas/wooden-house1.webp",
       "logical_height": 220,
       "blocks_movement": true
     },
@@ -432,7 +432,7 @@
       "name_en": "White hamster bed",
       "kind": "image",
       "object_kind": "decoration",
-      "asset_path": "assets/images/beds/hamster_white_bed.webp",
+      "asset_path": "assets/images/mascotas/camas/hamster_white_bed.webp",
       "logical_height": 56,
       "blocks_movement": true
     },
@@ -442,7 +442,7 @@
       "name_en": "Cappuccino hamster bed",
       "kind": "image",
       "object_kind": "decoration",
-      "asset_path": "assets/images/beds/hamster_cappuccino_bed.webp",
+      "asset_path": "assets/images/mascotas/camas/hamster_cappuccino_bed.webp",
       "logical_height": 56,
       "blocks_movement": true
     },
@@ -452,7 +452,7 @@
       "name_en": "White rabbit bed",
       "kind": "image",
       "object_kind": "decoration",
-      "asset_path": "assets/images/beds/rabbit_white_bed.webp",
+      "asset_path": "assets/images/mascotas/camas/rabbit_white_bed.webp",
       "logical_height": 56,
       "blocks_movement": true
     },
@@ -462,7 +462,7 @@
       "name_en": "Gray lop rabbit bed",
       "kind": "image",
       "object_kind": "decoration",
-      "asset_path": "assets/images/beds/rabbit_gray_lop_bed.webp",
+      "asset_path": "assets/images/mascotas/camas/rabbit_gray_lop_bed.webp",
       "logical_height": 56,
       "blocks_movement": true
     },
@@ -472,7 +472,7 @@
       "name_en": "Sable ferret bed",
       "kind": "image",
       "object_kind": "decoration",
-      "asset_path": "assets/images/beds/ferret_sable_bed.webp",
+      "asset_path": "assets/images/mascotas/camas/ferret_sable_bed.webp",
       "logical_height": 56,
       "blocks_movement": true
     },
@@ -482,7 +482,7 @@
       "name_en": "Orange tabby cat bed",
       "kind": "image",
       "object_kind": "decoration",
-      "asset_path": "assets/images/beds/cat_orange_tabby_bed.webp",
+      "asset_path": "assets/images/mascotas/camas/cat_orange_tabby_bed.webp",
       "logical_height": 56,
       "blocks_movement": true
     },
@@ -492,7 +492,7 @@
       "name_en": "Black cat bed",
       "kind": "image",
       "object_kind": "decoration",
-      "asset_path": "assets/images/beds/cat_black_bed.webp",
+      "asset_path": "assets/images/mascotas/camas/cat_black_bed.webp",
       "logical_height": 56,
       "blocks_movement": true
     },
@@ -502,7 +502,7 @@
       "name_en": "Siamese cat bed",
       "kind": "image",
       "object_kind": "decoration",
-      "asset_path": "assets/images/beds/cat_siamese_bed.webp",
+      "asset_path": "assets/images/mascotas/camas/cat_siamese_bed.webp",
       "logical_height": 56,
       "blocks_movement": true
     },
@@ -512,7 +512,7 @@
       "name_en": "Bengal cat bed",
       "kind": "image",
       "object_kind": "decoration",
-      "asset_path": "assets/images/beds/cat_bengal_bed.webp",
+      "asset_path": "assets/images/mascotas/camas/cat_bengal_bed.webp",
       "logical_height": 56,
       "blocks_movement": true
     },
@@ -522,7 +522,7 @@
       "name_en": "Oriental Shorthair cat bed",
       "kind": "image",
       "object_kind": "decoration",
-      "asset_path": "assets/images/beds/cat_oriental_shorthair_bed.webp",
+      "asset_path": "assets/images/mascotas/camas/cat_oriental_shorthair_bed.webp",
       "logical_height": 56,
       "blocks_movement": true
     },
@@ -532,7 +532,7 @@
       "name_en": "Hollow log",
       "kind": "image",
       "object_kind": "decoration",
-      "asset_path": "assets/images/materials/sources/ramas_tronco_hueco.webp",
+      "asset_path": "assets/images/hogar/materiales/ramas_tronco_hueco.webp",
       "logical_height": 64,
       "blocks_movement": true
     },
@@ -542,7 +542,7 @@
       "name_en": "Lantern tree",
       "kind": "image",
       "object_kind": "decoration",
-      "asset_path": "assets/images/materials/sources/ramas_arbol.webp",
+      "asset_path": "assets/images/hogar/materiales/ramas_arbol.webp",
       "logical_height": 64,
       "blocks_movement": true
     },
@@ -552,7 +552,7 @@
       "name_en": "Twig crate",
       "kind": "image",
       "object_kind": "decoration",
-      "asset_path": "assets/images/materials/sources/ramas_caja.webp",
+      "asset_path": "assets/images/hogar/materiales/ramas_caja.webp",
       "logical_height": 64,
       "blocks_movement": true
     },
@@ -562,7 +562,7 @@
       "name_en": "Autumn leaf pile",
       "kind": "image",
       "object_kind": "decoration",
-      "asset_path": "assets/images/materials/sources/hojas_arbusto_otono.webp",
+      "asset_path": "assets/images/hogar/materiales/hojas_arbusto_otono.webp",
       "logical_height": 64,
       "blocks_movement": true
     },
@@ -572,7 +572,7 @@
       "name_en": "Leaf shelter",
       "kind": "image",
       "object_kind": "decoration",
-      "asset_path": "assets/images/materials/sources/hojas_refugio.webp",
+      "asset_path": "assets/images/hogar/materiales/hojas_refugio.webp",
       "logical_height": 64,
       "blocks_movement": true
     },
@@ -582,7 +582,7 @@
       "name_en": "Tree stumps",
       "kind": "image",
       "object_kind": "decoration",
-      "asset_path": "assets/images/materials/sources/madera_tocones.webp",
+      "asset_path": "assets/images/hogar/materiales/madera_tocones.webp",
       "logical_height": 64,
       "blocks_movement": true
     },
@@ -592,7 +592,7 @@
       "name_en": "Log shed",
       "kind": "image",
       "object_kind": "decoration",
-      "asset_path": "assets/images/materials/sources/madera_almacen.webp",
+      "asset_path": "assets/images/hogar/materiales/madera_almacen.webp",
       "logical_height": 64,
       "blocks_movement": true
     },
@@ -602,7 +602,7 @@
       "name_en": "Rock burrow",
       "kind": "image",
       "object_kind": "decoration",
-      "asset_path": "assets/images/materials/sources/piedra_madriguera.webp",
+      "asset_path": "assets/images/hogar/materiales/piedra_madriguera.webp",
       "logical_height": 64,
       "blocks_movement": true
     },
@@ -612,7 +612,7 @@
       "name_en": "Mossy rocks",
       "kind": "image",
       "object_kind": "decoration",
-      "asset_path": "assets/images/materials/sources/piedra_rocas_musgo.webp",
+      "asset_path": "assets/images/hogar/materiales/piedra_rocas_musgo.webp",
       "logical_height": 64,
       "blocks_movement": true
     },
@@ -622,7 +622,7 @@
       "name_en": "Crystal mine",
       "kind": "image",
       "object_kind": "decoration",
-      "asset_path": "assets/images/materials/sources/mineral_mina.webp",
+      "asset_path": "assets/images/hogar/materiales/mineral_mina.webp",
       "logical_height": 64,
       "blocks_movement": true
     },
@@ -632,7 +632,7 @@
       "name_en": "Branch fence",
       "kind": "image",
       "object_kind": "decoration",
-      "asset_path": "assets/images/buildings/cerca_ramas.webp",
+      "asset_path": "assets/images/hogar/construcciones/cerca_ramas.webp",
       "logical_height": 40,
       "blocks_movement": true
     },
@@ -642,7 +642,7 @@
       "name_en": "Rustic bench",
       "kind": "image",
       "object_kind": "decoration",
-      "asset_path": "assets/images/buildings/banco_rustico.webp",
+      "asset_path": "assets/images/hogar/construcciones/banco_rustico.webp",
       "logical_height": 48,
       "blocks_movement": true
     },
@@ -652,7 +652,7 @@
       "name_en": "Forest arch",
       "kind": "image",
       "object_kind": "decoration",
-      "asset_path": "assets/images/buildings/arco_bosque.webp",
+      "asset_path": "assets/images/hogar/construcciones/arco_bosque.webp",
       "logical_height": 96,
       "blocks_movement": false
     },
@@ -662,7 +662,7 @@
       "name_en": "Stick shelter",
       "kind": "image",
       "object_kind": "decoration",
-      "asset_path": "assets/images/buildings/refugio_palitos.webp",
+      "asset_path": "assets/images/hogar/construcciones/refugio_palitos.webp",
       "logical_height": 96,
       "blocks_movement": true
     },
@@ -672,7 +672,7 @@
       "name_en": "Forest pavilion",
       "kind": "image",
       "object_kind": "decoration",
-      "asset_path": "assets/images/buildings/pabellon_bosque.webp",
+      "asset_path": "assets/images/hogar/construcciones/pabellon_bosque.webp",
       "logical_height": 150,
       "blocks_movement": true
     },
@@ -682,7 +682,7 @@
       "name_en": "Wild planter",
       "kind": "image",
       "object_kind": "decoration",
-      "asset_path": "assets/images/buildings/refugio_hojas.webp",
+      "asset_path": "assets/images/hogar/construcciones/refugio_hojas.webp",
       "logical_height": 48,
       "blocks_movement": true
     },
@@ -692,7 +692,7 @@
       "name_en": "Forest swing",
       "kind": "image",
       "object_kind": "decoration",
-      "asset_path": "assets/images/buildings/columpio_bosque.webp",
+      "asset_path": "assets/images/hogar/construcciones/columpio_bosque.webp",
       "logical_height": 96,
       "blocks_movement": true
     },
@@ -702,7 +702,7 @@
       "name_en": "Leafy tunnel",
       "kind": "image",
       "object_kind": "decoration",
-      "asset_path": "assets/images/buildings/arco_vegetal.webp",
+      "asset_path": "assets/images/hogar/construcciones/arco_vegetal.webp",
       "logical_height": 96,
       "blocks_movement": false
     },
@@ -712,7 +712,7 @@
       "name_en": "Leaf cabin",
       "kind": "image",
       "object_kind": "decoration",
-      "asset_path": "assets/images/buildings/mirador_elevado.webp",
+      "asset_path": "assets/images/hogar/construcciones/mirador_elevado.webp",
       "logical_height": 128,
       "blocks_movement": true
     },
@@ -722,7 +722,7 @@
       "name_en": "Forest sanctuary",
       "kind": "image",
       "object_kind": "decoration",
-      "asset_path": "assets/images/buildings/santuario_bosque.webp",
+      "asset_path": "assets/images/hogar/construcciones/santuario_bosque.webp",
       "logical_height": 150,
       "blocks_movement": true
     }
@@ -732,43 +732,43 @@
       "id": "fruit_grass",
       "name_es": "Frutería",
       "name_en": "Fruit garden",
-      "ground_asset": "assets/images/backgrounds/cesped-fruteria.webp"
+      "ground_asset": "assets/images/edificio/suelos/cesped-fruteria.webp"
     },
     {
       "id": "sakura_grass",
       "name_es": "Sakura",
       "name_en": "Sakura garden",
-      "ground_asset": "assets/images/backgrounds/cesped_sakura.webp"
+      "ground_asset": "assets/images/hogar/cespedes/cesped_sakura.webp"
     },
     {
       "id": "pine_grass",
       "name_es": "Bosque de pinos",
       "name_en": "Pine forest",
-      "ground_asset": "assets/images/backgrounds/cesped_pine.webp"
+      "ground_asset": "assets/images/hogar/cespedes/cesped_pine.webp"
     },
     {
       "id": "willow_grass",
       "name_es": "Arboleda de sauces",
       "name_en": "Willow grove",
-      "ground_asset": "assets/images/backgrounds/cesped_weeping.webp"
+      "ground_asset": "assets/images/hogar/cespedes/cesped_weeping.webp"
     },
     {
       "id": "apple_grass",
       "name_es": "Huerto de manzanos",
       "name_en": "Apple orchard",
-      "ground_asset": "assets/images/backgrounds/cesped_apple.webp"
+      "ground_asset": "assets/images/hogar/cespedes/cesped_apple.webp"
     },
     {
       "id": "birch_grass",
       "name_es": "Bosque de abedules",
       "name_en": "Birch forest",
-      "ground_asset": "assets/images/backgrounds/cesped_birch.webp"
+      "ground_asset": "assets/images/hogar/cespedes/cesped_birch.webp"
     },
     {
       "id": "oak_grass",
       "name_es": "Bosque de robles",
       "name_en": "Oak forest",
-      "ground_asset": "assets/images/backgrounds/cesped_oak.webp"
+      "ground_asset": "assets/images/hogar/cespedes/cesped_oak.webp"
     }
   ],
   "object_categories": [

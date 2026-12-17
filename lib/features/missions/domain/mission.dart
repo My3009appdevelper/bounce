@@ -82,7 +82,8 @@ const fruitShopMissions = <Mission>[
   Mission(MissionGoal.fruits, 15, ticket: true),
 ];
 
-/// Misiones de la Granja: vende mucho menos, porque sus dibujos son mayores.
+/// Misiones de la Verdulería y los pisos de arriba: se vende mucho menos,
+/// porque sus dibujos son mayores.
 const farmMissions = <Mission>[
   Mission(MissionGoal.fruits, 1, ticket: true),
   Mission(MissionGoal.sold, 3, diamonds: missionDiamonds),
@@ -111,6 +112,14 @@ const replayMissions = <Mission>[
 /// Misiones de un piso. Un piso sin misiones no tiene candados.
 List<Mission> missionsFor(String floorId) => switch (floorId) {
   'fruit-shop' => fruitShopMissions,
-  'farm' => farmMissions,
+  'farm' ||
+  'barnyard' ||
+  'cereals' ||
+  'flower-shop' ||
+  'apiary' ||
+  'mushrooms' ||
+  'nursery' ||
+  'greenhouse' ||
+  'enchanted' => farmMissions,
   _ => const [],
 };

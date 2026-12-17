@@ -23,7 +23,7 @@ class CircularIndicator extends StatelessWidget {
         clipBehavior: Clip.none,
         children: [
           Image.asset(
-            'assets/images/ui/aro-bola-especial.webp',
+            'assets/images/bolas/aro-bola-especial.webp',
             fit: BoxFit.contain,
             filterQuality: FilterQuality.none,
             excludeFromSemantics: true,

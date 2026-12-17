@@ -52,7 +52,7 @@ Future<void> _pumpRow(
           alignment: Alignment.bottomCenter,
           child: SizedBox(
             width: 360,
-            height: HomePetStrip.heightFor(hasConstructions: true),
+            height: HomePetStrip.height,
             child: HomePetStrip(
               simulation: simulation,
               workingCommunityPetIds: working,
@@ -103,7 +103,7 @@ void main() {
             alignment: Alignment.bottomCenter,
             child: SizedBox(
               width: 360,
-              height: HomePetStrip.heightFor(hasConstructions: true),
+              height: HomePetStrip.height,
               child: HomePetStrip(
                 simulation: simulation,
                 workingCommunityPetIds: working,
@@ -119,10 +119,10 @@ void main() {
     expect(tester.takeException(), isNull);
     final emblems = find.byType(ConstructionEmblem);
     expect(emblems, findsNWidgets(_petsWithConstructions));
-    // Mismo tamaño que los emblemas de mascotas y frutas.
+    // Es un distintivo chico, para no tapar a la mascota.
     expect(
       tester.getSize(emblems.first),
-      const Size.square(HomePetStrip.emblemSize),
+      const Size.square(HomePetStrip.badgeSize),
     );
 
     // Hay más emblemas que ancho: la fila se desliza.
@@ -133,7 +133,7 @@ void main() {
     expect(tester.getTopLeft(emblems.first).dx, lessThan(firstBefore));
   });
 
-  testWidgets('bloqueado: candado y 0 % aunque la mascota ya lleve progreso', (
+  testWidgets('bloqueado: candado y sin porcentaje en el distintivo', (
     tester,
   ) async {
     final progress = Progress();
@@ -158,14 +158,13 @@ void main() {
       find.descendant(
         of: find.byType(ConstructionEmblem),
         matching: find.byWidgetPredicate(
-      (w) => w is GameIcon && w.asset == GameIcon.lock,
-    ),
+          (w) => w is GameIcon && w.asset == GameIcon.lock,
+        ),
       ),
       findsNWidgets(10),
     );
     expect(find.byIcon(Icons.work_rounded), findsNothing);
-    // La cama no muestra el progreso de su mascota.
-    expect(find.text('0%'), findsNWidgets(10));
+    expect(find.textContaining('%'), findsNothing);
   });
 
   testWidgets(
@@ -206,16 +205,18 @@ void main() {
     addTearDown(working.dispose);
 
     await _pumpRow(tester, simulation, working);
-    expect(find.byWidgetPredicate(
-      (w) => w is GameIcon && w.asset == GameIcon.lock,
-    ), findsNothing);
+    expect(
+      find.byWidgetPredicate((w) => w is GameIcon && w.asset == GameIcon.lock),
+      findsNothing,
+    );
     expect(find.byIcon(Icons.work_rounded), findsNothing);
 
     working.value = {whiteRabbitId};
     await tester.pump();
-    expect(find.byWidgetPredicate(
-      (w) => w is GameIcon && w.asset == GameIcon.lock,
-    ), findsNothing);
+    expect(
+      find.byWidgetPredicate((w) => w is GameIcon && w.asset == GameIcon.lock),
+      findsNothing,
+    );
     final briefcase = find.byIcon(Icons.work_rounded);
     expect(briefcase, findsOneWidget);
 
@@ -235,92 +236,91 @@ void main() {
     expect(find.byIcon(Icons.work_rounded), findsNothing);
   });
 
-  testWidgets(
-    'la pestaña de Mascotas muestra la fila al pie, bajo las mascotas',
-    (tester) async {
-      tester.view
-        ..physicalSize = const Size(400, 800)
-        ..devicePixelRatio = 1;
-      addTearDown(tester.view.reset);
-      final progress = DevelopmentProfile.createLaboratoryProgress();
-      final simulation = HomeSimulation(progress);
-      final working = ValueNotifier<Set<String>>(const {});
-      addTearDown(simulation.dispose);
-      addTearDown(working.dispose);
-      await tester.runAsync(loadScenarioCatalog);
+  for (final height in [800.0, 640.0]) {
+    testWidgets(
+      'Mascotas a $height de alto: corral, mascotas, máquina y abajo las bolas',
+      (tester) async {
+        tester.view
+          ..physicalSize = Size(400, height)
+          ..devicePixelRatio = 1;
+        addTearDown(tester.view.reset);
+        final progress = DevelopmentProfile.createLaboratoryProgress();
+        final simulation = HomeSimulation(progress)
+          ..area = const Size(400, 500)
+          ..advance(.1);
+        final working = ValueNotifier<Set<String>>(const {});
+        addTearDown(simulation.dispose);
+        addTearDown(working.dispose);
+        await tester.runAsync(loadScenarioCatalog);
 
-      await tester.pumpWidget(
-        MaterialApp(
-          home: Scaffold(
-            body: FactoryHome(
-              progress,
-              active: false,
-              floor: gameFloorById(defaultGameFloorId),
-              simulation: simulation,
-              workingCommunityPetIds: working,
+        await tester.pumpWidget(
+          MaterialApp(
+            home: Scaffold(
+              body: FactoryHome(
+                progress,
+                active: false,
+                floor: gameFloorById(defaultGameFloorId),
+                simulation: simulation,
+                workingCommunityPetIds: working,
+                onGacha: () {},
+              ),
             ),
           ),
-        ),
-      );
-      await tester.pump();
-
-      expect(tester.takeException(), isNull);
-      final emblems = find.byType(ConstructionEmblem);
-      expect(emblems, findsNWidgets(_petsWithConstructions));
-
-      // Pegada al borde inferior de la pestaña y dentro de la pantalla.
-      final floor = gameFloorById(defaultGameFloorId);
-      final rect = tester.getRect(emblems.first);
-      expect(rect.bottom, lessThanOrEqualTo(800));
-      expect(
-        rect.bottom,
-        greaterThan(800 - HomePetStrip.heightFor(hasConstructions: true)),
-      );
-      expect(rect.width, closeTo(HomePetStrip.emblemSize, .01));
-
-      // Cada construcción queda justo bajo su mascota y en la misma columna.
-      final pets = floor.pets;
-      for (final pet in pets) {
-        final column = find.byKey(ValueKey('home-pet-column-${pet.id}'));
-        final petEmblem = find.descendant(
-          of: column,
-          matching: find.byType(PetEmblem),
         );
-        final building = find.descendant(
-          of: column,
-          matching: find.byType(ConstructionEmblem),
-        );
-        expect(petEmblem, findsOneWidget);
-        if (building.evaluate().isEmpty) continue;
-        expect(
-          tester.getCenter(building).dx,
-          closeTo(tester.getCenter(petEmblem).dx, .5),
-        );
-        expect(
-          tester.getRect(petEmblem).bottom,
-          lessThan(tester.getRect(building).top),
-        );
-      }
+        await tester.pump();
+        await tester.runAsync(() async {
+          for (final element in find.byType(Image).evaluate()) {
+            await precacheImage((element.widget as Image).image, element);
+          }
+        });
+        await tester.pump();
+        expect(tester.takeException(), isNull);
 
-      // Un solo deslizador: al moverlo se mueven mascotas y construcciones.
-      expect(
-        find.byKey(const ValueKey('home-pet-emblems-scroll')),
-        findsOneWidget,
-      );
-      final petBefore = tester.getTopLeft(find.byType(PetEmblem).first).dx;
-      final buildingBefore = tester.getTopLeft(emblems.first).dx;
-      await tester.drag(
-        find.byKey(const ValueKey('home-pet-emblems-scroll')),
-        const Offset(-120, 0),
-      );
-      await tester.pump();
-      expect(
-        tester.getTopLeft(find.byType(PetEmblem).first).dx - petBefore,
-        closeTo(tester.getTopLeft(emblems.first).dx - buildingBefore, .5),
-      );
-      expect(tester.getTopLeft(emblems.first).dx, lessThan(buildingBefore));
-    },
-  );
+        final frame = tester.getRect(
+          find.byWidgetPredicate(
+            (widget) =>
+                widget is Image &&
+                widget.image is AssetImage &&
+                (widget.image as AssetImage).assetName.contains('/marcos/'),
+          ),
+        );
+        final strip = tester.getRect(find.byType(HomePetStrip));
+        final machine = tester.getRect(
+          find.byKey(const ValueKey('gacha-machine')).first,
+        );
+        final balls = tester.getRect(
+          find.byKey(const ValueKey('home-fruit-emblems-scroll')),
+        );
+        expect(strip.top, greaterThanOrEqualTo(frame.bottom - 24));
+        expect(machine.top, greaterThanOrEqualTo(strip.bottom));
+        expect(balls.top, greaterThanOrEqualTo(machine.bottom - 1));
+        expect(balls.bottom, closeTo(height, 8));
+        expect(balls.width, 400);
+
+        // La construcción va en la esquina de arriba de su mascota.
+        final floor = gameFloorById(defaultGameFloorId);
+        for (final pet in floor.pets) {
+          final column = find.byKey(ValueKey('home-pet-column-${pet.id}'));
+          final petEmblem = find.descendant(
+            of: column,
+            matching: find.byType(PetEmblem),
+          );
+          final badge = find.descendant(
+            of: column,
+            matching: find.byType(ConstructionEmblem),
+          );
+          expect(petEmblem, findsOneWidget);
+          if (badge.evaluate().isEmpty) continue;
+          final petRect = tester.getRect(petEmblem);
+          final badgeRect = tester.getRect(badge);
+          expect(badgeRect.center.dx, greaterThan(petRect.center.dx));
+          expect(badgeRect.center.dy, lessThan(petRect.center.dy));
+          expect(badgeRect.width, lessThan(petRect.width / 2));
+          expect(badgeRect.overlaps(petRect), isTrue);
+        }
+      },
+    );
+  }
 
   test('sin la mascota no avanzan ni ella ni su cama', () {
     final lab = DevelopmentProfile.createLaboratoryProgress();
@@ -347,7 +347,8 @@ void main() {
   });
 
   test('una mascota en Comunidad no avanza ni ella ni su cama', () {
-    final progress = DevelopmentProfile.createLaboratoryProgress();
+    final progress = DevelopmentProfile.createLaboratoryProgress()
+      ..floorOrbs['fruit-shop'] = 1;
     final simulation = HomeSimulation(progress)
       ..area = const Size(400, 300)
       ..setWorkingCommunityPetIds({whiteRabbitId});

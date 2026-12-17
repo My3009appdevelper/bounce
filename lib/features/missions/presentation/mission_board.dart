@@ -22,13 +22,13 @@ import 'mission_reward_gain.dart';
 import 'new_harvest.dart';
 
 /// El dibujo de la construcción que regala una misión.
-String missionBuildingAsset(String id) => 'assets/images/buildings/$id.webp';
+String missionBuildingAsset(String id) => 'assets/images/hogar/construcciones/$id.webp';
 
 /// Qué pide la misión, en palabras.
 String missionText(Mission mission, FloorDefinition floor, bool spanish) {
   final amount = formatWholeNumber(mission.target);
-  // En la Granja no todo es fruta.
-  final farm = floor.id == 'farm';
+  // Arriba de la Frutería no todo es fruta.
+  final farm = floor.id != 'fruit-shop';
   final one = spanish
       ? (farm ? 'producto' : 'fruta')
       : (farm ? 'product' : 'fruit');
@@ -56,7 +56,7 @@ String missionText(Mission mission, FloorDefinition floor, bool spanish) {
 /// La misión en pocas palabras, para la placa de arriba.
 String _shortText(Mission mission, FloorDefinition floor, bool spanish) {
   final target = formatCompactMoney(mission.target);
-  final farm = floor.id == 'farm';
+  final farm = floor.id != 'fruit-shop';
   return switch (mission.goal) {
     MissionGoal.fruits =>
       '${spanish ? (farm ? 'Productos' : 'Frutas') : (farm ? 'Products' : 'Fruits')} '

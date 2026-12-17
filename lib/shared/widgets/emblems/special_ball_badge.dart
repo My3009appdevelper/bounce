@@ -34,7 +34,7 @@ class SpecialBallBadge extends StatelessWidget {
           children: [
             // Marco circular de madera.
             Image.asset(
-              'assets/images/ui/aro-bola-especial.webp',
+              'assets/images/bolas/aro-bola-especial.webp',
               fit: BoxFit.contain,
               filterQuality: FilterQuality.none,
             ),

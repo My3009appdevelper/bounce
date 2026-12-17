@@ -12,7 +12,7 @@
     "max_zoom": 1.5
   },
   "background_color": "#87A85C",
-  "ground_asset": "assets/images/backgrounds/cesped_pine.webp",
+  "ground_asset": "assets/images/hogar/cespedes/cesped_pine.webp",
   "seed": 583921,
   "variants_enabled": true,
   "objects": [

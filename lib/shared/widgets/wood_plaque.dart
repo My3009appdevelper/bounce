@@ -42,11 +42,11 @@ enum WoodPlaqueVariant {
 
   String get assetPath {
     if (assetFileName case final fileName?) {
-      return 'assets/images/ui/$fileName';
+      return 'assets/images/ui/placas/$fileName';
     }
     return isRound
-        ? 'assets/images/ui/placa-redonda-${pixelWidth}x$pixelHeight.webp'
-        : 'assets/images/ui/placa-madera-${pixelWidth}x$pixelHeight.webp';
+        ? 'assets/images/ui/placas/placa-redonda-${pixelWidth}x$pixelHeight.webp'
+        : 'assets/images/ui/placas/placa-madera-${pixelWidth}x$pixelHeight.webp';
   }
 
   bool get isSquare => pixelWidth == pixelHeight;

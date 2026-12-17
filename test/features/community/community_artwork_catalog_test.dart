@@ -39,7 +39,7 @@ void main() {
     });
     expect(artwork.name, 'Apple Tree');
     expect(artwork.description, 'Manzano');
-    expect(artwork.imagePath, 'assets/images/trees/apple-tree-512.png');
+    expect(artwork.imagePath, 'assets/images/comunidad/apple-tree-512.png');
     expect(artwork.width, 512);
     expect(artwork.requiredPixels, 262144);
   });
@@ -48,7 +48,7 @@ void main() {
     final artwork = CommunityArtwork.fromJson({
       'id': 'future_tree',
       'name': 'Future Tree',
-      'image_path': 'assets/images/trees/future.png',
+      'image_path': 'assets/images/hogar/arboles/future.png',
       'width': 256,
       'height': 256,
       'required_pixels': 65536,

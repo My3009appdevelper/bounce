@@ -81,6 +81,17 @@ class GachaMachineLayout {
           area.width /
           furnitureWidth;
 
+  /// La misma máquina, achicada si con el botón de [signHeight] no cabe de
+  /// alto en [area]. Su base no se mueve.
+  GachaMachineLayout fitting(Size area, double signHeight) {
+    // Del piso al borde de arriba del cristal, en unidades del mueble.
+    final tall = floorY - (globeY - globeSize / 2 + globeSize * 24 / 512);
+    final room = y * area.height - signHeight;
+    if (tall <= 0 || room <= 0 || area.width <= 0) return this;
+    final fits = room / tall * furnitureWidth / area.width;
+    return fits < size ? copyWith(size: fits) : this;
+  }
+
   /// La base que bloquea el paso, en el jardín. `null` si no tiene.
   Rect? hitboxIn(Size area) {
     if (hitboxWidth <= 0 || hitboxHeight <= 0) return null;

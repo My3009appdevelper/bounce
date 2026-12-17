@@ -80,7 +80,7 @@ void main() {
             id: 'home_layout_${index + 1}',
             name: 'Home ${index + 1}',
             backgroundColor: '#87A85C',
-            groundAsset: 'assets/images/backgrounds/cesped_sakura.webp',
+            groundAsset: 'assets/images/hogar/cespedes/cesped_sakura.webp',
             seed: index + 1,
             worldSize: worldSize,
             objects: index == 1

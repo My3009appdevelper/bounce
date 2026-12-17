@@ -37,7 +37,7 @@ class HomeUnlockableObjectDefinition {
 /// Cada mascota levanta primero el objeto de su material y después su cama,
 /// en ese orden (una construcción a la vez). Para los objetos de materiales,
 /// [HomeUnlockableObjectDefinition.assetId] es el id del catálogo de escenarios
-/// (`assets/images/materials/sources`).
+/// (`assets/images/hogar/materiales`).
 const homeUnlockableObjects = <HomeUnlockableObjectDefinition>[
   // Hámster blanco · ramas
   HomeUnlockableObjectDefinition(

@@ -1,8 +1,10 @@
 import 'dart:io';
+import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart' show kDebugMode;
 
 import '../../features/factory/catalog/floor_catalog.dart';
+import '../../features/gacha/domain/floor_orbs.dart';
 import '../../features/settings/domain/game_balance.dart';
 import '../../features/pets/catalog/pet_catalog.dart';
 import '../../features/pets/domain/pet_balance.dart';
@@ -110,7 +112,7 @@ class DevelopmentProfile {
     GameBalance balance = const GameBalance.defaults(),
   }) => Progress(balance: balance, catalog: catalog);
 
-  /// Unlocks the full fruit and pet catalog without maxing ball progression.
+  /// Unlocks every floor, fruit, pet and orb, without maxing ball progression.
   ///
   /// Pets receive descending levels based on their catalog order, so the first
   /// pet gets one level per pet in the catalog and the last pet gets level 1.
@@ -160,8 +162,7 @@ class DevelopmentProfile {
       'lastTruckFruit': const <String, String>{},
       'fruitStands': [
         for (final floor in campaign.floors)
-          if (floor.requiredHarvests == 0)
-            for (final art in floor.products) _unlockedStandFor(art),
+          for (final art in floor.products) _unlockedStandFor(art),
       ],
       // Al día, para que no reemplace un balance elegido a propósito.
       'cargoPricingVersion': 6,
@@ -172,13 +173,23 @@ class DevelopmentProfile {
       'pigments': const <String, int>{},
       'completedArtworkIds': [
         for (final floor in campaign.floors)
-          if (floor.requiredHarvests == 0)
-            for (final art in floor.products) art.id,
+          for (final art in floor.products) art.id,
       ],
       'currentArtworkId': '',
       'legacyCompletedArt': 0,
       'classicCompletedArt': 0,
       'appearance': 'dark',
+      // Las cosechas que pide el último piso, para que todos queden abiertos.
+      'harvests': campaign.floors
+          .map((floor) => floor.requiredHarvests)
+          .reduce(math.max),
+      // El orbe de cada piso, recién desbloqueado (sin subir de nivel).
+      'floorOrbs': {
+        for (final floor in campaign.floors)
+          floor.id: OrbBalance.copiesPerTier.first,
+      },
+      // Boletos dorados de sobra para probar: en la práctica no se acaban.
+      'gachaTickets': 9999,
       'balance': balance.toJson(),
     };
     return Progress.fromJson(save, version: 28, catalog: campaign);

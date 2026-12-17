@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../../../shared/artwork/pixel_art.dart';
 import '../../factory/domain/progress.dart';
 import '../../floors/game_floor_catalog.dart';
+import '../../gacha/domain/floor_orbs.dart';
 import '../../gacha/domain/gacha.dart';
 import '../../materials/domain/home_material.dart';
 import '../../shop/domain/building_shop_catalog.dart';
@@ -11,16 +12,22 @@ import '../../pets/catalog/pet_catalog.dart';
 import '../../factory/domain/special_ball_balance.dart';
 import '../../pets/domain/pet_balance.dart';
 
+/// Una bola de Mascotas: la súper bola de un producto ([art]) o el orbe de un
+/// piso ([orb]).
 class HomeSpecialBall {
   const HomeSpecialBall({
     required this.floorId,
-    required this.art,
     required this.level,
+    this.art,
+    this.orb,
     this.ballIds = const [],
-  });
+  }) : assert((art == null) != (orb == null));
 
   final String floorId;
-  final PixelArt art;
+  final PixelArt? art;
+  final OrbPull? orb;
+
+  String get id => orb == null ? art!.id : 'orb:${orb!.floorId}';
   final int level;
   final List<String> ballIds;
 
@@ -149,6 +156,19 @@ class HomeSimulation {
     return pull;
   }
 
+  /// Entrega las mascotas VIP que falten; `true` si dio alguna.
+  bool grantVipPet() {
+    if (!progress.unlockVipPet()) return false;
+    for (final pet in homePets) {
+      if (!pet.vip) continue;
+      constructionFor(pet).value = progress.homeConstruction(pet.id);
+      if (_unlocked.add(pet.id)) unlockedPets.value++;
+    }
+    _refreshMaterialBubbles();
+    repaint.value++;
+    return true;
+  }
+
   /// Compra una copia en la Tienda pagando con materiales.
   bool buyBuilding(ShopBuilding building) {
     if (!progress.buyBuilding(building)) return false;
@@ -230,7 +250,7 @@ class HomeSimulation {
       for (final (index, ball) in next.indexed)
         (
           floorId: ball.floorId,
-          artId: ball.art.id,
+          artId: ball.id,
           level: ball.level,
           index: index,
         ),
@@ -550,6 +570,20 @@ class HomeSimulation {
           cursor += required;
         }
       }
+    }
+
+    for (final entry in progress.floorOrbs.entries) {
+      final definition = floorOrbById(entry.key);
+      if (definition == null || entry.value <= 0) continue;
+      final orb = OrbPull(definition: definition, copies: entry.value);
+      result.add(
+        HomeSpecialBall(
+          floorId: entry.key,
+          orb: orb,
+          level: orb.tier.index + 1,
+          ballIds: ['orb:${entry.key}'],
+        ),
+      );
     }
 
     return result;

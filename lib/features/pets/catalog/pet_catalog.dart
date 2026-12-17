@@ -24,6 +24,7 @@ const defaultPetClips = <PetAction, PetClip>{
 };
 
 const whiteHamsterId = 'hamster_white';
+const memoriId = 'dragon_memori';
 const cappuccinoHamsterId = 'hamster_cappuccino';
 const whiteRabbitId = 'rabbit_white';
 const grayLopRabbitId = 'rabbit_gray_lop';
@@ -50,6 +51,7 @@ class PetDefinition {
     this.assetExtension = 'webp',
     this.assetExtensionOverrides = const {},
     this.clips = defaultPetClips,
+    this.vip = false,
   });
   final String id, nameEs, nameEn, folder, constructionFile;
   final int constructionWidth, constructionHeight, frameIndex;
@@ -72,27 +74,31 @@ class PetDefinition {
   final String assetExtension;
   final Map<PetAction, String> assetExtensionOverrides;
   final Map<PetAction, PetClip> clips;
+
+  /// Se regala al entrar con Google; hasta entonces no sale en los boletos.
+  final bool vip;
 }
 
 const whiteHamster = PetDefinition(
   id: whiteHamsterId,
   nameEs: 'Hámster blanco',
   nameEn: 'White hamster',
-  folder: 'assets/images/pets/hamster/white',
-  constructionFile: 'hamster_blanco_128.webp',
+  folder: 'assets/images/mascotas/hamster/white',
+  constructionFile: 'hamster_blanco_128.png',
   constructionWidth: 128,
   constructionHeight: 128,
   frameIndex: 0,
   frameSize: 128,
   displaySize: 24,
   speed: 24,
+  assetExtension: 'png',
 );
 
 const cappuccinoHamster = PetDefinition(
   id: cappuccinoHamsterId,
   nameEs: 'Hámster capuchino',
   nameEn: 'Cappuccino hamster',
-  folder: 'assets/images/pets/hamster/cappuccino',
+  folder: 'assets/images/mascotas/hamster/cappuccino',
   constructionFile: 'hamster_cappuccino_128.webp',
   constructionWidth: 128,
   constructionHeight: 128,
@@ -107,7 +113,7 @@ const whiteRabbit = PetDefinition(
   id: whiteRabbitId,
   nameEs: 'Conejo blanco',
   nameEn: 'White rabbit',
-  folder: 'assets/images/pets/rabbit/white',
+  folder: 'assets/images/mascotas/rabbit/white',
   constructionFile: 'rabbit_white.webp',
   constructionWidth: 128,
   constructionHeight: 128,
@@ -122,7 +128,7 @@ const grayLopRabbit = PetDefinition(
   id: grayLopRabbitId,
   nameEs: 'Conejo belier gris',
   nameEn: 'Gray lop rabbit',
-  folder: 'assets/images/pets/rabbit/gray_lop',
+  folder: 'assets/images/mascotas/rabbit/gray_lop',
   constructionFile: 'rabbit_gray.webp',
   constructionWidth: 128,
   constructionHeight: 128,
@@ -137,7 +143,7 @@ const sableFerret = PetDefinition(
   id: sableFerretId,
   nameEs: 'Hurón sable',
   nameEn: 'Sable ferret',
-  folder: 'assets/images/pets/ferret/sable',
+  folder: 'assets/images/mascotas/ferret/sable',
   constructionFile: 'ferret_sable.webp',
   constructionWidth: 128,
   constructionHeight: 128,
@@ -152,7 +158,7 @@ const orangeTabbyCat = PetDefinition(
   id: orangeTabbyCatId,
   nameEs: 'Gato naranja atigrado',
   nameEn: 'Orange tabby cat',
-  folder: 'assets/images/pets/cat/orange_tabby',
+  folder: 'assets/images/mascotas/cat/orange_tabby',
   constructionFile: 'cat_orange_tabby.webp',
   constructionWidth: 128,
   constructionHeight: 128,
@@ -167,7 +173,7 @@ const blackCat = PetDefinition(
   id: blackCatId,
   nameEs: 'Gato negro',
   nameEn: 'Black cat',
-  folder: 'assets/images/pets/cat/black',
+  folder: 'assets/images/mascotas/cat/black',
   constructionFile: 'cat_black.webp',
   constructionWidth: 128,
   constructionHeight: 128,
@@ -182,7 +188,7 @@ const siameseCat = PetDefinition(
   id: siameseCatId,
   nameEs: 'Gato siamés',
   nameEn: 'Siamese cat',
-  folder: 'assets/images/pets/cat/siamese',
+  folder: 'assets/images/mascotas/cat/siamese',
   constructionFile: 'cat_siamese.webp',
   constructionWidth: 128,
   constructionHeight: 128,
@@ -197,7 +203,7 @@ const bengalCat = PetDefinition(
   id: bengalCatId,
   nameEs: 'Gato bengalí',
   nameEn: 'Bengal cat',
-  folder: 'assets/images/pets/cat/bengal',
+  folder: 'assets/images/mascotas/cat/bengal',
   constructionFile: 'cat_bengal.webp',
   constructionWidth: 128,
   constructionHeight: 128,
@@ -212,7 +218,7 @@ const orientalShorthairCat = PetDefinition(
   id: orientalShorthairCatId,
   nameEs: 'Gato oriental de pelo corto',
   nameEn: 'Oriental Shorthair',
-  folder: 'assets/images/pets/cat/oriental_shorthair',
+  folder: 'assets/images/mascotas/cat/oriental_shorthair',
   constructionFile: 'cat_oriental_shorthair.webp',
   constructionWidth: 128,
   constructionHeight: 128,
@@ -221,6 +227,21 @@ const orientalShorthairCat = PetDefinition(
   displaySize: 40,
   speed: 24,
   assetExtension: 'webp',
+);
+
+const memori = PetDefinition(
+  id: memoriId,
+  nameEs: 'Memori',
+  nameEn: 'Memori',
+  folder: 'assets/images/mascotas/vip/memori',
+  constructionFile: 'memori.webp',
+  constructionWidth: 128,
+  constructionHeight: 128,
+  frameIndex: 10,
+  frameSize: 128,
+  displaySize: 40,
+  speed: 24,
+  vip: true,
 );
 
 const homePets = [
@@ -234,6 +255,7 @@ const homePets = [
   siameseCat,
   bengalCat,
   orientalShorthairCat,
+  memori,
 ];
 
 PetDefinition? petForId(String id) {

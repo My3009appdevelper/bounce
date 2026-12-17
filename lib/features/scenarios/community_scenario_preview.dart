@@ -164,7 +164,7 @@ class _CommunityScenarioPreviewState extends State<CommunityScenarioPreview> {
       final scene = snapshot.data;
       if (scene == null) {
         return ScenarioGroundBackdrop(
-          assetPath: 'assets/images/backgrounds/cesped-fruteria.webp',
+          assetPath: 'assets/images/edificio/suelos/cesped-fruteria.webp',
           backgroundColor: Color(0xFF87A85C),
           camera: _transformationController,
         );

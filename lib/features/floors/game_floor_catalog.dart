@@ -1,3 +1,4 @@
+import '../factory/catalog/floor_catalog.dart';
 import '../pets/catalog/pet_catalog.dart';
 
 /// A selectable floor, shared by the Building and Pets tabs. Home and
@@ -17,9 +18,10 @@ class GameFloorDefinition {
     required this.previewAsset,
     required this.specialBallArtIds,
     required this.petIds,
-    this.facadeAsset = woodFacadeAsset,
+    this.facadeAsset = defaultFacadeAsset,
     required this.fenceAsset,
     required this.groundAsset,
+    this.bedAsset = defaultBedAsset,
   });
 
   final String id;
@@ -41,6 +43,9 @@ class GameFloorDefinition {
   final String fenceAsset;
   final String groundAsset;
 
+  /// El bancal de las parcelas del piso.
+  final String bedAsset;
+
   String name(bool spanish) => spanish ? spanishName : englishName;
   String title(bool spanish) =>
       '${spanish ? 'Piso' : 'Floor'} $number: ${name(spanish)}';
@@ -51,99 +56,82 @@ class GameFloorDefinition {
   ];
 }
 
-/// Por ahora todos los pisos usan la fachada de madera.
-const woodFacadeAsset = 'assets/images/facade/wood_facade_compact.webp';
+const defaultFacadeAsset =
+    'assets/images/edificio/fachadas/fachada_fruteria.webp';
 
 /// Proporción de las fachadas: ancho entre alto.
-const facadeAspectRatio = 1669 / 399;
-const floorFenceAsset = 'assets/images/marcos/marco_jardin1.webp';
-const vipFloorFenceAsset = 'assets/images/marcos/marco_vip_cuarzo.webp';
-const farmFloorFenceAsset = 'assets/images/marcos/marco_granja.webp';
-const floorGroundAsset = 'assets/images/backgrounds/cesped-fruteria.webp';
+const facadeAspectRatio = 1080 / 270;
+const floorFenceAsset = 'assets/images/edificio/marcos/marco_fruteria.webp';
+const vipFloorFacadeAsset = 'assets/images/edificio/fachadas/fachada_vip.webp';
+const vipFloorFenceAsset = 'assets/images/edificio/marcos/marco_vip.webp';
+const vipFloorGroundAsset = 'assets/images/edificio/suelos/suelo_vip.webp';
+const vipFloorBedAsset = 'assets/images/edificio/parcelas/bancal_vip.webp';
+const floorGroundAsset = 'assets/images/edificio/suelos/cesped-fruteria.webp';
 
-/// Edit these lists to assign special-ball artwork and pets to each floor.
-/// Empty lists leave a floor ready to configure without adding fake campaign
-/// resources.
-const gameFloorDefinitions = <GameFloorDefinition>[
-  GameFloorDefinition(
+const defaultBedAsset =
+    'assets/images/edificio/parcelas/bancal_fruteria.webp';
+
+/// El nombre de las imágenes de cada piso y el producto de su portada.
+const _floorLooks = <String, ({String theme, String preview})>{
+  'fruit-shop': (theme: 'fruteria', preview: 'portadas/canasta_frutas'),
+  'farm': (theme: 'verduleria', preview: 'portadas/canasta_verduras'),
+  'barnyard': (
+    theme: 'granja',
+    preview: 'productos/03_granja/canasta_de_huevos',
+  ),
+  'cereals': (theme: 'cereales', preview: 'productos/04_cereales/trigo'),
+  'flower-shop': (theme: 'floreria', preview: 'productos/05_floreria/girasol'),
+  'apiary': (theme: 'apicultura', preview: 'productos/06_apicultura/colmena'),
+  'mushrooms': (theme: 'hongos', preview: 'productos/07_hongos/amanita'),
+  'nursery': (theme: 'vivero', preview: 'productos/08_vivero/bonsai'),
+  'greenhouse': (theme: 'invernadero', preview: 'productos/09_invernadero/cacao'),
+  'enchanted': (
+    theme: 'fantasia',
+    preview: 'productos/10_fantasia/manzana_dorada',
+  ),
+};
+
+/// El VIP y, encima, un piso por cada uno del edificio. Las mascotas de la
+/// etapa viven todas en la Frutería.
+final gameFloorDefinitions = <GameFloorDefinition>[
+  const GameFloorDefinition(
     id: 'vip',
     number: 0,
     englishName: 'VIP',
     spanishName: 'VIP',
-    previewAsset: 'assets/images/floors/canasta_tesoros.webp',
+    previewAsset: 'assets/images/edificio/portadas/canasta_tesoros.webp',
     specialBallArtIds: [],
     petIds: [],
-    facadeAsset: woodFacadeAsset,
+    facadeAsset: vipFloorFacadeAsset,
     fenceAsset: vipFloorFenceAsset,
-    groundAsset: floorGroundAsset,
+    groundAsset: vipFloorGroundAsset,
+    bedAsset: vipFloorBedAsset,
   ),
-  GameFloorDefinition(
-    id: 'fruit-shop',
-    number: 1,
-    englishName: 'Fruit shop',
-    spanishName: 'Frutería',
-    previewAsset: 'assets/images/floors/canasta_frutas.webp',
-    specialBallArtIds: [
-      'blueberry',
-      'cherry',
-      'lemon',
-      'green-apple',
-      'pomegranate',
-      'dragon-fruit',
-      'mango',
-      'melon',
-      'grapes',
-      'banana',
-      'pomelo',
-      'pineapple',
-      'papaya',
-      'watermelon',
-      'jackfruit',
-    ],
-    petIds: [
-      whiteHamsterId,
-      cappuccinoHamsterId,
-      whiteRabbitId,
-      grayLopRabbitId,
-      sableFerretId,
-      orangeTabbyCatId,
-      blackCatId,
-      siameseCatId,
-      bengalCatId,
-      orientalShorthairCatId,
-    ],
-    facadeAsset: woodFacadeAsset,
-    fenceAsset: floorFenceAsset,
-    groundAsset: floorGroundAsset,
-  ),
-  GameFloorDefinition(
-    id: 'farm',
-    number: 2,
-    englishName: 'Farm',
-    spanishName: 'Granja',
-    previewAsset: 'assets/images/floors/canasta_verduras.webp',
-    specialBallArtIds: [
-      'wheat',
-      'radish',
-      'carrot',
-      'potato',
-      'onion',
-      'lettuce',
-      'cucumber',
-      'tomato',
-      'peas',
-      'red-pepper',
-      'eggplant',
-      'broccoli',
-      'cauliflower',
-      'corn',
-      'pumpkin',
-    ],
-    petIds: [],
-    facadeAsset: woodFacadeAsset,
-    fenceAsset: farmFloorFenceAsset,
-    groundAsset: floorGroundAsset,
-  ),
+  for (final (index, floor) in defaultFloorCatalog.floors.indexed)
+    GameFloorDefinition(
+      id: floor.id,
+      number: index + 1,
+      englishName: floor.englishName,
+      spanishName: floor.spanishName,
+      previewAsset:
+          'assets/images/edificio/${_floorLooks[floor.id]!.preview}.webp',
+      specialBallArtIds: [for (final art in floor.products) art.id],
+      petIds: floor.id == defaultGameFloorId
+          ? [for (final pet in homePets) pet.id]
+          : const [],
+      facadeAsset:
+          'assets/images/edificio/fachadas/'
+          'fachada_${_floorLooks[floor.id]!.theme}.webp',
+      fenceAsset:
+          'assets/images/edificio/marcos/'
+          'marco_${_floorLooks[floor.id]!.theme}.webp',
+      groundAsset:
+          'assets/images/edificio/suelos/'
+          'suelo_${_floorLooks[floor.id]!.theme}.webp',
+      bedAsset:
+          'assets/images/edificio/parcelas/'
+          'bancal_${_floorLooks[floor.id]!.theme}.webp',
+    ),
 ];
 
 const defaultGameFloorId = 'fruit-shop';

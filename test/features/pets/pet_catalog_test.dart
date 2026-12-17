@@ -1,3 +1,4 @@
+import 'dart:io';
 import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
@@ -12,7 +13,7 @@ import 'package:bounce_ball/features/factory/domain/progress.dart';
 
 void main() {
   test('home pets share the complete default action set', () {
-    expect(homePets, hasLength(10));
+    expect(homePets, hasLength(11));
     expect(petForFrame(0), same(whiteHamster));
     expect(petForFrame(1), same(cappuccinoHamster));
     expect(petForFrame(2), same(whiteRabbit));
@@ -23,6 +24,7 @@ void main() {
     expect(petForFrame(7), same(siameseCat));
     expect(petForFrame(8), same(bengalCat));
     expect(petForFrame(9), same(orientalShorthairCat));
+    expect(petForFrame(10), same(memori));
 
     for (final pet in homePets) {
       expect(pet.clips, same(defaultPetClips));
@@ -30,7 +32,7 @@ void main() {
       expect(pet.clips, hasLength(PetAction.values.length));
     }
 
-    expect(whiteHamster.assetFor(PetAction.idle), endsWith('/idle.webp'));
+    expect(whiteHamster.assetFor(PetAction.idle), endsWith('/idle.png'));
     expect(cappuccinoHamster.assetFor(PetAction.idle), endsWith('/idle.webp'));
     expect(cappuccinoHamster.assetFor(PetAction.eat), endsWith('/eat.webp'));
     expect(whiteRabbit.assetFor(PetAction.idle), endsWith('/idle.webp'));
@@ -38,6 +40,12 @@ void main() {
     expect(orangeTabbyCat.assetFor(PetAction.idle), endsWith('/idle.webp'));
     expect(blackCat.assetFor(PetAction.idle), endsWith('/idle.webp'));
     expect(siameseCat.assetFor(PetAction.idle), endsWith('/idle.webp'));
+    for (final pet in homePets) {
+      expect(File(pet.constructionAsset).existsSync(), isTrue, reason: pet.id);
+      for (final action in PetAction.values) {
+        expect(File(pet.assetFor(action)).existsSync(), isTrue, reason: pet.id);
+      }
+    }
     expect(whiteHamster.nameEs, 'Hámster blanco');
     expect(cappuccinoHamster.nameEs, 'Hámster capuchino');
     expect(whiteRabbit.nameEs, 'Conejo blanco');
@@ -50,6 +58,7 @@ void main() {
 
   test('solo suben de nivel las mascotas que se tienen', () {
     final progress = Progress()
+      ..floorOrbs['fruit-shop'] = 1
       ..creditHomeConstruction(
         whiteHamster.id,
         whiteHamster.basePixels,

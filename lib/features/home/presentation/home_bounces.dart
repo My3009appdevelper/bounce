@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import '../../../shared/artwork/artwork_panel.dart';
 import '../../../shared/artwork/pixel_art.dart';
+import '../../gacha/presentation/orb_view.dart';
 import '../domain/home_simulation.dart';
 
 class HomeBounces extends StatelessWidget {
@@ -27,7 +28,9 @@ class HomeBounces extends StatelessWidget {
               for (final (index, ball) in balls.indexed)
                 RepaintBoundary(
                   key: ValueKey(keys[index]),
-                  child: SpecialArtworkBall(ball.art),
+                  child: ball.orb == null
+                      ? SpecialArtworkBall(ball.art!)
+                      : OrbView(ball.orb!.definition, tier: ball.orb!.tier),
                 ),
             ],
           ),
@@ -48,7 +51,7 @@ class SpecialArtworkBall extends StatelessWidget {
     children: [
       const Image(
         image: ResizeImage(
-          AssetImage('assets/images/ui/aro-bola-especial.webp'),
+          AssetImage('assets/images/bolas/aro-bola-especial.webp'),
           width: 144,
         ),
         filterQuality: FilterQuality.none,
